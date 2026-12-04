@@ -4,6 +4,11 @@
 
 export const AVATAR_RIGS = [
   {
+    id: "digital-twin",
+    name: "Real-Face Digital Twin",
+    tagline: "Your actual face photo with jaw/mouth lip-sync, eye blinks & Wan 2.2 AI video",
+  },
+  {
     id: "cyber-host",
     name: "EyeOverthink Cyber-Host",
     tagline: "Tactical cap, articulated 7-viseme mouth, eye saccades & breathing spring",
@@ -24,6 +29,18 @@ export const AVATAR_RIGS = [
     tagline: "Local RTX portrait animated with spring bob, halo ring & neon viseme bar",
   },
 ];
+
+export const DEFAULT_FACE_LANDMARKS = {
+  cropY: 0.45,
+  eyesY: 0.52,
+  eyeSpan: 0.25,
+  mouthX: 0.51,
+  mouthY: 0.72,
+  mouthW: 0.22,
+  jawDrop: 1.0,
+  eyewearMode: false,
+  showGuides: false,
+};
 
 export const AVATAR_EMOTIONS = [
   { id: "neutral", label: "Neutral", accent: "#00f3ff" },
@@ -274,12 +291,14 @@ export function drawAvatarRig(
     energy = 0.15,
     viseme = null,
     customImage = null,
+    landmarks = null,
+    nameplate = null,
   } = {}
 ) {
   const emo = AVATAR_EMOTIONS.find((e) => e.id === emotion) || AVATAR_EMOTIONS[0];
   const accent = emo.accent;
 
-  // Natural blink cadence (~every 3.8s, double blink occasionally)
+  // Natural blink cadence (~every 3.8s)
   const blinkPhase = t % 3.9;
   const blink = blinkPhase > 3.74 && blinkPhase < 3.87;
 
@@ -297,6 +316,176 @@ export function drawAvatarRig(
   const openAmt = viseme && viseme.shape !== "SIL" ? Math.max(viseme.open, energy * 0.9) : Math.min(1, energy * 1.9);
   const wideAmt = viseme ? viseme.wide : 0.6;
   const roundAmt = viseme ? viseme.round : 0;
+
+  // RIG 0: REAL-FACE DIGITAL TWIN (Actual Human Face Photo + Pixel Jaw-Drop Lip-Sync + Natural Blink)
+  if (rig === "digital-twin" && customImage && customImage.naturalWidth > 0) {
+    const lm = { ...DEFAULT_FACE_LANDMARKS, ...(landmarks || {}) };
+    const cardW = 196;
+    const cardH = 248;
+    const x0 = -cardW / 2;
+    const y0 = -cardH / 2 - 4;
+
+    // Cover-crop source rect from real photo anchored around cropY
+    const iw = customImage.naturalWidth;
+    const ih = customImage.naturalHeight;
+    const targetAspect = cardW / cardH;
+    const srcAspect = iw / ih;
+    let sx = 0, sy = 0, sw = iw, sh = ih;
+    if (srcAspect > targetAspect) {
+      sw = ih * targetAspect;
+      sx = (iw - sw) / 2;
+    } else {
+      sh = iw / targetAspect;
+      sy = Math.max(0, Math.min(ih - sh, (ih - sh) * (lm.cropY ?? 0.45)));
+    }
+
+    ctx.save();
+    ctx.translate(cx, cy + bobY * 0.55 * scale);
+    ctx.rotate(headTilt * 0.65);
+    const breathScale = scale * (1 + Math.sin(t * 2.1) * 0.009 + energy * 0.018);
+    ctx.scale(breathScale, breathScale);
+
+    // Studio neon rim-light glow card frame
+    ctx.save();
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 24 + energy * 26;
+    ctx.fillStyle = "#080c16";
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(x0 - 3, y0 - 3, cardW + 6, cardH + 6, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Clip to rounded broadcast portrait card
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x0, y0, cardW, cardH, 19);
+    ctx.clip();
+
+    // Base real-face photograph
+    ctx.drawImage(customImage, sx, sy, sw, sh, x0, y0, cardW, cardH);
+
+    // Mouth & Jaw Pixel Deformation synced to 7-shape Viseme Lip-Sync!
+    const mx = x0 + cardW * lm.mouthX;
+    const my = y0 + cardH * lm.mouthY;
+    const mw = cardW * lm.mouthW * (0.82 + wideAmt * 0.34 - roundAmt * 0.28);
+    const dropPx = openAmt * (cardH * 0.056) * (lm.jawDrop ?? 1.0);
+
+    if (dropPx > 1.2) {
+      // 1. Shaded photorealistic oral cavity behind the parting lips
+      const cavH = Math.max(3, dropPx * 0.92);
+      const cavGrad = ctx.createRadialGradient(mx, my + cavH * 0.35, 1, mx, my + cavH * 0.35, mw * 0.65);
+      cavGrad.addColorStop(0, "rgba(22, 8, 12, 0.95)");
+      cavGrad.addColorStop(0.75, "rgba(42, 16, 20, 0.88)");
+      cavGrad.addColorStop(1, "rgba(42, 16, 20, 0)");
+      ctx.fillStyle = cavGrad;
+      ctx.beginPath();
+      ctx.ellipse(mx, my + cavH * 0.42, mw * 0.56, cavH * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle natural upper teeth gleam for open/wide vowels (AA / EE / FF / TH)
+      if (openAmt > 0.24 && roundAmt < 0.72) {
+        ctx.fillStyle = "rgba(245, 240, 232, 0.78)";
+        ctx.beginPath();
+        ctx.ellipse(mx, my + Math.min(3.5, cavH * 0.24), mw * 0.36, Math.min(2.8, cavH * 0.24), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Real-Photo Jaw / Chin / Beard Patch translated smoothly downward!
+      const jawPatchW = mw * 1.95;
+      const jawPatchH = cardH * 0.22;
+      const srcMouthY = sy + sh * lm.mouthY;
+      const srcJawX = sx + sw * lm.mouthX - (jawPatchW / cardW) * (sw / 2);
+      const srcJawW = (jawPatchW / cardW) * sw;
+      const srcJawH = (jawPatchH / cardH) * sh;
+
+      ctx.save();
+      ctx.beginPath();
+      // Smooth curved jaw-hinge mask below the parting lower lip
+      ctx.moveTo(mx - jawPatchW * 0.5, my + dropPx * 0.35);
+      ctx.quadraticCurveTo(mx, my + dropPx * 0.95, mx + jawPatchW * 0.5, my + dropPx * 0.35);
+      ctx.lineTo(mx + jawPatchW * 0.46, my + jawPatchH + dropPx);
+      ctx.quadraticCurveTo(mx, my + jawPatchH + dropPx * 1.18, mx - jawPatchW * 0.46, my + jawPatchH + dropPx);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.drawImage(
+        customImage,
+        Math.max(0, srcJawX),
+        Math.min(ih - 4, srcMouthY),
+        Math.max(4, Math.min(iw - srcJawX, srcJawW)),
+        Math.max(4, Math.min(ih - srcMouthY, srcJawH)),
+        mx - jawPatchW * 0.5,
+        my + dropPx * 0.78,
+        jawPatchW,
+        jawPatchH + dropPx * 0.18
+      );
+      ctx.restore();
+    }
+
+    // Natural Eyelid Blink Overlay (automatically disabled in sunglasses/eyewearMode)
+    if (blink && !lm.eyewearMode) {
+      const ey = y0 + cardH * lm.eyesY;
+      const eOff = cardW * (lm.eyeSpan ?? 0.25) * 0.5;
+      ctx.fillStyle = "rgba(74, 48, 36, 0.88)";
+      for (const ex of [mx - eOff, mx + eOff]) {
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, cardW * 0.085, cardH * 0.022, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(25, 14, 10, 0.75)";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(ex - cardW * 0.075, ey + 1.5);
+        ctx.quadraticCurveTo(ex, ey + 3.5, ex + cardW * 0.075, ey + 1.5);
+        ctx.stroke();
+      }
+    }
+
+    // Optional Landmark Calibration Guides (visible when user toggles Calibrate Face)
+    if (lm.showGuides) {
+      const ey = y0 + cardH * lm.eyesY;
+      const eOff = cardW * (lm.eyeSpan ?? 0.25) * 0.5;
+      ctx.strokeStyle = "#00f3ff";
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x0, ey);
+      ctx.lineTo(x0 + cardW, ey);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffb800";
+      ctx.beginPath();
+      ctx.ellipse(mx, my, mw * 0.55, 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#00f3ff";
+      ctx.beginPath();
+      ctx.arc(mx - eOff, ey, 3.5, 0, Math.PI * 2);
+      ctx.arc(mx + eOff, ey, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle cinema edge vignette + live audio nameplate at bottom of portrait card
+    const vig = ctx.createLinearGradient(0, y0 + cardH * 0.72, 0, y0 + cardH);
+    vig.addColorStop(0, "rgba(5, 8, 16, 0)");
+    vig.addColorStop(1, "rgba(5, 8, 16, 0.88)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(x0, y0 + cardH * 0.72, cardW, cardH * 0.28);
+
+    const hostName = (nameplate?.name || "DIGITAL TWIN").toUpperCase();
+    const hostRole = nameplate?.role || `LIVE VISEME · ${viseme?.shape || "SIL"}`;
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 11px Consolas, monospace";
+    ctx.fillText(hostName.slice(0, 22), x0 + 12, y0 + cardH - 22);
+    ctx.fillStyle = accent;
+    ctx.font = "10px Consolas, monospace";
+    ctx.fillText(hostRole.slice(0, 26), x0 + 12, y0 + cardH - 9);
+
+    ctx.restore(); // end card clip
+    ctx.restore(); // end rig transform
+    return;
+  }
 
   ctx.save();
   ctx.translate(cx, cy + bobY * scale);

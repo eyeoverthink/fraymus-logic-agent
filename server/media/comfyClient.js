@@ -99,13 +99,108 @@ async function downloadComfyOutput(baseUrl, fileRef) {
 export async function uploadComfyImage(baseUrl, imagePath, nameOverride) {
   const filename = nameOverride || path.basename(imagePath);
   const buf = fs.readFileSync(imagePath);
+  const ext = path.extname(filename).toLowerCase();
+  const mime = ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : ext === ".webp" ? "image/webp" : "image/png";
   const form = new FormData();
-  form.append("image", new Blob([buf], { type: "image/png" }), filename);
+  form.append("image", new Blob([buf], { type: mime }), filename);
   form.append("overwrite", "true");
   const res = await fetch(`${baseUrl}/upload/image`, { method: "POST", body: form });
   if (!res.ok) throw new Error(`ComfyUI /upload/image HTTP ${res.status}`);
   const data = await res.json();
   return data.name || filename;
+}
+
+/**
+ * Real-Face Img2Img Avatar Stylizer using local SDXL 1.0 or Animagine XL 4.0.
+ * Preserves the exact human face, pose, eyewear, and hat via low-denoise VAEEncode -> KSampler.
+ */
+export async function stylizeComfyImage({
+  sourceImagePath,
+  prompt,
+  negativePrompt = "text, watermark, logo, blurry, deformed face, extra limbs, distorted eyes, ugly, low quality",
+  width = 768,
+  height = 960,
+  denoise = 0.44,
+  steps = 24,
+  cfg = 6.5,
+  seed = Math.floor(Math.random() * 2_000_000_000),
+  checkpoint = "",
+  baseUrl = getComfyUrl(),
+  outPath = "",
+}) {
+  if (!sourceImagePath || !fs.existsSync(sourceImagePath)) {
+    throw new Error("Source face image not found for ComfyUI img2img");
+  }
+  const info = await probeComfyUI(baseUrl);
+  if (!info.online) throw new Error(`ComfyUI not reachable at ${baseUrl}`);
+
+  const ckpt =
+    checkpoint ||
+    process.env.COMFY_CKPT ||
+    info.checkpoints.find((c) => /sd_xl_base/i.test(c)) ||
+    info.checkpoints[0];
+  if (!ckpt) throw new Error("No checkpoint available in ComfyUI");
+
+  const uploadedName = await uploadComfyImage(
+    baseUrl,
+    sourceImagePath,
+    `fraymus_face_${Date.now()}${path.extname(sourceImagePath) || ".png"}`
+  );
+  const w = Math.max(512, Math.round(width / 64) * 64);
+  const h = Math.max(512, Math.round(height / 64) * 64);
+  const safeDenoise = Math.max(0.2, Math.min(0.75, Number(denoise) || 0.44));
+  const useSdxlVae = info.vaes.includes("sdxl_vae.safetensors") && !/animagine/i.test(ckpt);
+
+  const workflow = {
+    "4": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: ckpt } },
+    "11": { class_type: "LoadImage", inputs: { image: uploadedName } },
+    "12": {
+      class_type: "ImageScale",
+      inputs: { image: ["11", 0], upscale_method: "lanczos", width: w, height: h, crop: "center" },
+    },
+    "13": {
+      class_type: "VAEEncode",
+      inputs: { pixels: ["12", 0], vae: useSdxlVae ? ["10", 0] : ["4", 2] },
+    },
+    "6": { class_type: "CLIPTextEncode", inputs: { text: prompt, clip: ["4", 1] } },
+    "7": { class_type: "CLIPTextEncode", inputs: { text: negativePrompt, clip: ["4", 1] } },
+    "3": {
+      class_type: "KSampler",
+      inputs: {
+        seed,
+        steps,
+        cfg,
+        sampler_name: "dpmpp_2m",
+        scheduler: "karras",
+        denoise: safeDenoise,
+        model: ["4", 0],
+        positive: ["6", 0],
+        negative: ["7", 0],
+        latent_image: ["13", 0],
+      },
+    },
+    "8": {
+      class_type: "VAEDecode",
+      inputs: { samples: ["3", 0], vae: useSdxlVae ? ["10", 0] : ["4", 2] },
+    },
+    "9": {
+      class_type: "SaveImage",
+      inputs: { filename_prefix: "fraymus_twin_img2img", images: ["8", 0] },
+    },
+  };
+  if (useSdxlVae) {
+    workflow["10"] = { class_type: "VAELoader", inputs: { vae_name: "sdxl_vae.safetensors" } };
+  }
+
+  const { outputs } = await submitAndWait(baseUrl, workflow, { timeoutMs: 180_000, pollMs: 700 });
+  const imgRef = outputs["9"]?.images?.[0];
+  if (!imgRef) throw new Error("ComfyUI img2img returned no images");
+  const buffer = await downloadComfyOutput(baseUrl, imgRef);
+  if (outPath) {
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, buffer);
+  }
+  return { buffer, format: "png", width: w, height: h, checkpoint: ckpt, denoise: safeDenoise, seed, outPath };
 }
 
 /**

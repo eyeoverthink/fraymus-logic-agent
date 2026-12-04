@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "2.9.0");
+    assert.equal(health.data.version, "3.0.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "2.9.0");
+    assert.equal(exp.data.version, "3.0.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -388,8 +388,9 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(wavBuf.toString("ascii", 0, 4), "RIFF");
     assert.equal(wavBuf.toString("ascii", 8, 12), "WAVE");
 
-    // 12. v2.9.0: Sovereign Avatar Rig Capabilities, Viseme Lip-Sync Speech, AI Portrait & Video Transitions
-    assert.ok(Array.isArray(caps.data.avatar_rigs) && caps.data.avatar_rigs.length === 4);
+    // 12. v2.9.0 - v3.0.0: Real-Face Digital Twin Vault, Face Stylizer, Viseme Lip-Sync & Video Transitions
+    assert.ok(Array.isArray(caps.data.avatar_rigs) && caps.data.avatar_rigs.length === 5);
+    assert.ok(Array.isArray(caps.data.twin_styles) && caps.data.twin_styles.length === 4);
     assert.ok(Array.isArray(caps.data.avatar_emotions) && caps.data.avatar_emotions.length === 5);
     assert.ok(Array.isArray(caps.data.avatar_stages) && caps.data.avatar_stages.length === 4);
     assert.ok(Array.isArray(caps.data.video_transitions) && caps.data.video_transitions.length === 8);
@@ -413,6 +414,28 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(avatarPortrait.status, 201);
     assert.ok(avatarPortrait.data.portrait_url.startsWith("/api/media-files/"));
+
+    // v3.0.0: Save real face twin, list vault, and stylize face (offline mode in unit test)
+    const tinyPngDataUrl =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const savedTwin = await apiJson(srv.baseUrl, "/api/media/avatar/twins", {
+      method: "POST",
+      body: { name: "Vaughn Test Twin", role: "ARCHITECT", data_url: tinyPngDataUrl },
+    });
+    assert.equal(savedTwin.status, 201);
+    assert.ok(savedTwin.data.twin.image_url.startsWith("/api/media-files/twin_"));
+
+    const twinsList = await apiJson(srv.baseUrl, "/api/media/avatar/twins");
+    assert.equal(twinsList.status, 200);
+    assert.ok(twinsList.data.items.some((t) => t.id === savedTwin.data.twin.id));
+
+    const styledTwin = await apiJson(srv.baseUrl, "/api/media/avatar/stylize", {
+      method: "POST",
+      body: { source_url: savedTwin.data.twin.image_url, style_id: "cyber-host", offline_only: true },
+    });
+    assert.equal(styledTwin.status, 201);
+    assert.equal(styledTwin.data.style, "cyber-host");
+    assert.ok(styledTwin.data.twin.image_url.startsWith("/api/media-files/twin_stylized_"));
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

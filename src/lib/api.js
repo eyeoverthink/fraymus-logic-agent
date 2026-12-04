@@ -174,10 +174,15 @@ export const api = {
   verifyGlyph: (text) => request("/api/media/glyphsmith/verify", { method: "POST", body: { text } }),
   jamFraymusBand: (payload) => request("/api/media/band/jam", { method: "POST", body: payload }),
 
-  // Sovereign Avatar Animation & Lip-Sync Broadcast Studio (v2.9.0)
+  // Sovereign Avatar Animation & Real-Face Digital Twin Studio (v2.9.0 - v3.0.0)
   speakAvatar: (payload) => request("/api/media/avatar/speak", { method: "POST", body: payload }),
   generateAvatarPortrait: (payload) => request("/api/media/avatar/portrait", { method: "POST", body: payload }),
   renderAvatarVideo: (payload) => request("/api/media/avatar/render", { method: "POST", body: payload }),
+  listDigitalTwins: () => request("/api/media/avatar/twins"),
+  saveDigitalTwin: (payload) => request("/api/media/avatar/twins", { method: "POST", body: payload }),
+  deleteDigitalTwin: (id) => request(`/api/media/avatar/twins/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  stylizeDigitalTwin: (payload) => request("/api/media/avatar/stylize", { method: "POST", body: payload }),
+  renderWan22TalkingTwin: (payload) => request("/api/media/avatar/twin-video", { method: "POST", body: payload }),
 
   // Code Forge
   listCode: () => request("/api/code"),

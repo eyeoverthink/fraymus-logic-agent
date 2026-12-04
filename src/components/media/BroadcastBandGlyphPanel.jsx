@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Camera,
   CheckCircle2,
   Copy,
+  Crosshair,
   Disc3,
   Download,
   Film,
@@ -13,8 +15,8 @@ import {
   ShieldCheck,
   Sparkles,
   Square,
-  Upload,
   UserCheck,
+  Video,
   Volume2,
   Wand2,
 } from "lucide-react";
@@ -24,6 +26,7 @@ import {
   AVATAR_EMOTIONS,
   AVATAR_RIGS,
   AVATAR_STAGES,
+  DEFAULT_FACE_LANDMARKS,
   drawAvatarRig,
   drawBroadcastStage,
   sampleVisemeAtTime,
@@ -38,7 +41,7 @@ import { cn } from "@/lib/utils";
 const EMOJIS = ["🎬", "⚡", "🔐", "🎵", "🔥", "👁️"];
 
 export default function BroadcastBandGlyphPanel({ capabilities }) {
-  // 1. Sovereign Avatar Animation & LooseScrew 60FPS Broadcast Deck state (v2.9.0)
+  // 1. Real-Face Digital Twin & LooseScrew 60FPS Broadcast Studio state (v3.0.0)
   const canvasRef = useRef(null);
   const audioElRef = useRef(null);
   const audioCtxRef = useRef(null);
@@ -48,7 +51,16 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
   const customAvatarImgRef = useRef(null);
   const visemesRef = useRef([]);
 
-  const [avatarRig, setAvatarRig] = useState("cyber-host");
+  const [twins, setTwins] = useState([]);
+  const [activeTwin, setActiveTwin] = useState(null);
+  const [landmarks, setLandmarks] = useState(DEFAULT_FACE_LANDMARKS);
+  const [showCalibrator, setShowCalibrator] = useState(false);
+  const [twinStyleId, setTwinStyleId] = useState("cyber-host");
+  const [stylizeDenoise, setStylizeDenoise] = useState(0.44);
+  const [stylizingTwin, setStylizingTwin] = useState(false);
+  const [renderingWanTwin, setRenderingWanTwin] = useState(false);
+
+  const [avatarRig, setAvatarRig] = useState("digital-twin");
   const [avatarEmotion, setAvatarEmotion] = useState("neutral");
   const [avatarStage, setAvatarStage] = useState("fraymus-portal");
   const [avatarVoice, setAvatarVoice] = useState("en-US-AndrewMultilingualNeural");
@@ -56,12 +68,11 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
   const [avatarBandBed, setAvatarBandBed] = useState("shuffle");
   const [avatarCaptionStyle, setAvatarCaptionStyle] = useState("gold-karaoke");
   const [portraitUrl, setPortraitUrl] = useState("");
-  const [generatingPortrait, setGeneratingPortrait] = useState(false);
 
   const [deckAudioUrl, setDeckAudioUrl] = useState("");
-  const [deckLabel, setDeckLabel] = useState("LOOSESCREW // SOVEREIGN AVATAR STUDIO v2.9");
+  const [deckLabel, setDeckLabel] = useState("FRAYMUS // REAL-FACE DIGITAL TWIN STUDIO v3.0");
   const [broadcastLine, setBroadcastLine] = useState(
-    "Welcome to FRAYMUS Sovereign Studio. Multi-rig viseme lip-sync, listening-clock grooves, and broadcast-mastered cinema running 100 percent locally."
+    "Welcome to FRAYMUS Sovereign Studio. This is my real-face digital twin running 100 percent locally on my own RTX GPU with zero cloud rent."
   );
   const [speakingNeural, setSpeakingNeural] = useState(false);
   const [visemeCount, setVisemeCount] = useState(0);
@@ -89,6 +100,15 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState(null);
 
+  const twinStyles = capabilities?.twin_styles || [
+    { id: "executive-studio", name: "Executive Studio Keylight", denoise: 0.34 },
+    { id: "cyber-host", name: "Cyberpunk Broadcast Host", denoise: 0.44 },
+    { id: "anime-twin", name: "Editorial Anime Twin (Animagine XL)", denoise: 0.50 },
+    { id: "3d-character", name: "Stylized 3D Broadcast Twin", denoise: 0.46 },
+  ];
+  const hasWan22 = Boolean(capabilities?.comfy_gpu?.hasWan22);
+  const comfyOnline = Boolean(capabilities?.comfy_gpu?.online);
+
   const voicePresets = capabilities?.voice_presets || [
     { id: "en-US-AndrewMultilingualNeural", label: "Andrew · Documentary Male (Warm)" },
     { id: "en-US-AvaMultilingualNeural", label: "Ava · Editorial Female (Crisp)" },
@@ -103,6 +123,53 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     { id: "on-top", name: "On-Top Driving Pulse (118 BPM)", tempo: 118, description: "Forward-leaning drive." },
     { id: "first", name: "First Studio Groove (100 BPM)", tempo: 100, description: "Balanced 4-bar studio pocket." },
   ];
+
+  function loadImageOntoRig(src, nextRig = "digital-twin") {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      customAvatarImgRef.current = img;
+      if (nextRig) setAvatarRig(nextRig);
+    };
+    img.src = src;
+  }
+
+  function selectTwinProfile(twin) {
+    if (!twin) return;
+    setActiveTwin(twin);
+    setPortraitUrl(twin.image_url);
+    setLandmarks({ ...DEFAULT_FACE_LANDMARKS, ...(twin.landmarks || {}), showGuides: showCalibrator });
+    setDeckLabel(`DIGITAL TWIN // ${String(twin.name || "HOST").toUpperCase()}`);
+    loadImageOntoRig(twin.image_url, "digital-twin");
+  }
+
+  // Load saved Real-Face Digital Twins from SQLite vault on mount
+  useEffect(() => {
+    let alive = true;
+    api
+      .listDigitalTwins()
+      .then((res) => {
+        if (!alive) return;
+        const list = res.items || [];
+        setTwins(list);
+        if (list.length > 0) {
+          const first = list[0];
+          setActiveTwin(first);
+          setPortraitUrl(first.image_url);
+          setLandmarks({ ...DEFAULT_FACE_LANDMARKS, ...(first.landmarks || {}) });
+          setDeckLabel(`DIGITAL TWIN // ${String(first.name || "HOST").toUpperCase()}`);
+          loadImageOntoRig(first.image_url, "digital-twin");
+        } else {
+          setAvatarRig("cyber-host");
+        }
+      })
+      .catch(() => {
+        if (alive) setAvatarRig("cyber-host");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   function ensureAudioAnalyser() {
     const audioEl = audioElRef.current;
@@ -124,7 +191,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     }
   }
 
-  // 60FPS Multi-Rig Avatar & Stage Canvas Render Loop
+  // 60FPS Real-Face Digital Twin & Multi-Rig Canvas Loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -168,37 +235,40 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
         energy = 0.14;
       }
 
-      // 1. Animated Stage Backdrop
       drawBroadcastStage(ctx, W, H, t, {
         stage: avatarStage,
         energy,
         accent: activeEmo.accent,
       });
 
-      // 2. Articulated Avatar Rig (Cyber-Host / Holo-Oracle / Retro-8 / AI Portrait)
       const avatarX = avatarStage === "chroma-alpha" ? W * 0.5 : W * 0.64;
+      const effectiveRig =
+        avatarRig === "digital-twin" && !customAvatarImgRef.current ? "cyber-host" : avatarRig;
+
       drawAvatarRig(ctx, {
-        rig: avatarRig,
+        rig: effectiveRig,
         emotion: avatarEmotion,
         cx: avatarX,
-        cy: H * 0.44,
-        scale: 1.08,
+        cy: H * 0.45,
+        scale: effectiveRig === "digital-twin" ? 1.15 : 1.08,
         t,
         energy,
         viseme,
         customImage: customAvatarImgRef.current,
+        landmarks: { ...landmarks, showGuides: showCalibrator },
+        nameplate: activeTwin ? { name: activeTwin.name, role: activeTwin.role } : null,
       });
 
-      // 3. 64-Band WebAudio FFT Spectrum Analyzer
+      // 64-Band WebAudio FFT Spectrum
       const barW = W / 64;
       for (let i = 0; i < 64; i++) {
         const val = freqData[i] / 255;
-        const bh = Math.max(3, val * (H * 0.25));
+        const bh = Math.max(3, val * (H * 0.22));
         ctx.fillStyle = i < 20 ? activeEmo.accent : i < 44 ? "#ffb800" : "#ff2a6d";
         ctx.fillRect(i * barW + 1, H - bh - 12, Math.max(2, barW - 2.5), bh);
       }
 
-      // 4. Broadcast HUD Header Bar
+      // Broadcast HUD Bar
       ctx.fillStyle = "rgba(5, 7, 12, 0.78)";
       ctx.fillRect(16, 14, W - 32, 32);
       ctx.strokeStyle = `${activeEmo.accent}55`;
@@ -210,49 +280,94 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
 
       const statusText = recording
         ? "● REC 60FPS"
-        : `60FPS · ${avatarRig.toUpperCase()} · ${viseme.shape}`;
+        : `60FPS · ${effectiveRig.toUpperCase()} · ${viseme.shape}`;
       ctx.fillStyle = recording ? "#ff2a6d" : "#ffb800";
-      ctx.fillText(statusText, W - Math.max(195, statusText.length * 7.6 + 24), 34);
+      ctx.fillText(statusText, W - Math.max(210, statusText.length * 7.6 + 24), 34);
     }
 
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [avatarRig, avatarEmotion, avatarStage, deckLabel, recording]);
+  }, [avatarRig, avatarEmotion, avatarStage, deckLabel, recording, landmarks, showCalibrator, activeTwin]);
 
-  function loadImageOntoRig(src) {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      customAvatarImgRef.current = img;
-      setAvatarRig("ai-portrait");
-    };
-    img.src = src;
-  }
-
-  function handleCustomAvatar(file) {
+  function handleUploadFacePhoto(file) {
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      loadImageOntoRig(String(reader.result || ""));
-      toast.success("Loaded custom PNG onto AI Portrait Avatar Rig");
+    reader.onload = async () => {
+      try {
+        const cleanName = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 40) || "My Face Twin";
+        const res = await api.saveDigitalTwin({
+          name: cleanName,
+          role: "REAL-FACE DIGITAL TWIN",
+          data_url: String(reader.result || ""),
+          landmarks,
+        });
+        setTwins(res.items || []);
+        selectTwinProfile(res.twin);
+        toast.success(`Saved "${res.twin.name}" to your Digital Twin Vault!`);
+      } catch (err) {
+        toast.error(err?.message || "Face photo upload failed");
+      }
     };
     reader.readAsDataURL(file);
   }
 
+  async function handleSaveCalibration() {
+    if (!activeTwin) return;
+    try {
+      const res = await api.saveDigitalTwin({
+        id: activeTwin.id,
+        name: activeTwin.name,
+        role: activeTwin.role,
+        image_url: activeTwin.image_url,
+        source: activeTwin.source,
+        landmarks: { ...landmarks, showGuides: false },
+      });
+      setTwins(res.items || []);
+      setActiveTwin(res.twin);
+      setShowCalibrator(false);
+      toast.success(`Saved mouth & eye calibration for "${res.twin.name}"`);
+    } catch (err) {
+      toast.error(err?.message || "Could not save calibration");
+    }
+  }
+
+  async function handleStylizeRealFace() {
+    const srcUrl = activeTwin?.image_url || portraitUrl;
+    if (!srcUrl) {
+      toast.error("Select or upload a real face photo first");
+      return;
+    }
+    setStylizingTwin(true);
+    try {
+      const styleObj = twinStyles.find((s) => s.id === twinStyleId);
+      const res = await api.stylizeDigitalTwin({
+        source_url: srcUrl,
+        style_id: twinStyleId,
+        denoise: Number(stylizeDenoise) || styleObj?.denoise || 0.44,
+        name: `${(activeTwin?.name || "Face").split("·")[0].trim()} · ${styleObj?.name || twinStyleId}`,
+        landmarks,
+      });
+      setTwins(res.items || []);
+      selectTwinProfile(res.twin);
+      toast.success(`Converted your real face via ${res.provider}!`);
+    } catch (err) {
+      toast.error(err?.message || "Real-face conversion failed");
+    } finally {
+      setStylizingTwin(false);
+    }
+  }
+
   async function handleGenerateAiPortrait() {
-    setGeneratingPortrait(true);
     try {
       const res = await api.generateAvatarPortrait({
         prompt: "sovereign creative studio host in dark tactical cap and sleek headphones, neon cyan rim light, warm studio bokeh",
         style: "cyber-portrait",
       });
       setPortraitUrl(res.portrait_url);
-      loadImageOntoRig(res.portrait_url);
+      loadImageOntoRig(res.portrait_url, "ai-portrait");
       toast.success(`Generated AI Host Portrait (${res.provider}) and activated AI Portrait Rig!`);
     } catch (err) {
       toast.error(err?.message || "AI Portrait generation failed");
-    } finally {
-      setGeneratingPortrait(false);
     }
   }
 
@@ -270,7 +385,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
       visemesRef.current = res.visemes || [];
       setVisemeCount(res.viseme_count || 0);
       setDeckAudioUrl(res.audio_url);
-      setDeckLabel(`LOOSESCREW // NEURAL LIP-SYNC (${res.viseme_count} VISEMES)`);
+      setDeckLabel(`DIGITAL TWIN // NEURAL LIP-SYNC (${res.viseme_count} VISEMES)`);
       setTimeout(() => {
         ensureAudioAnalyser();
         audioElRef.current?.play().catch(() => {});
@@ -291,7 +406,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     setRenderingMp4(true);
     try {
       const res = await api.renderAvatarVideo({
-        title: deckLabel.replace(/^LOOSESCREW\s*\/\/\s*/i, "") || "Sovereign Avatar Broadcast",
+        title: activeTwin?.name || "Sovereign Avatar Broadcast",
         script: broadcastLine.trim(),
         rig: avatarRig,
         emotion: avatarEmotion,
@@ -300,7 +415,9 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
         voice: avatarVoice,
         caption_style: avatarCaptionStyle,
         band_lesson: avatarBandBed,
-        portrait_url: portraitUrl,
+        portrait_url: activeTwin?.image_url || portraitUrl,
+        landmarks: { ...landmarks, showGuides: false },
+        nameplate: activeTwin ? { name: activeTwin.name, role: activeTwin.role } : null,
       });
       setRenderedAvatarMp4(res);
       toast.success(
@@ -310,6 +427,38 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
       toast.error(err?.message || "Avatar MP4 render failed");
     } finally {
       setRenderingMp4(false);
+    }
+  }
+
+  async function handleRenderWan22TwinVideo() {
+    const srcUrl = activeTwin?.image_url || portraitUrl;
+    if (!srcUrl) {
+      toast.error("Select or upload a real face photo first");
+      return;
+    }
+    if (!broadcastLine.trim()) {
+      toast.error("Enter a script for your Digital Twin to speak");
+      return;
+    }
+    setRenderingWanTwin(true);
+    try {
+      const res = await api.renderWan22TalkingTwin({
+        source_url: srcUrl,
+        title: activeTwin?.name || "Digital Twin Talking Head",
+        script: broadcastLine.trim(),
+        voice: avatarVoice,
+        aspect: avatarAspect,
+        caption_style: avatarCaptionStyle,
+        band_lesson: avatarBandBed,
+      });
+      setRenderedAvatarMp4(res);
+      toast.success(
+        `Rendered RTX Wan 2.2 Neural Talking-Head Twin (${res.width}×${res.height} · ${res.ebur128?.integrated_lufs ?? -14} LUFS)!`
+      );
+    } catch (err) {
+      toast.error(err?.message || "Wan 2.2 Talking Twin render failed");
+    } finally {
+      setRenderingWanTwin(false);
     }
   }
 
@@ -331,7 +480,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
       mr.onstop = () => {
         const blob = new Blob(recordedChunksRef.current, { type: "video/webm" });
         setRecordedWebmUrl(URL.createObjectURL(blob));
-        toast.success("Captured 60FPS LooseScrew Broadcast WebM clip!");
+        toast.success("Captured 60FPS Broadcast WebM clip!");
       };
       mr.start();
       mediaRecorderRef.current = mr;
@@ -368,7 +517,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
       ensureAudioAnalyser();
       audioElRef.current?.play().catch(() => {});
     }, 100);
-    toast.success("Loaded Fraymus-Band WAV onto LooseScrew 60FPS Deck");
+    toast.success("Loaded Fraymus-Band WAV onto 60FPS Deck");
   }
 
   // GlyphSmith Stamp & Verify Handlers
@@ -407,40 +556,44 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     }
   }
 
+  const anyRenderBusy = speakingNeural || renderingMp4 || renderingWanTwin || stylizingTwin;
+
   return (
     <div className="space-y-5">
-      {/* 1. SOVEREIGN AVATAR ANIMATION & LOOSESCREW 60FPS BROADCAST STUDIO (v2.9.0) */}
+      {/* 1. REAL-FACE DIGITAL TWIN & SOVEREIGN AVATAR BROADCAST STUDIO (v3.0.0) */}
       <Card className="border-cyan-500/35 bg-[#070a10] text-slate-100">
         <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base flex items-center gap-2 text-cyan-300">
               <Radio className="w-4 h-4 text-cyan-400" />
-              Sovereign Avatar Animation &amp; looseScrew 60FPS Broadcast Studio
+              Real-Face Digital Twin &amp; Sovereign Avatar Broadcast Studio
               <Badge variant="outline" className="text-[10px] font-mono border-cyan-500/40 text-cyan-300">
-                v2.9 · 7-Viseme Lip-Sync
+                v3.0 · Photo-Mesh Lip-Sync + Wan 2.2 Talking Head
               </Badge>
             </CardTitle>
             <CardDescription className="text-xs text-slate-400">
-              4 animated avatar rigs, 5 emotion states, 4 live broadcast stages, Microsoft Neural Voiceover + exact WordBoundary viseme lip-sync, 1-click AI Host Portrait, and deterministic 30fps H.264 MP4 export.
+              Upload your actual face photo, convert it into stylized studio/cyber/anime twins on your local RTX GPU (<code>img2img</code>), calibrate mouth &amp; eye landmarks for live 60FPS jaw-drop lip-sync, or render a true neural <strong>Wan 2.2 TI2V 5B</strong> talking-head MP4!
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 rounded-md border border-cyan-400/60 bg-cyan-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-100 cursor-pointer hover:bg-cyan-500/30">
+              <Camera className="w-3.5 h-3.5" />
+              Upload Real Face
+              <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadFacePhoto(e.target.files?.[0])} />
+            </label>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={generatingPortrait}
-              onClick={handleGenerateAiPortrait}
-              className="gap-1.5 text-xs border-amber-500/40 bg-amber-950/30 text-amber-200 hover:bg-amber-900/40"
+              onClick={() => setShowCalibrator((v) => !v)}
+              className={cn(
+                "gap-1.5 text-xs border-slate-700",
+                showCalibrator ? "bg-amber-500/20 border-amber-400 text-amber-200" : "bg-slate-900 text-slate-200"
+              )}
             >
-              {generatingPortrait ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-              AI Host Portrait
+              <Crosshair className="w-3.5 h-3.5" />
+              {showCalibrator ? "Hide Face Guides" : "Calibrate Face"}
             </Button>
-            <label className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-950/40 px-2.5 py-1.5 text-[11px] font-medium text-cyan-200 cursor-pointer hover:bg-cyan-900/50">
-              <Upload className="w-3.5 h-3.5" />
-              PNG Avatar
-              <input type="file" accept="image/*" className="hidden" onChange={(e) => handleCustomAvatar(e.target.files?.[0])} />
-            </label>
             <Button
               type="button"
               size="sm"
@@ -455,13 +608,151 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
         </CardHeader>
 
         <CardContent className="space-y-3.5">
-          {/* Rig Selector Grid */}
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {/* REAL-FACE DIGITAL TWIN VAULT + 1-CLICK RTX IMG2IMG CONVERTER */}
+          <div className="rounded-xl border border-cyan-500/30 bg-slate-950/80 p-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-cyan-200 flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-cyan-400" />
+                Digital Twin Face Vault ({twins.length} saved)
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={twinStyleId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setTwinStyleId(id);
+                    const preset = twinStyles.find((s) => s.id === id);
+                    if (preset?.denoise) setStylizeDenoise(preset.denoise);
+                  }}
+                  className="h-8 rounded-md border border-slate-700 bg-slate-900 px-2 text-[11px] text-slate-100"
+                >
+                  {twinStyles.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      Convert to: {st.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[10px] font-mono text-slate-400">
+                  Likeness ({Math.round((1 - stylizeDenoise) * 100)}%)
+                </span>
+                <input
+                  type="range"
+                  min={0.25}
+                  max={0.65}
+                  step={0.02}
+                  value={stylizeDenoise}
+                  onChange={(e) => setStylizeDenoise(Number(e.target.value))}
+                  className="w-20"
+                  title="Lower denoise = closer to real photo; higher denoise = more stylized"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={anyRenderBusy || !activeTwin}
+                  onClick={handleStylizeRealFace}
+                  className="h-8 gap-1.5 text-[11px] bg-indigo-500 text-white hover:bg-indigo-400"
+                >
+                  {stylizingTwin ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                  Convert My Face {comfyOnline ? "(RTX Img2Img)" : "(Offline)"}
+                </Button>
+              </div>
+            </div>
+
+            {twins.length > 0 ? (
+              <div className="flex gap-2.5 overflow-x-auto pb-1">
+                {twins.map((tw) => {
+                  const isActive = activeTwin?.id === tw.id && avatarRig === "digital-twin";
+                  return (
+                    <button
+                      key={tw.id}
+                      type="button"
+                      onClick={() => selectTwinProfile(tw)}
+                      className={cn(
+                        "shrink-0 w-44 rounded-lg border p-2 text-left flex items-center gap-2.5 transition-all",
+                        isActive
+                          ? "border-cyan-400 bg-cyan-950/60 ring-1 ring-cyan-400"
+                          : "border-slate-800 bg-slate-900/70 hover:border-slate-600"
+                      )}
+                    >
+                      <img
+                        src={tw.image_url}
+                        alt={tw.name}
+                        className="w-11 h-14 rounded-md object-cover border border-slate-700 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-semibold text-slate-100 truncate">{tw.name}</div>
+                        <div className="text-[9px] font-mono text-cyan-300 truncate">{tw.source}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-xs text-slate-400">
+                Click <strong>Upload Real Face</strong> above to save your own portrait into the Digital Twin Vault.
+              </div>
+            )}
+          </div>
+
+          {/* INTERACTIVE FACE LANDMARK CALIBRATOR */}
+          {showCalibrator && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 p-3 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-amber-200 flex items-center gap-1.5">
+                  <Crosshair className="w-3.5 h-3.5" />
+                  Live Face Landmark Calibration (Align Cyan Eyes &amp; Amber Mouth Ring on Canvas)
+                </span>
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(landmarks.eyewearMode)}
+                      onChange={(e) => setLandmarks((lm) => ({ ...lm, eyewearMode: e.target.checked }))}
+                    />
+                    Sunglasses Mode (skip eyelid blink)
+                  </label>
+                  <Button type="button" size="sm" onClick={handleSaveCalibration} className="h-7 text-[11px] bg-amber-500 text-slate-950 hover:bg-amber-400">
+                    Save Calibration
+                  </Button>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 font-mono text-[10px]">
+                <label className="space-y-1">
+                  <div>Crop Y ({landmarks.cropY.toFixed(2)})</div>
+                  <input type="range" min={0} max={1} step={0.02} value={landmarks.cropY} onChange={(e) => setLandmarks((lm) => ({ ...lm, cropY: Number(e.target.value) }))} className="w-full" />
+                </label>
+                <label className="space-y-1">
+                  <div>Eyes Y ({landmarks.eyesY.toFixed(2)})</div>
+                  <input type="range" min={0.25} max={0.75} step={0.01} value={landmarks.eyesY} onChange={(e) => setLandmarks((lm) => ({ ...lm, eyesY: Number(e.target.value) }))} className="w-full" />
+                </label>
+                <label className="space-y-1">
+                  <div>Mouth Y ({landmarks.mouthY.toFixed(3)})</div>
+                  <input type="range" min={0.45} max={0.88} step={0.005} value={landmarks.mouthY} onChange={(e) => setLandmarks((lm) => ({ ...lm, mouthY: Number(e.target.value) }))} className="w-full" />
+                </label>
+                <label className="space-y-1">
+                  <div>Mouth Width ({landmarks.mouthW.toFixed(2)})</div>
+                  <input type="range" min={0.12} max={0.36} step={0.01} value={landmarks.mouthW} onChange={(e) => setLandmarks((lm) => ({ ...lm, mouthW: Number(e.target.value) }))} className="w-full" />
+                </label>
+                <label className="space-y-1">
+                  <div>Jaw Mobility ({landmarks.jawDrop.toFixed(1)}x)</div>
+                  <input type="range" min={0.4} max={1.6} step={0.1} value={landmarks.jawDrop} onChange={(e) => setLandmarks((lm) => ({ ...lm, jawDrop: Number(e.target.value) }))} className="w-full" />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* Rig Selector Grid (5 Rigs: Real-Face Digital Twin + Cyber-Host + Holo-Oracle + Retro-8 + AI Portrait) */}
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {AVATAR_RIGS.map((r) => (
               <button
                 key={r.id}
                 type="button"
-                onClick={() => setAvatarRig(r.id)}
+                onClick={() => {
+                  setAvatarRig(r.id);
+                  if (r.id === "ai-portrait" && !customAvatarImgRef.current) {
+                    handleGenerateAiPortrait();
+                  }
+                }}
                 className={cn(
                   "rounded-lg border p-2 text-left transition-all",
                   avatarRig === r.id
@@ -469,11 +760,11 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
                     : "border-slate-800 bg-slate-950/70 hover:border-slate-600"
                 )}
               >
-                <div className="text-xs font-semibold text-cyan-100 flex items-center gap-1.5">
-                  <UserCheck className="w-3.5 h-3.5 text-cyan-400" />
-                  {r.name}
+                <div className="text-[11px] font-semibold text-cyan-100 flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span className="truncate">{r.name}</span>
                 </div>
-                <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{r.tagline}</p>
+                <p className="text-[10px] text-slate-400 mt-0.5 leading-snug line-clamp-2">{r.tagline}</p>
               </button>
             ))}
           </div>
@@ -494,10 +785,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
                       : "border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500"
                   )}
                 >
-                  <span
-                    className="inline-block w-2 h-2 rounded-full mr-1.5"
-                    style={{ backgroundColor: e.accent }}
-                  />
+                  <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: e.accent }} />
                   {e.label}
                 </button>
               ))}
@@ -522,7 +810,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
             </div>
           </div>
 
-          {/* 60FPS Live Canvas */}
+          {/* 60FPS Live Digital Twin & Avatar Canvas */}
           <canvas
             ref={canvasRef}
             width={960}
@@ -530,12 +818,12 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
             className="w-full rounded-lg border border-cyan-500/35 bg-[#05070a] shadow-[0_0_24px_rgba(0,243,255,0.12)]"
           />
 
-          {/* Host Script + Neural Lip-Sync & MP4 Export Controls */}
+          {/* Script + Broadcast Settings */}
           <Textarea
             value={broadcastLine}
             onChange={(e) => setBroadcastLine(e.target.value)}
             className="min-h-[64px] bg-slate-950 border-slate-700 text-slate-100 text-xs"
-            placeholder="Write host script for real Neural Voiceover + 7-shape Viseme Lip-Sync & 30fps MP4 Broadcast Export..."
+            placeholder="Write script for your Real-Face Digital Twin to speak..."
           />
 
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
@@ -556,7 +844,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
               className="h-9 rounded-md border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100"
             >
               <option value="16:9">16:9 Widescreen (1280×720)</option>
-              <option value="9:16">9:16 Vertical (720×1280)</option>
+              <option value="9:16">9:16 Vertical Talking Head (720×1280)</option>
               <option value="1:1">1:1 Square (720×720)</option>
             </select>
             <select
@@ -581,26 +869,38 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
             </select>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          {/* 3 Production Output Modes */}
+          <div className="grid gap-2.5 md:grid-cols-3">
             <Button
               type="button"
               size="sm"
-              disabled={speakingNeural || renderingMp4}
+              disabled={anyRenderBusy}
               onClick={handleSpeakNeuralLipSync}
               className="gap-1.5 bg-cyan-500 text-slate-950 hover:bg-cyan-400 font-semibold"
             >
               {speakingNeural ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Volume2 className="w-3.5 h-3.5" />}
-              Speak Neural VO + Viseme Lip-Sync {visemeCount > 0 ? `(${visemeCount} keys)` : ""}
+              Speak Live Lip-Sync {visemeCount > 0 ? `(${visemeCount} keys)` : ""}
             </Button>
             <Button
               type="button"
               size="sm"
-              disabled={renderingMp4 || speakingNeural}
+              disabled={anyRenderBusy}
               onClick={handleRenderAvatarMp4}
               className="gap-1.5 bg-amber-500 text-slate-950 hover:bg-amber-400 font-semibold"
             >
               {renderingMp4 ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Film className="w-3.5 h-3.5" />}
-              Render 30fps Avatar Broadcast MP4 (-14 LUFS)
+              Render 30fps Twin Broadcast MP4
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={anyRenderBusy || !hasWan22 || !activeTwin}
+              onClick={handleRenderWan22TwinVideo}
+              className="gap-1.5 bg-fuchsia-600 text-white hover:bg-fuchsia-500 font-semibold"
+              title="Feeds your actual face photo into local RTX 5070 Wan 2.2 TI2V 5B for photorealistic AI talking-head motion"
+            >
+              {renderingWanTwin ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Video className="w-3.5 h-3.5" />}
+              RTX Wan 2.2 Neural Talking Head
             </Button>
           </div>
 
@@ -618,9 +918,11 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex flex-wrap items-center gap-2 font-semibold text-amber-300">
                   <Film className="w-4 h-4" />
-                  30fps Avatar Broadcast MP4 Ready
+                  {renderedAvatarMp4.engine === "wan2.2_ti2v_5B_fp16"
+                    ? "RTX Wan 2.2 Neural Talking-Head Twin Ready"
+                    : "30fps Digital Twin Broadcast MP4 Ready"}
                   <Badge variant="outline" className="font-mono text-[10px] border-cyan-500/40 text-cyan-200">
-                    {renderedAvatarMp4.width}×{renderedAvatarMp4.height} · {renderedAvatarMp4.viseme_count} visemes
+                    {renderedAvatarMp4.width}×{renderedAvatarMp4.height} · {renderedAvatarMp4.fps}fps
                   </Badge>
                   {renderedAvatarMp4.ebur128?.integrated_lufs != null && (
                     <Badge variant="outline" className="font-mono text-[10px] border-emerald-500/40 text-emerald-300">
@@ -640,7 +942,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
                 key={renderedAvatarMp4.video_url}
                 src={renderedAvatarMp4.video_url}
                 controls
-                className="mx-auto max-h-[380px] rounded-lg bg-black shadow-lg"
+                className="mx-auto max-h-[420px] rounded-lg bg-black shadow-lg"
               />
             </div>
           )}
@@ -650,7 +952,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
               <span className="text-cyan-200">60FPS Live Canvas Capture Ready</span>
               <a
                 href={recordedWebmUrl}
-                download="loosescrew-broadcast-60fps.webm"
+                download="digital-twin-broadcast-60fps.webm"
                 className="inline-flex items-center gap-1 font-medium text-amber-400 hover:underline"
               >
                 <Download className="w-3.5 h-3.5" /> Download WebM
@@ -741,7 +1043,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
                     className="h-7 text-xs gap-1"
                     onClick={() => sendBandToDeck(bandResult.wav_url, bandResult.lesson_name)}
                   >
-                    <Play className="w-3 h-3" /> Send to LooseScrew 60FPS Deck
+                    <Play className="w-3 h-3" /> Send to 60FPS Deck
                   </Button>
                   <a href={bandResult.wav_url} download className="text-xs font-medium text-primary hover:underline">
                     WAV ↓

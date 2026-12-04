@@ -1,12 +1,25 @@
-# FRAYMUS Logic Agent (`v2.9.0`)
+# FRAYMUS Logic Agent (`v3.0.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**100% sovereign local AI creative & engineering workstation: Sovereign Avatar Animation & 7-Shape Viseme Lip-Sync Broadcast Studio (4 animated rigs including RTX AI Portrait Rig, 5 mood states, 4 live stages, Microsoft Neural Voiceover lip-sync, and 1-click 30fps H.264 MP4 export with `-14 LUFS` sidechain-ducked grooves & karaoke captions), Pro Interactive Video Studio with 8 FFmpeg `xfade` cinema transitions, 8 camera motion curves, Fraymus-Band groove beds, and circular lip-synced Avatar Host PiP compositing, Fraymus-Band listening-clock groove engine, GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
+**100% sovereign local AI creative & engineering workstation: Real-Face Digital Twin Talking-Head System (upload your actual face photo -> live 60FPS photo-mesh jaw/lip-sync & eyelid blinking with interactive landmark calibration, 1-click local RTX GPU `img2img` face-to-avatar conversion via SDXL 1.0 / Animagine XL 4.0, and true local RTX `Wan 2.2 TI2V 5B` neural talking-head MP4 generation mastered to `-14 LUFS`), Sovereign Multi-Rig Avatar Studio (5 rigs, 7-viseme lip-sync, 30fps MP4 export), Pro Interactive Video Studio (8 FFmpeg `xfade` transitions, 8 camera curves, Fraymus-Band groove beds, lip-synced Avatar PiP), GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
 
 Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+
+---
+
+## Real-Face Digital Twin Talking-Head System (`v3.0.0`)
+
+### 1. Real-Face Digital Twin Face Vault & Live 60FPS Photo-Mesh Viseme Lip-Sync
+![Real-Face Digital Twin Studio](docs/screenshots/26-real-face-digital-twin-studio.png)
+
+### 2. True Local RTX 5070 `Wan 2.2 TI2V 5B` Neural Talking-Head MP4 (`720×1280` @ 24fps, Gold Karaoke Captions, `-15.1 LUFS`)
+![RTX Wan 2.2 Real-Face Neural Talking-Head Filmstrip](docs/screenshots/27-vaughn-wan22-talking-twin-filmstrip.png)
+
+### 3. 1-Click Real-Face → Stylized Anime Digital Twin (`Animagine XL 4.0` Img2Img) & Interactive Eye/Mouth Landmark Calibrator
+![Animagine XL Real-Face Digital Twin with Landmark Calibrator](docs/screenshots/29-anime-twin-landmark-calibrator.png)
 
 ---
 
@@ -231,7 +244,10 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`2.9.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`3.0.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST /api/media/avatar/twins` | List or upload/save real-face Digital Twins with calibrated mouth/eye landmarks |
+| `POST /api/media/avatar/stylize` | Convert an actual face photo via local RTX ComfyUI `img2img` (Executive, Cyber, Anime XL, 3D Twin) |
+| `POST /api/media/avatar/twin-video` | Render a true local RTX `Wan 2.2 TI2V 5B` neural talking-head MP4 directly from your real face photo (`-14 LUFS`) |
 | `POST /api/media/avatar/speak` | Synthesize Microsoft Neural Voiceover MP3 + exact WordBoundary 7-shape Viseme timeline |
 | `POST /api/media/avatar/portrait` | Generate 1-click AI Studio Host Portrait (RTX SDXL / Animagine XL or free cascade) for the AI Portrait Rig |
 | `POST /api/media/avatar/render` | Render deterministic 30fps Avatar Broadcast MP4 (`16:9`/`9:16`/`1:1`, visemes, Fraymus-Band bed, `-14 LUFS`) |

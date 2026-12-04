@@ -46,6 +46,7 @@ import {
   DEFAULT_CAST,
   DEFAULT_ENHANCE_GRAPH,
   DEFAULT_RULES,
+  deleteDigitalTwin,
   detectMediaCapabilities,
   draftStudioProjectCore,
   exportShapedAlphaVideo,
@@ -55,6 +56,7 @@ import {
   getCreatorDna,
   hydrateProject,
   HYPERFRAMES_PRESETS,
+  listDigitalTwins,
   MOTION_MODES,
   probeComfyUI,
   produceRealHyperFramesReel,
@@ -63,16 +65,20 @@ import {
   renderAllStudioShotsCore,
   renderAvatarBroadcastMp4,
   renderStudioShotCore,
+  renderWan22TalkingTwinMp4,
   runForgePitchArena,
   runFraymusBandSession,
   runReaEvidenceTeardown,
   runStoryShortsPlanner,
   runVisualDag,
   saveCreatorDna,
+  saveDigitalTwin,
   SHAPED_MASK_PRESETS,
   stampProvenanceGlyph,
+  stylizeFaceToDigitalTwin,
   subscribeProjectProgress,
   synthesizeAvatarSpeech,
+  TWIN_STYLE_PRESETS,
   uploadStudioShotImageCore,
   verifyProvenanceGlyph,
   VIDEO_TRANSITIONS,
@@ -384,7 +390,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.9.0",
+          version: "3.0.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -722,6 +728,7 @@ export function createAppServer({
             avatar_rigs: AVATAR_RIGS,
             avatar_emotions: AVATAR_EMOTIONS,
             avatar_stages: AVATAR_STAGES,
+            twin_styles: TWIN_STYLE_PRESETS,
             shaped_presets: SHAPED_MASK_PRESETS,
             band_lessons: BAND_LESSONS,
             node_registry: FREE_NODE_REGISTRY,
@@ -879,8 +886,59 @@ export function createAppServer({
             caption_style: body?.caption_style ?? "gold-karaoke",
             band_lesson: body?.band_lesson ?? "shuffle",
             portrait_url: body?.portrait_url || "",
+            landmarks: body?.landmarks || null,
+            nameplate: body?.nameplate || null,
           });
           return sendJson(res, 201, rendered);
+        }
+
+        // Real-Face Digital Twin Vault, RTX Img2Img Face Stylizer & Wan 2.2 Talking-Head Twin (v3.0.0)
+        if (method === "GET" && pathname === "/api/media/avatar/twins") {
+          return sendJson(res, 200, { items: listDigitalTwins(db, mediaDir), styles: TWIN_STYLE_PRESETS });
+        }
+        if (method === "POST" && pathname === "/api/media/avatar/twins") {
+          const body = await readJsonBody(req, 22_000_000);
+          const saved = saveDigitalTwin(db, mediaDir, {
+            id: body?.id || "",
+            name: body?.name || "My Digital Twin",
+            role: body?.role || "SOVEREIGN HOST",
+            data_url: body?.data_url || "",
+            image_url: body?.image_url || "",
+            source: body?.source || "real-photo",
+            landmarks: body?.landmarks || null,
+          });
+          return sendJson(res, 201, saved);
+        }
+        const twinDelMatch = pathname.match(/^\/api\/media\/avatar\/twins\/([^/]+)$/);
+        if (method === "DELETE" && twinDelMatch) {
+          return sendJson(res, 200, deleteDigitalTwin(db, mediaDir, decodeURIComponent(twinDelMatch[1])));
+        }
+        if (method === "POST" && pathname === "/api/media/avatar/stylize") {
+          const body = await readJsonBody(req);
+          const styled = await stylizeFaceToDigitalTwin(db, mediaDir, {
+            source_url: body?.source_url || "",
+            style_id: body?.style_id || "cyber-host",
+            custom_prompt: body?.custom_prompt || "",
+            name: body?.name || "",
+            denoise: body?.denoise,
+            landmarks: body?.landmarks || null,
+            offlineOnly: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, styled);
+        }
+        if (method === "POST" && pathname === "/api/media/avatar/twin-video") {
+          const body = await readJsonBody(req);
+          const result = await renderWan22TalkingTwinMp4(db, mediaDir, {
+            source_url: body?.source_url || "",
+            title: body?.title || "Digital Twin Broadcast",
+            script: body?.script || "Welcome to FRAYMUS Sovereign Studio.",
+            voice: body?.voice || "en-US-AndrewMultilingualNeural",
+            aspect: body?.aspect || "9:16",
+            caption_style: body?.caption_style ?? "gold-karaoke",
+            band_lesson: body?.band_lesson ?? "shuffle",
+            motion_prompt: body?.motion_prompt || "",
+          });
+          return sendJson(res, 201, result);
         }
 
         // Pro Studio Interactive Projects + Live SSE Progress Stream
