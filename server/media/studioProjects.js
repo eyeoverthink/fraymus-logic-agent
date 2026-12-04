@@ -16,7 +16,7 @@ import {
   generateWan22Video,
   probeComfyUI,
 } from "./comfyClient.js";
-import { renderAvatarPipClip } from "./avatarEngine.js";
+import { listDigitalTwins, renderAvatarPipClip } from "./avatarEngine.js";
 import { jamFraymusBand } from "./fraymusBand.js";
 import { createStoryboardSvg, detectImageFormat } from "./imageCascade.js";
 import { directShotPromptsFromScript, ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
@@ -509,6 +509,7 @@ export async function assembleStudioProjectCore(
     avatarPip = "off", // "off" | "bottom-right" | "bottom-left"
     avatarRig = "cyber-host",
     avatarEmotion = "neutral",
+    avatarTwinId = "",
   }
 ) {
   const validTransition = VIDEO_TRANSITIONS.some((t) => t.id === transition) ? transition : "fade";
@@ -727,22 +728,31 @@ export async function assembleStudioProjectCore(
     fs.writeFileSync(assPath, assText, "utf8");
   }
 
-  // 5b. Optional Lip-Synced Animated Avatar Host Picture-in-Picture (PiP) Badge
+  // 5b. Optional Lip-Synced Animated Avatar / Real-Face Digital Twin Picture-in-Picture (PiP) Badge
   let pipClipPath = "";
   const usePip = avatarPip === "bottom-right" || avatarPip === "bottom-left";
+  let pipTwin = null;
   if (usePip) {
+    if (avatarRig === "digital-twin" || avatarTwinId) {
+      const twins = listDigitalTwins(db, mediaDir);
+      pipTwin = twins.find((t) => t.id === avatarTwinId) || twins[0] || null;
+    }
+    const effectivePipRig = pipTwin ? "digital-twin" : avatarRig;
     emitProjectProgress(project.id, {
       stage: "avatar_pip",
       percent: 86,
-      message: `Rendering 30fps lip-synced Avatar Host PiP (${avatarRig} · ${avatarPip})...`,
+      message: `Rendering 30fps lip-synced ${pipTwin ? pipTwin.name : effectivePipRig} PiP (${avatarPip})...`,
     });
-    const pipSize = Math.round(Math.min(geom.outW, geom.outH) * 0.27);
+    const pipSize = Math.round(Math.min(geom.outW, geom.outH) * 0.28);
     pipClipPath = await renderAvatarPipClip(mediaDir, {
       timings: vo.timings,
       durationSec: totalDur,
-      rig: avatarRig,
+      rig: effectivePipRig,
       emotion: avatarEmotion,
-      size: Math.max(180, Math.min(260, pipSize)),
+      portrait_url: pipTwin?.image_url || "",
+      landmarks: pipTwin?.landmarks || null,
+      nameplate: pipTwin ? { name: pipTwin.name, role: pipTwin.role } : null,
+      size: Math.max(190, Math.min(270, pipSize)),
       fps: 30,
     });
   }

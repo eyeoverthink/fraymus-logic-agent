@@ -1,12 +1,25 @@
-# FRAYMUS Logic Agent (`v3.0.0`)
+# FRAYMUS Logic Agent (`v3.1.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**100% sovereign local AI creative & engineering workstation: Real-Face Digital Twin Talking-Head System (upload your actual face photo -> live 60FPS photo-mesh jaw/lip-sync & eyelid blinking with interactive landmark calibration, 1-click local RTX GPU `img2img` face-to-avatar conversion via SDXL 1.0 / Animagine XL 4.0, and true local RTX `Wan 2.2 TI2V 5B` neural talking-head MP4 generation mastered to `-14 LUFS`), Sovereign Multi-Rig Avatar Studio (5 rigs, 7-viseme lip-sync, 30fps MP4 export), Pro Interactive Video Studio (8 FFmpeg `xfade` transitions, 8 camera curves, Fraymus-Band groove beds, lip-synced Avatar PiP), GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
+**100% sovereign local AI creative & engineering workstation: Real-Face Digital Twin Talking-Head System (upload your actual face photo -> 100% Face-Locked RTX Studio Backdrop Swap via `SetLatentNoiseMask` + `ImageCompositeMasked`, Live Mic / Audio Real-Voice Acoustic Formant Viseme Extraction, live 60FPS photo-mesh jaw/lip-sync with interactive landmark calibration, 1-click RTX `img2img` face-to-avatar conversion via SDXL 1.0 / Animagine XL 4.0, true local RTX `Wan 2.2 TI2V 5B` neural talking-head MP4 generation, and Real-Face Digital Twin Picture-in-Picture compositing over multi-shot Pro Video Studio cinema films mastered to `-14 LUFS`), Fraymus-Band listening-clock groove engine, GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
 
 Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+
+---
+
+## Face-Locked Studio Backdrops, Real-Voice Lip-Sync & Real-Face Cinema PiP (`v3.1.0`)
+
+### 1. 100% Face-Locked RTX Studio Backdrop Swap (`SetLatentNoiseMask` + `ImageCompositeMasked`) — Before vs. After
+![Face-Locked RTX Studio Backdrop Swap](docs/screenshots/30-vaughn-face-locked-studio-backdrop.png)
+
+### 2. Pro Cinema Master with Real-Face Digital Twin PiP (`smoothleft` Transitions + Fraymus-Band Shuffle + `-14.5 LUFS`)
+![Pro Cinema Master with Real-Face Digital Twin PiP](docs/screenshots/31-pro-cinema-with-real-face-pip.png)
+
+### 3. Unified `v3.1` Digital Twin Vault, Face-Locked Backdrop Swap & Real-Voice Studio UI
+![v3.1 Real-Face Digital Twin Studio UI](docs/screenshots/32-v31-voice-backdrop-studio-ui.png)
 
 ---
 
@@ -244,7 +257,9 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`3.0.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`3.1.0`), active provider, and SVA-Gate `fx_id` |
+| `POST /api/media/avatar/backdrop` | 100% Face-Locked RTX SDXL background-only inpainting (`podcast-studio`, `cyber-command`, `architectural-loft`, `obsidian-keylight`) |
+| `POST /api/media/avatar/voice-upload` | Ingest live mic recording or uploaded WAV/MP3 and extract 20Hz acoustic formant visemes from your real voice |
 | `GET/POST /api/media/avatar/twins` | List or upload/save real-face Digital Twins with calibrated mouth/eye landmarks |
 | `POST /api/media/avatar/stylize` | Convert an actual face photo via local RTX ComfyUI `img2img` (Executive, Cyber, Anime XL, 3D Twin) |
 | `POST /api/media/avatar/twin-video` | Render a true local RTX `Wan 2.2 TI2V 5B` neural talking-head MP4 directly from your real face photo (`-14 LUFS`) |

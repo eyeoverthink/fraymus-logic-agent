@@ -345,7 +345,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v3.0
+              FORGE Pro Studio · v3.1
             </Badge>
             {capabilities?.comfy_gpu?.online && (
               <Badge variant="outline" className="text-[10px] font-mono bg-stage-bg text-stage-fg border-stage-border/40">

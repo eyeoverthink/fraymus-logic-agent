@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.0.0");
+    assert.equal(health.data.version, "3.1.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.0.0");
+    assert.equal(exp.data.version, "3.1.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -436,6 +436,30 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(styledTwin.status, 201);
     assert.equal(styledTwin.data.style, "cyber-host");
     assert.ok(styledTwin.data.twin.image_url.startsWith("/api/media-files/twin_stylized_"));
+
+    // v3.1.0: Face-Locked Studio Backdrop Swap + Real-Voice Acoustic Formant Viseme Extraction
+    assert.ok(Array.isArray(caps.data.backdrop_presets) && caps.data.backdrop_presets.length === 4);
+
+    const backdropTwin = await apiJson(srv.baseUrl, "/api/media/avatar/backdrop", {
+      method: "POST",
+      body: { source_url: savedTwin.data.twin.image_url, backdrop_id: "podcast-studio", offline_only: true },
+    });
+    assert.equal(backdropTwin.status, 201);
+    assert.equal(backdropTwin.data.backdrop, "podcast-studio");
+    assert.ok(backdropTwin.data.twin.image_url.startsWith("/api/media-files/twin_backdrop_"));
+
+    // Upload the Fraymus-Band WAV buffer as a custom audio track to test real acoustic formant viseme extraction!
+    const customVoiceRes = await apiJson(srv.baseUrl, "/api/media/avatar/voice-upload", {
+      method: "POST",
+      body: {
+        data_url: `data:audio/wav;base64,${wavBuf.toString("base64")}`,
+        filename: "real_voice_test.wav",
+      },
+    });
+    assert.equal(customVoiceRes.status, 201);
+    assert.equal(customVoiceRes.data.engine, "real-voice-acoustic-viseme");
+    assert.ok(customVoiceRes.data.audio_url.startsWith("/api/media-files/avatar_myvoice_"));
+    assert.ok(customVoiceRes.data.viseme_count > 10);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

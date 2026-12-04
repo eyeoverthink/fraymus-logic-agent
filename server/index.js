@@ -37,6 +37,7 @@ import {
   AVATAR_EMOTIONS,
   AVATAR_RIGS,
   AVATAR_STAGES,
+  BACKDROP_PRESETS,
   BAND_LESSONS,
   buildCantorArrangement,
   CAMERA_MOTIONS,
@@ -56,6 +57,7 @@ import {
   getCreatorDna,
   hydrateProject,
   HYPERFRAMES_PRESETS,
+  ingestCustomAvatarVoice,
   listDigitalTwins,
   MOTION_MODES,
   probeComfyUI,
@@ -66,6 +68,7 @@ import {
   renderAvatarBroadcastMp4,
   renderStudioShotCore,
   renderWan22TalkingTwinMp4,
+  replaceTwinStudioBackdrop,
   runForgePitchArena,
   runFraymusBandSession,
   runReaEvidenceTeardown,
@@ -390,7 +393,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.0.0",
+          version: "3.1.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -729,6 +732,7 @@ export function createAppServer({
             avatar_emotions: AVATAR_EMOTIONS,
             avatar_stages: AVATAR_STAGES,
             twin_styles: TWIN_STYLE_PRESETS,
+            backdrop_presets: BACKDROP_PRESETS,
             shaped_presets: SHAPED_MASK_PRESETS,
             band_lessons: BAND_LESSONS,
             node_registry: FREE_NODE_REGISTRY,
@@ -886,6 +890,7 @@ export function createAppServer({
             caption_style: body?.caption_style ?? "gold-karaoke",
             band_lesson: body?.band_lesson ?? "shuffle",
             portrait_url: body?.portrait_url || "",
+            custom_audio_url: body?.custom_audio_url || "",
             landmarks: body?.landmarks || null,
             nameplate: body?.nameplate || null,
           });
@@ -937,8 +942,29 @@ export function createAppServer({
             caption_style: body?.caption_style ?? "gold-karaoke",
             band_lesson: body?.band_lesson ?? "shuffle",
             motion_prompt: body?.motion_prompt || "",
+            custom_audio_url: body?.custom_audio_url || "",
           });
           return sendJson(res, 201, result);
+        }
+        if (method === "POST" && pathname === "/api/media/avatar/backdrop") {
+          const body = await readJsonBody(req);
+          const swapped = await replaceTwinStudioBackdrop(db, mediaDir, {
+            source_url: body?.source_url || "",
+            backdrop_id: body?.backdrop_id || "podcast-studio",
+            custom_prompt: body?.custom_prompt || "",
+            name: body?.name || "",
+            landmarks: body?.landmarks || null,
+            offlineOnly: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, swapped);
+        }
+        if (method === "POST" && pathname === "/api/media/avatar/voice-upload") {
+          const body = await readJsonBody(req, 32_000_000);
+          const voice = ingestCustomAvatarVoice(mediaDir, {
+            data_url: body?.data_url || "",
+            filename: body?.filename || "voice.webm",
+          });
+          return sendJson(res, 201, voice);
         }
 
         // Pro Studio Interactive Projects + Live SSE Progress Stream
@@ -1031,6 +1057,7 @@ export function createAppServer({
             avatarPip: body?.avatar_pip || "off",
             avatarRig: body?.avatar_rig || "cyber-host",
             avatarEmotion: body?.avatar_emotion || "neutral",
+            avatarTwinId: body?.avatar_twin_id || "",
           });
           return sendJson(res, 200, result);
         }

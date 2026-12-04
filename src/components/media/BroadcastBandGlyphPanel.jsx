@@ -7,8 +7,10 @@ import {
   Disc3,
   Download,
   Film,
+  ImageIcon,
   KeyRound,
   Loader2,
+  Mic,
   Music,
   Play,
   Radio,
@@ -50,6 +52,8 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
   const recordedChunksRef = useRef([]);
   const customAvatarImgRef = useRef(null);
   const visemesRef = useRef([]);
+  const micRecorderRef = useRef(null);
+  const micChunksRef = useRef([]);
 
   const [twins, setTwins] = useState([]);
   const [activeTwin, setActiveTwin] = useState(null);
@@ -58,6 +62,11 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
   const [twinStyleId, setTwinStyleId] = useState("cyber-host");
   const [stylizeDenoise, setStylizeDenoise] = useState(0.44);
   const [stylizingTwin, setStylizingTwin] = useState(false);
+  const [backdropId, setBackdropId] = useState("podcast-studio");
+  const [swappingBackdrop, setSwappingBackdrop] = useState(false);
+  const [customVoiceUrl, setCustomVoiceUrl] = useState("");
+  const [micRecording, setMicRecording] = useState(false);
+  const [uploadingVoice, setUploadingVoice] = useState(false);
   const [renderingWanTwin, setRenderingWanTwin] = useState(false);
 
   const [avatarRig, setAvatarRig] = useState("digital-twin");
@@ -105,6 +114,12 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     { id: "cyber-host", name: "Cyberpunk Broadcast Host", denoise: 0.44 },
     { id: "anime-twin", name: "Editorial Anime Twin (Animagine XL)", denoise: 0.50 },
     { id: "3d-character", name: "Stylized 3D Broadcast Twin", denoise: 0.46 },
+  ];
+  const backdropPresets = capabilities?.backdrop_presets || [
+    { id: "podcast-studio", name: "Luxury Podcast Studio (Warm Tungsten)" },
+    { id: "cyber-command", name: "FRAYMUS Cyber Command Center" },
+    { id: "architectural-loft", name: "Golden-Hour Architectural Loft" },
+    { id: "obsidian-keylight", name: "Dark Obsidian Keylight Cyclorama" },
   ];
   const hasWan22 = Boolean(capabilities?.comfy_gpu?.hasWan22);
   const comfyOnline = Boolean(capabilities?.comfy_gpu?.online);
@@ -357,6 +372,88 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     }
   }
 
+  async function handleSwapStudioBackdrop() {
+    const srcUrl = activeTwin?.image_url || portraitUrl;
+    if (!srcUrl) {
+      toast.error("Select or upload a real face photo first");
+      return;
+    }
+    setSwappingBackdrop(true);
+    try {
+      const bp = backdropPresets.find((b) => b.id === backdropId);
+      const res = await api.swapTwinBackdrop({
+        source_url: srcUrl,
+        backdrop_id: backdropId,
+        name: `${(activeTwin?.name || "Face").split("·")[0].trim()} · ${bp?.name?.split("(")[0].trim() || backdropId}`,
+        landmarks,
+      });
+      setTwins(res.items || []);
+      selectTwinProfile(res.twin);
+      toast.success(`Swapped studio backdrop while keeping your real face 100% locked (${res.provider})!`);
+    } catch (err) {
+      toast.error(err?.message || "Studio backdrop swap failed");
+    } finally {
+      setSwappingBackdrop(false);
+    }
+  }
+
+  async function ingestVoiceDataUrl(dataUrl, filename = "voice.webm") {
+    setUploadingVoice(true);
+    try {
+      const res = await api.uploadCustomAvatarVoice({ data_url: dataUrl, filename });
+      visemesRef.current = res.visemes || [];
+      setVisemeCount(res.viseme_count || 0);
+      setCustomVoiceUrl(res.audio_url);
+      setDeckAudioUrl(res.audio_url);
+      setDeckLabel(`MY REAL VOICE // ACOUSTIC LIP-SYNC (${res.viseme_count} VISEMES)`);
+      setTimeout(() => {
+        ensureAudioAnalyser();
+        audioElRef.current?.play().catch(() => {});
+      }, 120);
+      toast.success(`Loaded your real voice (${res.duration_sec}s · ${res.viseme_count} acoustic visemes)!`);
+    } catch (err) {
+      toast.error(err?.message || "Could not process voice audio");
+    } finally {
+      setUploadingVoice(false);
+    }
+  }
+
+  async function handleToggleMicRecord() {
+    if (micRecording && micRecorderRef.current) {
+      micRecorderRef.current.stop();
+      setMicRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      micChunksRef.current = [];
+      mr.ondataavailable = (e) => {
+        if (e.data.size > 0) micChunksRef.current.push(e.data);
+      };
+      mr.onstop = () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        const blob = new Blob(micChunksRef.current, { type: "audio/webm" });
+        const reader = new FileReader();
+        reader.onload = () => ingestVoiceDataUrl(String(reader.result || ""), "mic_recording.webm");
+        reader.readAsDataURL(blob);
+      };
+      mr.start();
+      micRecorderRef.current = mr;
+      setMicRecording(true);
+      toast.info("Recording your real voice... Click Stop Mic when done!");
+    } catch (err) {
+      toast.error(err?.message || "Microphone access unavailable");
+    }
+  }
+
+  function handleUploadVoiceFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => ingestVoiceDataUrl(String(reader.result || ""), file.name);
+    reader.readAsDataURL(file);
+  }
+
   async function handleGenerateAiPortrait() {
     try {
       const res = await api.generateAvatarPortrait({
@@ -416,6 +513,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
         caption_style: avatarCaptionStyle,
         band_lesson: avatarBandBed,
         portrait_url: activeTwin?.image_url || portraitUrl,
+        custom_audio_url: customVoiceUrl,
         landmarks: { ...landmarks, showGuides: false },
         nameplate: activeTwin ? { name: activeTwin.name, role: activeTwin.role } : null,
       });
@@ -450,6 +548,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
         aspect: avatarAspect,
         caption_style: avatarCaptionStyle,
         band_lesson: avatarBandBed,
+        custom_audio_url: customVoiceUrl,
       });
       setRenderedAvatarMp4(res);
       toast.success(
@@ -556,7 +655,8 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     }
   }
 
-  const anyRenderBusy = speakingNeural || renderingMp4 || renderingWanTwin || stylizingTwin;
+  const anyRenderBusy =
+    speakingNeural || renderingMp4 || renderingWanTwin || stylizingTwin || swappingBackdrop || uploadingVoice;
 
   return (
     <div className="space-y-5">
@@ -568,7 +668,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
               <Radio className="w-4 h-4 text-cyan-400" />
               Real-Face Digital Twin &amp; Sovereign Avatar Broadcast Studio
               <Badge variant="outline" className="text-[10px] font-mono border-cyan-500/40 text-cyan-300">
-                v3.0 · Photo-Mesh Lip-Sync + Wan 2.2 Talking Head
+                v3.1 · Real-Voice + Face-Locked Backdrop + Wan 2.2
               </Badge>
             </CardTitle>
             <CardDescription className="text-xs text-slate-400">
@@ -653,7 +753,37 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
                   className="h-8 gap-1.5 text-[11px] bg-indigo-500 text-white hover:bg-indigo-400"
                 >
                   {stylizingTwin ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-                  Convert My Face {comfyOnline ? "(RTX Img2Img)" : "(Offline)"}
+                  Convert Face {comfyOnline ? "(RTX Img2Img)" : "(Offline)"}
+                </Button>
+              </div>
+            </div>
+
+            {/* 100% Face-Locked Studio Backdrop Swap Row (v3.1.0) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-[11px]">
+              <span className="text-slate-400 font-mono">
+                100% Face-Locked Backdrop Swap (keeps your real face pixels untouched):
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={backdropId}
+                  onChange={(e) => setBackdropId(e.target.value)}
+                  className="h-8 rounded-md border border-slate-700 bg-slate-900 px-2 text-[11px] text-slate-100"
+                >
+                  {backdropPresets.map((bp) => (
+                    <option key={bp.id} value={bp.id}>
+                      {bp.name}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={anyRenderBusy || !activeTwin}
+                  onClick={handleSwapStudioBackdrop}
+                  className="h-8 gap-1.5 text-[11px] bg-emerald-600 text-white hover:bg-emerald-500"
+                >
+                  {swappingBackdrop ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImageIcon className="w-3.5 h-3.5" />}
+                  Swap Studio Backdrop
                 </Button>
               </div>
             </div>
@@ -818,7 +948,46 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
             className="w-full rounded-lg border border-cyan-500/35 bg-[#05070a] shadow-[0_0_24px_rgba(0,243,255,0.12)]"
           />
 
-          {/* Script + Broadcast Settings */}
+          {/* Script + Real-Voice Mic / Audio Upload Bar (v3.1.0) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/90 px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={micRecording ? "destructive" : "outline"}
+                disabled={uploadingVoice}
+                onClick={handleToggleMicRecord}
+                className="h-7 gap-1.5 text-[11px] border-cyan-500/40"
+              >
+                {micRecording ? <Square className="w-3 h-3" /> : <Mic className="w-3 h-3 text-cyan-400" />}
+                {micRecording ? "Stop Mic Recording" : "Record My Real Voice"}
+              </Button>
+              <label className="inline-flex items-center gap-1.5 h-7 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-[11px] font-medium text-slate-200 cursor-pointer hover:bg-slate-800">
+                <Volume2 className="w-3 h-3 text-amber-400" />
+                Upload Voice MP3/WAV
+                <input type="file" accept="audio/*" className="hidden" onChange={(e) => handleUploadVoiceFile(e.target.files?.[0])} />
+              </label>
+            </div>
+            {customVoiceUrl ? (
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="text-[10px] font-mono border-emerald-500/50 text-emerald-300 bg-emerald-950/40">
+                  Using My Real Voice ({visemeCount} acoustic visemes)
+                </Badge>
+                <button
+                  type="button"
+                  onClick={() => setCustomVoiceUrl("")}
+                  className="text-[10px] text-slate-400 hover:text-white underline"
+                >
+                  Switch back to Neural TTS
+                </button>
+              </div>
+            ) : (
+              <span className="text-[10px] font-mono text-slate-400">
+                Voice Source: Microsoft Neural TTS (or record/upload your real voice)
+              </span>
+            )}
+          </div>
+
           <Textarea
             value={broadcastLine}
             onChange={(e) => setBroadcastLine(e.target.value)}

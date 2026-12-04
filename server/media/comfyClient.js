@@ -204,6 +204,118 @@ export async function stylizeComfyImage({
 }
 
 /**
+ * 100% Face-Locked Background-Only Inpainting on local SDXL 1.0:
+ * Uses SetLatentNoiseMask + final ImageCompositeMasked(source=original, mask=InvertMask) so the real human
+ * face, eyes, eyewear, hat, and shoulders stay pixel-locked while the background transforms cleanly!
+ */
+export async function inpaintBackdropComfyImage({
+  sourceImagePath,
+  maskImagePath,
+  prompt,
+  negativePrompt = "person, extra head, double face, floating hands, text, watermark, logo, blurry, distorted, ugly, low quality",
+  width = 768,
+  height = 960,
+  denoise = 0.92,
+  steps = 24,
+  cfg = 7.0,
+  seed = Math.floor(Math.random() * 2_000_000_000),
+  checkpoint = "",
+  baseUrl = getComfyUrl(),
+  outPath = "",
+}) {
+  if (!sourceImagePath || !fs.existsSync(sourceImagePath)) {
+    throw new Error("Source portrait not found for backdrop swap");
+  }
+  if (!maskImagePath || !fs.existsSync(maskImagePath)) {
+    throw new Error("Feathered portrait mask not found for backdrop swap");
+  }
+  const info = await probeComfyUI(baseUrl);
+  if (!info.online) throw new Error(`ComfyUI not reachable at ${baseUrl}`);
+
+  const ckpt =
+    checkpoint ||
+    process.env.COMFY_CKPT ||
+    info.checkpoints.find((c) => /sd_xl_base/i.test(c)) ||
+    info.checkpoints[0];
+  if (!ckpt) throw new Error("No SDXL checkpoint available in ComfyUI");
+
+  const stamp = Date.now();
+  const uploadedSrc = await uploadComfyImage(baseUrl, sourceImagePath, `fraymus_bg_src_${stamp}.png`);
+  const uploadedMask = await uploadComfyImage(baseUrl, maskImagePath, `fraymus_bg_mask_${stamp}.png`);
+  const w = Math.max(512, Math.round(width / 64) * 64);
+  const h = Math.max(512, Math.round(height / 64) * 64);
+  const useSdxlVae = info.vaes.includes("sdxl_vae.safetensors");
+
+  const workflow = {
+    "4": { class_type: "CheckpointLoaderSimple", inputs: { ckpt_name: ckpt } },
+    "11": { class_type: "LoadImage", inputs: { image: uploadedSrc } },
+    "12": {
+      class_type: "ImageScale",
+      inputs: { image: ["11", 0], upscale_method: "lanczos", width: w, height: h, crop: "center" },
+    },
+    "14": { class_type: "LoadImageMask", inputs: { image: uploadedMask, channel: "red" } },
+    "13": {
+      class_type: "VAEEncode",
+      inputs: { pixels: ["12", 0], vae: useSdxlVae ? ["10", 0] : ["4", 2] },
+    },
+    "15": {
+      class_type: "SetLatentNoiseMask",
+      inputs: { samples: ["13", 0], mask: ["14", 0] },
+    },
+    "6": { class_type: "CLIPTextEncode", inputs: { text: prompt, clip: ["4", 1] } },
+    "7": { class_type: "CLIPTextEncode", inputs: { text: negativePrompt, clip: ["4", 1] } },
+    "3": {
+      class_type: "KSampler",
+      inputs: {
+        seed,
+        steps,
+        cfg,
+        sampler_name: "dpmpp_2m",
+        scheduler: "karras",
+        denoise: Math.max(0.55, Math.min(1.0, Number(denoise) || 0.92)),
+        model: ["4", 0],
+        positive: ["6", 0],
+        negative: ["7", 0],
+        latent_image: ["15", 0],
+      },
+    },
+    "8": {
+      class_type: "VAEDecode",
+      inputs: { samples: ["3", 0], vae: useSdxlVae ? ["10", 0] : ["4", 2] },
+    },
+    "16": { class_type: "InvertMask", inputs: { mask: ["14", 0] } },
+    "17": {
+      class_type: "ImageCompositeMasked",
+      inputs: {
+        destination: ["8", 0],
+        source: ["12", 0],
+        x: 0,
+        y: 0,
+        resize_source: false,
+        mask: ["16", 0],
+      },
+    },
+    "9": {
+      class_type: "SaveImage",
+      inputs: { filename_prefix: "fraymus_studio_backdrop", images: ["17", 0] },
+    },
+  };
+  if (useSdxlVae) {
+    workflow["10"] = { class_type: "VAELoader", inputs: { vae_name: "sdxl_vae.safetensors" } };
+  }
+
+  const { outputs } = await submitAndWait(baseUrl, workflow, { timeoutMs: 180_000, pollMs: 700 });
+  const imgRef = outputs["9"]?.images?.[0];
+  if (!imgRef) throw new Error("ComfyUI backdrop swap returned no images");
+  const buffer = await downloadComfyOutput(baseUrl, imgRef);
+  if (outPath) {
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, buffer);
+  }
+  return { buffer, format: "png", width: w, height: h, checkpoint: ckpt, seed, outPath };
+}
+
+/**
  * Generates a real high-resolution photorealistic/cinematic PNG using local SDXL 1.0 (or Animagine XL).
  */
 export async function generateComfyImage({

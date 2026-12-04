@@ -63,11 +63,12 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
   const [captionStyle, setCaptionStyle] = useState("gold-karaoke");
   const [shotCount, setShotCount] = useState(6);
 
-  // v2.9.0 Broadcast Assembly Controls (Transitions, Soundtrack Engine, Lip-Synced Avatar Host PiP)
+  // v2.9.0 - v3.1.0 Broadcast Assembly Controls (Transitions, Soundtrack Engine, Real-Face Digital Twin PiP)
   const [transition, setTransition] = useState("fade");
   const [musicSource, setMusicSource] = useState("ace-step");
   const [avatarPip, setAvatarPip] = useState("off");
   const [avatarRig, setAvatarRig] = useState("cyber-host");
+  const [twins, setTwins] = useState([]);
 
   useEffect(() => {
     if (!incomingBrief) return;
@@ -102,13 +103,17 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
 
   useEffect(() => {
     let active = true;
-    api
-      .listStudioProjects()
-      .then((res) => {
+    Promise.all([api.listStudioProjects(), api.listDigitalTwins().catch(() => ({ items: [] }))])
+      .then(([res, twinRes]) => {
         if (!active) return;
         const items = res.items || [];
         setProjects(items);
         if (items.length > 0) setActiveProject(items[0]);
+        const twinItems = twinRes?.items || [];
+        setTwins(twinItems);
+        if (twinItems.length > 0) {
+          setAvatarRig(`twin:${twinItems[0].id}`);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -296,16 +301,18 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
     setAssembling(true);
     setProgress({ percent: 10, message: "Assembling Broadcast Master MP4...", active: true });
     try {
+      const isTwin = String(avatarRig || "").startsWith("twin:");
       const res = await api.assembleStudioProject(activeProject.id, {
         regenerate_music: regenerateMusic,
         transition,
         music_source: musicSource,
         avatar_pip: avatarPip,
-        avatar_rig: avatarRig,
+        avatar_rig: isTwin ? "digital-twin" : avatarRig,
+        avatar_twin_id: isTwin ? String(avatarRig).slice(5) : "",
       });
       syncProjectInList(res.project);
       toast.success(
-        `Broadcast Master ready (${res.ebur128?.integrated_lufs ?? -14} LUFS · ${transition} cuts${avatarPip !== "off" ? ` + ${avatarRig} PiP` : ""})`
+        `Broadcast Master ready (${res.ebur128?.integrated_lufs ?? -14} LUFS · ${transition} cuts${avatarPip !== "off" ? ` + ${isTwin ? "Real-Face Twin" : avatarRig} PiP` : ""})`
       );
     } catch (err) {
       toast.error(err?.message || "Master assembly failed");
@@ -594,13 +601,18 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-[10px] font-mono uppercase text-muted-foreground">PiP Avatar Rig</label>
+                <label className="text-[10px] font-mono uppercase text-muted-foreground">PiP Host / Real-Face Twin</label>
                 <select
                   value={avatarRig}
                   onChange={(e) => setAvatarRig(e.target.value)}
                   disabled={busy || avatarPip === "off"}
                   className="w-full h-8 rounded-md border border-input bg-card px-2 text-xs"
                 >
+                  {twins.map((tw) => (
+                    <option key={tw.id} value={`twin:${tw.id}`}>
+                      Real-Face Twin: {tw.name}
+                    </option>
+                  ))}
                   <option value="cyber-host">EyeOverthink Cyber-Host</option>
                   <option value="holo-oracle">Chandra Holo-Oracle</option>
                   <option value="pixel-retro">LooseScrew Retro-8</option>
