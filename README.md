@@ -1,16 +1,31 @@
-# FRAYMUS Logic Agent (`v2.3.0`)
+# FRAYMUS Logic Agent (`v2.4.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**Run multi-model adversarial AI chains, produce free-first visual DAGs, 18-rule Story Shorts & HyperFrames video, catch contract conflicts from past memory, approve agent & render outputs in 1 tap on your phone, and verify every run with offline Ed25519 receipts — 100% self-hosted on local SQLite.**
+**Run multi-model adversarial AI chains, render real local GPU AI video (SDXL 1.0 + Wan 2.2 TI2V 5B + ACE-Step 1.5 Turbo music + neural voiceover + gold-pop karaoke captions + 30fps CDP HyperFrames), catch contract conflicts from past memory, approve outputs in 1 tap on your phone, and verify every run with offline Ed25519 receipts — 100% self-hosted on local SQLite.**
 
-Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **Ollama, OpenAI, Anthropic, Google Gemini, OpenRouter**, Hugging Face ZeroGPU, local **ComfyUI / A1111 / VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **Ollama, OpenAI, Anthropic, Google Gemini, OpenRouter**, local **ComfyUI RTX GPU (`127.0.0.1:8188`)**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
 
 ---
 
-## Screenshots
+## Real Local GPU Video Productions (`v2.4.0`)
+
+Rendered 100% locally on an NVIDIA RTX GPU (`$0.00` cloud spend) via `npm run proofs` or the `/media` studio buttons:
+
+### A. 9:16 Story Short — SDXL 1.0 Cinema Frames + Microsoft Neural Voiceover + ACE-Step 1.5 Soundtrack + Word-Synced Gold Karaoke Captions (`-15.3 LUFS`)
+![Real GPU Story Short with Karaoke Captions](docs/screenshots/07-gpu-story-short-sdxl-karaoke.png)
+
+### B. Wan 2.2 TI2V 5B AI-Animated Cinema Video (`97 frames @ 24fps` + Neural VO + ACE-Step Music + Karaoke Captions, `-14.7 LUFS`)
+![Real Wan 2.2 AI Cinema Motion Strip](docs/screenshots/08-gpu-wan22-ai-cinema.png)
+
+### C. HyperFrames True 30fps Kinetic Motion Graphics (458 CDP Frames + Neural VO + ACE-Step Music, `-15.0 LUFS`)
+![Real 30fps HyperFrames Motion Graphics](docs/screenshots/09-gpu-hyperframes-30fps.png)
+
+---
+
+## Studio UI Screenshots
 
 ### 1. Chandra 4-Stage Logic Chain & Ed25519 Verification (`/`)
 ![FRAYMUS Logic Chain Overview](docs/screenshots/01-logic-chain.png)

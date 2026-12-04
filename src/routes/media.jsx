@@ -88,6 +88,13 @@ export default function MediaForgePage() {
   const [cantorLoading, setCantorLoading] = useState(false);
   const [cantorResult, setCantorResult] = useState(null);
 
+  // Local RTX GPU Real Render State (ComfyUI SDXL + Wan 2.2 TI2V + ACE-Step 1.5 + 30fps CDP)
+  const [gpuRendering, setGpuRendering] = useState("");
+  const [gpuShortVideoUrl, setGpuShortVideoUrl] = useState("");
+  const [gpuHfVideoUrl, setGpuHfVideoUrl] = useState("");
+  const [gpuWanVideoUrl, setGpuWanVideoUrl] = useState("");
+  const [gpuMusicUrl, setGpuMusicUrl] = useState("");
+
   useEffect(() => {
     let active = true;
     Promise.all([api.listMedia(), api.getMediaCapabilities(), api.listMediaJobs({ limit: 20 })])
@@ -248,6 +255,71 @@ export default function MediaForgePage() {
     }
   }
 
+  async function handleProduceGpuShort() {
+    setGpuRendering("short");
+    try {
+      const res = await api.produceGpuShort({
+        title: shortTitle.trim() || "FRAYMUS Story Short",
+        script: shortScript.trim(),
+      });
+      setGpuShortVideoUrl(res.video_url);
+      toast.success("Rendered real GPU Story Short MP4 (SDXL + Neural VO + ACE-Step + Karaoke)");
+    } catch (err) {
+      toast.error(err?.message || "GPU Story Short render failed");
+    } finally {
+      setGpuRendering("");
+    }
+  }
+
+  async function handleProduceWan22() {
+    setGpuRendering("wan22");
+    try {
+      const res = await api.produceWan22Cinema({
+        voiceover_text: hfSubtitle.trim() || "FRAYMUS running natively on your RTX GPU with Wan 2.2 AI video.",
+      });
+      setGpuWanVideoUrl(res.video_url);
+      toast.success("Rendered real Wan 2.2 TI2V 5B AI Cinema MP4!");
+    } catch (err) {
+      toast.error(err?.message || "Wan 2.2 AI Cinema render failed");
+    } finally {
+      setGpuRendering("");
+    }
+  }
+
+  async function handleProduceHf30fps() {
+    setGpuRendering("hf30");
+    try {
+      const res = await api.produceHyperFrames30fps({
+        title: hfTitle.trim() || "FRAYMUS STUDIO",
+        voiceover_text: hfSubtitle.trim() || undefined,
+      });
+      setGpuHfVideoUrl(res.video_url);
+      toast.success("Rendered real 30fps CDP HyperFrames MP4!");
+    } catch (err) {
+      toast.error(err?.message || "HyperFrames 30fps render failed");
+    } finally {
+      setGpuRendering("");
+    }
+  }
+
+  async function handleProduceAceStepMusic() {
+    setGpuRendering("music");
+    try {
+      const res = await api.produceAceStepMusic({
+        tags: cantorBrief.trim(),
+        bpm: Number(cantorBpm) || 112,
+        keyscale: cantorKey.trim() || "D minor",
+        duration: 20,
+      });
+      setGpuMusicUrl(res.audio_url);
+      toast.success("ACE-Step 1.5 Turbo generated original stereo MP3 on local GPU!");
+    } catch (err) {
+      toast.error(err?.message || "ACE-Step music generation failed");
+    } finally {
+      setGpuRendering("");
+    }
+  }
+
   return (
     <div className="space-y-5 pb-12">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -258,8 +330,16 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              Free-First Cascade · v2.3
+              Free-First Cascade · v2.4
             </Badge>
+            {capabilities?.comfy_gpu?.online && (
+              <Badge variant="outline" className="text-[10px] font-mono bg-stage-bg text-stage-fg border-stage-border/40">
+                RTX ComfyUI Live
+                {capabilities.comfy_gpu.hasSdxl ? " · SDXL" : ""}
+                {capabilities.comfy_gpu.hasWan22 ? " · Wan2.2" : ""}
+                {capabilities.comfy_gpu.hasAceStep ? " · ACE-Step" : ""}
+              </Badge>
+            )}
           </div>
           <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
             Powered by the 5 studio agents (<strong>Director</strong>, <strong>Lumen</strong>,{" "}
@@ -588,10 +668,27 @@ export default function MediaForgePage() {
                 />
                 Also queue full FFmpeg + VoiceStudio <code className="font-mono">shorts_make</code> render in <strong>/approve</strong>
               </label>
-              <Button onClick={handlePlanShort} disabled={shortLoading} className="w-full gap-1.5">
-                {shortLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Clapperboard className="w-4 h-4" />}
-                Run 18-Rule Story Shorts Planner &amp; Storyboard QC
-              </Button>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button onClick={handlePlanShort} disabled={shortLoading || Boolean(gpuRendering)} className="w-full gap-1.5">
+                  {shortLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Clapperboard className="w-4 h-4" />}
+                  Plan &amp; Verify (18 Rules · Zero Cost)
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleProduceGpuShort}
+                  disabled={Boolean(gpuRendering) || !capabilities?.comfy_gpu?.hasSdxl}
+                  className="w-full gap-1.5"
+                >
+                  {gpuRendering === "short" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Film className="w-4 h-4" />}
+                  Render Real GPU MP4 (SDXL + Neural VO + Karaoke)
+                </Button>
+              </div>
+              {gpuShortVideoUrl && (
+                <div className="rounded-lg border border-stack-border/40 bg-black p-3 space-y-2">
+                  <video src={gpuShortVideoUrl} controls className="mx-auto max-h-[460px] rounded-md" />
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -756,10 +853,46 @@ export default function MediaForgePage() {
                   <option value="gif">GIF Loop</option>
                 </select>
               </div>
-              <Button onClick={handleComposeHyperFrames} disabled={hfLoading} className="w-full gap-1.5">
-                {hfLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                Compose HyperFrames HTML &amp; Queue Approval Render
-              </Button>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Button onClick={handleComposeHyperFrames} disabled={hfLoading || Boolean(gpuRendering)} className="w-full gap-1.5">
+                  {hfLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+                  Compose HTML + Queue /approve
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleProduceHf30fps}
+                  disabled={Boolean(gpuRendering)}
+                  className="w-full gap-1.5"
+                >
+                  {gpuRendering === "hf30" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Film className="w-4 h-4" />}
+                  Render 30fps Motion MP4
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleProduceWan22}
+                  disabled={Boolean(gpuRendering) || !capabilities?.comfy_gpu?.hasWan22}
+                  className="w-full gap-1.5"
+                >
+                  {gpuRendering === "wan22" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  Render Wan 2.2 AI Cinema MP4
+                </Button>
+              </div>
+              {(gpuHfVideoUrl || gpuWanVideoUrl) && (
+                <div className="grid gap-3 md:grid-cols-2">
+                  {gpuHfVideoUrl && (
+                    <div className="rounded-lg border border-border bg-black p-2">
+                      <video src={gpuHfVideoUrl} controls className="w-full rounded" />
+                    </div>
+                  )}
+                  {gpuWanVideoUrl && (
+                    <div className="rounded-lg border border-border bg-black p-2">
+                      <video src={gpuWanVideoUrl} controls className="w-full rounded" />
+                    </div>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -836,10 +969,25 @@ export default function MediaForgePage() {
                   className="text-sm"
                 />
               </div>
-              <Button onClick={handleArrangeCantor} disabled={cantorLoading} className="w-full gap-1.5">
-                {cantorLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Volume2 className="w-4 h-4" />}
-                Arrange Multi-Voice Stems
-              </Button>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button onClick={handleArrangeCantor} disabled={cantorLoading || Boolean(gpuRendering)} className="w-full gap-1.5">
+                  {cantorLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Volume2 className="w-4 h-4" />}
+                  Arrange Multi-Voice Stems
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleProduceAceStepMusic}
+                  disabled={Boolean(gpuRendering) || !capabilities?.comfy_gpu?.hasAceStep}
+                  className="w-full gap-1.5"
+                >
+                  {gpuRendering === "music" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Music2 className="w-4 h-4" />}
+                  Generate Real ACE-Step 1.5 MP3 (GPU)
+                </Button>
+              </div>
+              {gpuMusicUrl && (
+                <audio src={gpuMusicUrl} controls className="w-full" />
+              )}
 
               {cantorResult && (
                 <div className="space-y-3 pt-2">

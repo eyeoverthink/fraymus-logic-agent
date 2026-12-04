@@ -129,6 +129,10 @@ export const api = {
   planStoryShort: (payload) => request("/api/media/shorts/plan", { method: "POST", body: payload }),
   composeHyperFrames: (payload) => request("/api/media/hyperframes/compose", { method: "POST", body: payload }),
   arrangeCantorStems: (payload) => request("/api/media/cantor/arrange", { method: "POST", body: payload }),
+  produceGpuShort: (payload) => request("/api/media/produce/short", { method: "POST", body: payload }),
+  produceWan22Cinema: (payload) => request("/api/media/produce/wan22", { method: "POST", body: payload }),
+  produceHyperFrames30fps: (payload) => request("/api/media/produce/hyperframes", { method: "POST", body: payload }),
+  produceAceStepMusic: (payload) => request("/api/media/produce/music", { method: "POST", body: payload }),
 
   // Code Forge
   listCode: () => request("/api/code"),

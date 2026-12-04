@@ -48,9 +48,10 @@ test("imageCascade: SSRF guard, paid-host guard, magic bytes, secret redaction, 
   assert.ok(!redacted.includes("1234567890"));
   assert.ok(redacted.includes("[REDACTED]"));
 
-  // Free-first provider order excludes paid by default
+  // Free-first provider order puts local GPU first and excludes paid by default
   const defaultOrder = resolveImageProviderOrder({ allowPaid: false });
-  assert.equal(defaultOrder[0], "hfspace");
+  assert.equal(defaultOrder[0], "local");
+  assert.ok(defaultOrder.includes("hfspace"));
   assert.ok(!defaultOrder.includes("openai"));
 
   // ComfyUI SDXL workflow template

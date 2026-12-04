@@ -9,6 +9,10 @@ export * from "./imageCascade.js";
 export * from "./visualDag.js";
 export * from "./shortsFactory.js";
 export * from "./hyperframes.js";
+export * from "./comfyClient.js";
+export * from "./voiceover.js";
+export * from "./hyperframesRenderer.js";
+export * from "./videoProducer.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

@@ -10,6 +10,7 @@ import dns from "node:dns/promises";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { generateComfyImage, probeComfyUI } from "./comfyClient.js";
 
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
@@ -348,11 +349,20 @@ async function tryFreeStudioProxy(prompt, width, height) {
 }
 
 async function tryLocalImageBackend(prompt, width, height) {
-  const baseUrl = (process.env.LOCAL_IMAGE_URL || "").trim();
-  if (!baseUrl) return null;
+  const configuredUrl = (process.env.LOCAL_IMAGE_URL || process.env.COMFY_URL || "").trim();
+  const baseUrl = configuredUrl || "http://127.0.0.1:8188";
   assertNotPaidHost(baseUrl);
-  const kind = (process.env.LOCAL_IMAGE_KIND || "a1111").toLowerCase();
+  const kind = (process.env.LOCAL_IMAGE_KIND || (configuredUrl ? "a1111" : "comfy")).toLowerCase();
   const root = baseUrl.replace(/\/+$/, "");
+
+  if (kind === "comfy") {
+    const probe = await probeComfyUI(root);
+    if (!probe.online || !probe.hasSdxl) return null;
+    const out = await generateComfyImage({ prompt, width, height, baseUrl: root });
+    return { buffer: out.buffer, format: "png" };
+  }
+
+  if (!configuredUrl) return null;
 
   if (kind === "a1111") {
     const res = await fetch(`${root}/sdapi/v1/txt2img`, {
@@ -366,17 +376,6 @@ async function tryLocalImageBackend(prompt, width, height) {
     if (!b64) throw new Error("A1111 returned no images");
     const buf = Buffer.from(b64, "base64");
     return { buffer: buf, format: detectImageFormat(buf) || "png" };
-  }
-
-  if (kind === "comfy") {
-    const workflow = buildComfySdxlWorkflow(prompt, width, height);
-    const res = await fetch(`${root}/prompt`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: workflow }),
-    });
-    if (!res.ok) throw new Error(`ComfyUI HTTP ${res.status}`);
-    throw new Error("ComfyUI job queued; configure polling or drop output frame into data/media/");
   }
 
   // OpenAI-compatible or generic JSON local endpoint
@@ -460,7 +459,7 @@ export function resolveImageProviderOrder({ allowPaid = false, providers = null 
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   if (envList.length > 0) return envList;
-  const freeDefaults = ["hfspace", "freestudio", "local", "pollinations"];
+  const freeDefaults = ["local", "hfspace", "freestudio", "pollinations"];
   return allowPaid ? [...freeDefaults, "openai"] : freeDefaults;
 }
 

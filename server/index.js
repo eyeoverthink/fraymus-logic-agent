@@ -36,7 +36,12 @@ import {
   DEFAULT_RULES,
   detectMediaCapabilities,
   FREE_NODE_REGISTRY,
+  generateAceStepMusic,
   HYPERFRAMES_PRESETS,
+  probeComfyUI,
+  produceRealHyperFramesReel,
+  produceRealStoryShort,
+  produceRealWan22Cinema,
   runStoryShortsPlanner,
   runVisualDag,
 } from "./media/index.js";
@@ -61,6 +66,10 @@ const MIME_TYPES = {
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".ass": "text/plain; charset=utf-8",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
 };
 
 function sendJson(res, status, data) {
@@ -342,7 +351,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.3.0",
+          version: "2.4.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -638,16 +647,100 @@ export function createAppServer({
           return sendJson(res, 200, { items: db.listIntelligenceArtifacts({ stack_type, limit }) });
         }
 
-        // Media Forge & Design Studio (v2.3.0)
+        // Media Forge & Design Studio (v2.4.0 — Real Local GPU Production)
         if (method === "GET" && pathname === "/api/media/capabilities") {
+          const comfy = await probeComfyUI();
           return sendJson(res, 200, {
             ...detectMediaCapabilities(),
+            comfy_gpu: comfy,
             node_registry: FREE_NODE_REGISTRY,
             default_graph: DEFAULT_ENHANCE_GRAPH,
             shorts_rules: DEFAULT_RULES,
             default_cast: DEFAULT_CAST,
             hyperframes_presets: HYPERFRAMES_PRESETS,
           });
+        }
+        if (method === "POST" && pathname === "/api/media/produce/short") {
+          const body = await readJsonBody(req);
+          const script = String(body?.script || "").trim();
+          if (script.length < 20) return sendJson(res, 400, { error: "script must be at least 20 characters" });
+          const prefix = `short_${crypto.randomBytes(4).toString("hex")}`;
+          const out = await produceRealStoryShort({
+            title: String(body?.title || "FRAYMUS Story Short"),
+            script,
+            shotPrompts: Array.isArray(body?.shot_prompts) ? body.shot_prompts : [],
+            voice: body?.voice || "en-US-AndrewMultilingualNeural",
+            outDir: mediaDir,
+            prefix,
+          });
+          const videoUrl = `/api/media-files/${path.basename(out.videoPath)}`;
+          const contactUrl = out.contactSheetPath ? `/api/media-files/${path.basename(out.contactSheetPath)}` : "";
+          const job = db.createMediaJob({
+            job_type: "shorts_make",
+            title: `GPU Story Short: ${out.title}`,
+            risk_tier: "safe",
+            approval_status: "approved",
+            output_json: { ...out, video_url: videoUrl, contact_sheet_url: contactUrl },
+            preview_url: videoUrl,
+          });
+          return sendJson(res, 201, { job, video_url: videoUrl, contact_sheet_url: contactUrl, result: out });
+        }
+        if (method === "POST" && pathname === "/api/media/produce/wan22") {
+          const body = await readJsonBody(req);
+          const prefix = `wan22_${crypto.randomBytes(4).toString("hex")}`;
+          const out = await produceRealWan22Cinema({
+            imagePrompt: body?.image_prompt,
+            videoPrompt: body?.video_prompt,
+            voiceoverText: body?.voiceover_text,
+            musicTags: body?.music_tags,
+            outDir: mediaDir,
+            prefix,
+          });
+          const videoUrl = `/api/media-files/${path.basename(out.videoPath)}`;
+          const job = db.createMediaJob({
+            job_type: "wan22_cinema",
+            title: `Wan 2.2 AI Cinema`,
+            risk_tier: "safe",
+            approval_status: "approved",
+            output_json: { ...out, video_url: videoUrl },
+            preview_url: videoUrl,
+          });
+          return sendJson(res, 201, { job, video_url: videoUrl, result: out });
+        }
+        if (method === "POST" && pathname === "/api/media/produce/hyperframes") {
+          const body = await readJsonBody(req);
+          const prefix = `hf30_${crypto.randomBytes(4).toString("hex")}`;
+          const out = await produceRealHyperFramesReel({
+            title: body?.title || "FRAYMUS STUDIO",
+            voiceoverText: body?.voiceover_text,
+            outDir: mediaDir,
+            prefix,
+          });
+          const videoUrl = `/api/media-files/${path.basename(out.videoPath)}`;
+          const job = db.createMediaJob({
+            job_type: "hyperframes_30fps",
+            title: `HyperFrames 30fps: ${body?.title || "Studio Reel"}`,
+            risk_tier: "safe",
+            approval_status: "approved",
+            output_json: { ...out, video_url: videoUrl },
+            preview_url: videoUrl,
+          });
+          return sendJson(res, 201, { job, video_url: videoUrl, result: out });
+        }
+        if (method === "POST" && pathname === "/api/media/produce/music") {
+          const body = await readJsonBody(req);
+          const file = `cantor_${crypto.randomBytes(4).toString("hex")}.mp3`;
+          const outPath = path.join(mediaDir, file);
+          const out = await generateAceStepMusic({
+            tags: body?.tags || "cinematic electronic soundtrack, warm analog synths, deep pulse, instrumental",
+            lyrics: body?.lyrics || "[inst]",
+            bpm: Number(body?.bpm) || 112,
+            keyscale: body?.keyscale || "D minor",
+            duration: Number(body?.duration) || 20,
+            outPath,
+          });
+          const audioUrl = `/api/media-files/${file}`;
+          return sendJson(res, 201, { audio_url: audioUrl, result: out });
         }
         if (method === "GET" && pathname === "/api/media/jobs") {
           const approval_status = urlObj.searchParams.get("approval_status") || undefined;
