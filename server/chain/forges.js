@@ -3,6 +3,7 @@
 import { getSkill } from "../../src/lib/skills.js";
 import { newId } from "../db.js";
 import { generateHeroMediaFile, invokeStructuredLLM, resolveProviderConfig } from "../llm.js";
+import { recallRelevantContext } from "./memory.js";
 
 function methodPack(skill) {
   return skill.methods.map((m) => `- ${m.name}: ${m.detail}`).join("\n");
@@ -234,6 +235,11 @@ export async function draftEngagementDocsCore(db, id) {
   }
 
   const config = resolveProviderConfig(db.getSettings());
+  const recalled = recallRelevantContext(db, {
+    prompt: `${e.customer_name} ${e.deliverable_type} ${e.notes || ""}`,
+    domain: "core",
+    limit: 4,
+  });
   let result = null;
 
   if (config.isExternal) {
@@ -247,9 +253,9 @@ Deliverable type: ${e.deliverable_type}
 Device: ${e.device}
 Website/social: ${e.website_url || "none given"}
 Notes: ${String(e.notes || "none").slice(0, 1500)}
-
+${recalled.promptBlock ? `\nProactively Recalled Constraints & Conflicts to Flag:\n${recalled.promptBlock}\n` : ""}
 Write three short markdown documents (under 350 words each, plain language):
-1. prep_brief: who they are, likely need, 5 intake questions, risks & open decisions.
+1. prep_brief: who they are, likely need, 5 intake questions, risks and open decisions (flag any recalled constraints/conflicts).
 2. proposal: scope, 5-step delivery (Talk, A safe home, Your live link, Walkthrough, Care or learn), ownership options (transfer, export, keep hosting), care/workshop offer, customer inputs. Do NOT include prices; write "Pricing shared in person".
 3. handoff: one-page handoff sheet with live link https://${e.slug}.<domain>, Add to Home Screen steps, support contact, what to do if something breaks.`,
       schemaHint: '{"prep_brief":"markdown string","proposal":"markdown string","handoff":"markdown string"}',
@@ -258,8 +264,15 @@ Write three short markdown documents (under 350 words each, plain language):
 
   if (!result) {
     const liveUrl = e.live_url || `https://${e.slug}.yourdomain.com`;
+    const conflictNote =
+      recalled.totalRecalled > 0
+        ? `\n\n## Proactively Recalled Constraints (${recalled.totalRecalled})\n${[
+            ...recalled.memories.map((m) => `- **Memory:** ${m.title} — ${m.content}`),
+            ...recalled.lockedWarnings.map((w) => `- **Warning (${w.dedup_key}):** ${w.content}`),
+          ].join("\n")}`
+        : "";
     result = {
-      prep_brief: `# Prep Brief · ${e.customer_name}\n\n- **Path:** ${e.path.replace(/_/g, " ")}\n- **Deliverable:** ${e.deliverable_type} (primary device: ${e.device})\n- **Reference:** ${e.website_url || "To be confirmed during intake"}\n\n## Intake Questions\n1. What is the single daily friction this ${e.deliverable_type} should eliminate?\n2. Who else on your team needs access on day one?\n3. What existing assets, logos, or links should we reuse?\n4. Which ownership model do you prefer (transfer, export, or keep hosting)?\n5. What defines success 14 days after launch?\n\n## Notes & Open Decisions\n${e.notes || "Capture recording consent and confirm scope before build."}`,
+      prep_brief: `# Prep Brief · ${e.customer_name}\n\n- **Path:** ${e.path.replace(/_/g, " ")}\n- **Deliverable:** ${e.deliverable_type} (primary device: ${e.device})\n- **Reference:** ${e.website_url || "To be confirmed during intake"}\n\n## Intake Questions\n1. What is the single daily friction this ${e.deliverable_type} should eliminate?\n2. Who else on your team needs access on day one?\n3. What existing assets, logos, or links should we reuse?\n4. Which ownership model do you prefer (transfer, export, or keep hosting)?\n5. What defines success 14 days after launch?\n\n## Notes & Open Decisions\n${e.notes || "Capture recording consent and confirm scope before build."}${conflictNote}`,
       proposal: `# Proposal · ${e.customer_name}\n\n## Scope\nDeliver a fast, phone-ready **${e.deliverable_type}** accessible via one tappable link — no downloads, no GitHub, no technical setup.\n\n## 5-Step Delivery\n1. **Talk** — 5-minute intake & written confirmation\n2. **A safe home** — Private repository & isolated server folder\n3. **Your live link** — Deployed over HTTPS, tested on ${e.device}\n4. **Walkthrough** — 60–90s vertical video + QR handoff sheet\n5. **Care or learn** — Optional care retainer or hands-on workshop\n\n## Ownership & Pricing\nYou choose **transfer**, **export**, or **keep hosting**. Pricing shared in person.`,
       handoff: `# Handoff Sheet · ${e.customer_name}\n\n- **Your Live Link:** ${liveUrl}\n- **Add to Home Screen (iPhone):** Open in Safari → Share icon → *Add to Home Screen*\n- **Add to Home Screen (Android):** Open in Chrome → Menu (⋮) → *Add to Home screen*\n\n## Support\nContact: ${e.contact || "Your agency contact"}\nIf anything stops loading or needs an edit, send a screenshot with the time it happened.`,
     };

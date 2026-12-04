@@ -14,6 +14,8 @@ import {
   History,
   Layers,
   Loader2,
+  Mic,
+  MicOff,
   Play,
   SlidersHorizontal,
   Sparkles,
@@ -88,8 +90,40 @@ export default function LogicChainStudio() {
   const [jevThreshold, setJevThreshold] = useState(0.8);
   const [autoPromoteMemory, setAutoPromoteMemory] = useState(false);
   const [slotOverrides, setSlotOverrides] = useState({});
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
 
   const selectedRunIdRef = useRef(null);
+
+  function toggleVoiceDictation() {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      toast.error("Browser speech recognition is unavailable in this browser.");
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.onresult = (event) => {
+      const transcript = Array.from(event.results || [])
+        .map((r) => r[0]?.transcript || "")
+        .join(" ")
+        .trim();
+      if (transcript) {
+        setPrompt((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    setListening(true);
+    rec.start();
+  }
 
   async function loadRunsAndActive(explicitRunId) {
     const [runsRes, fleetRes] = await Promise.all([
@@ -331,6 +365,18 @@ export default function LogicChainStudio() {
               <span>Deliverable: {currentModeConfig.deliverable}</span>
             </div>
             <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant={listening ? "destructive" : "outline"}
+                size="sm"
+                className="gap-1.5"
+                onClick={toggleVoiceDictation}
+                disabled={isRunning}
+                title="Dictate task by voice"
+              >
+                {listening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                {listening ? "Stop" : "Voice"}
+              </Button>
               <Button
                 type="button"
                 variant="outline"

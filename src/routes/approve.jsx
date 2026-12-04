@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Brain,
+  CheckCircle2,
+  Fingerprint,
+  Loader2,
+  ShieldCheck,
+  SkipForward,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+} from "lucide-react";
+import { toast } from "sonner";
+import { api } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+function safeJson(raw, fallback = null) {
+  if (!raw) return fallback;
+  if (typeof raw === "object") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function hasHumanVote(run) {
+  const votes = safeJson(run.review_votes_json, []);
+  return Array.isArray(votes) && votes.some((v) => String(v.reviewer || "").includes("(Human Reviewer)"));
+}
+
+export default function ApproveQueuePage() {
+  const [runs, setRuns] = useState([]);
+  const [ledgerByRun, setLedgerByRun] = useState({});
+  const [filter, setFilter] = useState("pending");
+  const [index, setIndex] = useState(0);
+  const [rationale, setRationale] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(null);
+  const touchStartX = useRef(null);
+
+  const loadQueue = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.listRuns({ limit: 30 });
+      const list = res.items || [];
+      setRuns(list);
+    } catch (err) {
+      toast.error(err?.message || "Could not load approval queue");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadQueue();
+  }, [loadQueue]);
+
+  const queue =
+    filter === "pending"
+      ? runs.filter((r) => r.status === "flagged" || r.jev_status !== "approved" || !hasHumanVote(r))
+      : runs;
+
+  const current = queue[index] || queue[0] || null;
+
+  useEffect(() => {
+    if (!current || ledgerByRun[current.id]) return;
+    api
+      .listLedger({ chain_run_id: current.id, limit: 30 })
+      .then((res) => {
+        setLedgerByRun((prev) => ({ ...prev, [current.id]: res.items || [] }));
+      })
+      .catch(() => {});
+  }, [current, ledgerByRun]);
+
+  const handleDecision = useCallback(
+    async (verdict) => {
+      if (!current || submitting) return;
+      setSubmitting(verdict);
+      try {
+        const res = await api.castJevVote(current.id, {
+          verdict,
+          rationale: rationale.trim() || undefined,
+        });
+        setRuns((prev) => prev.map((r) => (r.id === res.run.id ? res.run : r)));
+        setRationale("");
+        toast.success(
+          verdict === "approve"
+            ? `Approved & re-signed SVA-ER/1 receipt (${Math.round((res.run.jev_score || 0) * 100)}% JEV)`
+            : `Disputed & flagged (${Math.round((res.run.jev_score || 0) * 100)}% JEV)`
+        );
+        setIndex((i) => (filter === "pending" ? Math.min(i, Math.max(0, queue.length - 2)) : (i + 1) % Math.max(1, queue.length)));
+      } catch (err) {
+        toast.error(err?.message || "Vote failed");
+      } finally {
+        setSubmitting(null);
+      }
+    },
+    [current, submitting, rationale, filter, queue.length]
+  );
+
+  // Keyboard shortcuts: A = Approve, D = Dispute, S = Skip
+  useEffect(() => {
+    function onKeyDown(e) {
+      if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      if (e.key === "a" || e.key === "A" || e.key === "ArrowRight") handleDecision("approve");
+      else if (e.key === "d" || e.key === "D" || e.key === "ArrowLeft") handleDecision("dispute");
+      else if (e.key === "s" || e.key === "S") {
+        setIndex((i) => (queue.length > 0 ? (i + 1) % queue.length : 0));
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleDecision, queue.length]);
+
+  function onTouchStart(e) {
+    touchStartX.current = e.touches?.[0]?.clientX ?? null;
+  }
+
+  function onTouchEnd(e) {
+    if (touchStartX.current == null) return;
+    const endX = e.changedTouches?.[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (delta > 85) handleDecision("approve");
+    else if (delta < -85) handleDecision("dispute");
+  }
+
+  const votes = current ? safeJson(current.review_votes_json, []) : [];
+  const svaMeta = current ? safeJson(current.sva_meta_json, null) : null;
+  const warnings = current ? (ledgerByRun[current.id] || []).filter((e) => e.never_drop) : [];
+  const recommendedApprove = current && current.jev_score >= (current.jev_threshold || 0.8) && current.jev_status !== "rejected";
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-5 pb-12">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-primary" />
+            1-Tap JEV Approval Queue
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+            Swipe right / press <kbd className="px-1 py-0.5 rounded bg-muted font-mono text-[10px]">A</kbd> to approve, swipe left / press{" "}
+            <kbd className="px-1 py-0.5 rounded bg-muted font-mono text-[10px]">D</kbd> to dispute. Re-signs Ed25519{" "}
+            <code className="font-mono text-xs">SVA-ER/1</code> immediately.
+          </p>
+        </div>
+        <div className="inline-flex rounded-lg border border-border bg-muted/50 p-0.5 text-xs">
+          {[
+            { id: "pending", label: "Needs Review" },
+            { id: "all", label: "All Recent" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setFilter(tab.id);
+                setIndex(0);
+              }}
+              className={cn(
+                "px-2.5 py-1 rounded-md font-medium transition-colors",
+                filter === tab.id ? "bg-card text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {loading ? (
+        <div className="flex justify-center py-16 text-muted-foreground">
+          <Loader2 className="w-6 h-6 animate-spin" />
+        </div>
+      ) : !current ? (
+        <Card className="border-stack-border/40 bg-stack-bg/20">
+          <CardHeader className="text-center py-10 space-y-2">
+            <CheckCircle2 className="w-9 h-9 mx-auto text-stack-border" />
+            <CardTitle className="text-lg">Inbox Zero — All Runs Reviewed</CardTitle>
+            <CardDescription>
+              Every Logic Chain run has been reviewed and cryptographically signed.
+            </CardDescription>
+            <div className="pt-2">
+              <Button size="sm" asChild className="gap-1.5">
+                <Link to="/">
+                  Run a New Logic Chain <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </Button>
+            </div>
+          </CardHeader>
+        </Card>
+      ) : (
+        <Card
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
+          className="border-engine-border/40 shadow-md overflow-hidden"
+        >
+          {/* JEV Recommendation Strip */}
+          <div
+            className={cn(
+              "px-4 py-2.5 flex items-center justify-between gap-2 text-xs font-medium border-b",
+              recommendedApprove
+                ? "bg-stack-bg text-stack-fg border-stack-border/30"
+                : "bg-review-bg text-review-fg border-review-border/30"
+            )}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" />
+              {recommendedApprove
+                ? `Recommended: APPROVE (${Math.round((current.jev_score || 0) * 100)}% JEV)`
+                : `Recommended: ESCALATE / DISPUTE (${Math.round((current.jev_score || 0) * 100)}% JEV)`}
+            </span>
+            <span className="font-mono text-[11px]">
+              {index + 1} / {queue.length}
+            </span>
+          </div>
+
+          <CardHeader className="pb-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant="secondary" className="capitalize text-[10px] font-mono">
+                {current.task_mode}
+              </Badge>
+              <Badge variant="outline" className="text-[10px] font-mono">
+                {current.jev_status}
+              </Badge>
+              {svaMeta?.opegGate && (
+                <Badge variant="outline" className="text-[10px] font-mono gap-1 bg-stage-bg text-stage-fg border-stage-border/30">
+                  <Fingerprint className="w-3 h-3" />
+                  OPEG/1: {svaMeta.opegGate}
+                </Badge>
+              )}
+              {(svaMeta?.modelsUsed || []).slice(0, 3).map((m) => (
+                <Badge key={m} variant="outline" className="text-[10px] font-mono">
+                  {m}
+                </Badge>
+              ))}
+            </div>
+            <CardTitle className="text-lg leading-snug">{current.title}</CardTitle>
+            <CardDescription className="text-xs leading-relaxed">
+              {current.prompt}
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            {/* Proactively Recalled Memory / Conflicts */}
+            {svaMeta?.recalled?.total > 0 && (
+              <div className="rounded-lg border border-engine-border/35 bg-engine-bg/40 p-3 space-y-1 text-xs">
+                <div className="font-semibold text-engine-fg flex items-center gap-1.5">
+                  <Brain className="w-3.5 h-3.5" />
+                  Proactively Recalled Constraints ({svaMeta.recalled.total})
+                </div>
+                {(svaMeta.recalled.memories || []).map((m) => (
+                  <p key={m.id} className="text-[11px] text-engine-fg/90">
+                    · Memory: {m.title}
+                  </p>
+                ))}
+                {(svaMeta.recalled.lockedWarnings || []).map((w) => (
+                  <p key={w.id} className="text-[11px] text-review-fg">
+                    · Prior Warning ({w.dedup_key}): {w.content}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {/* Locked Never-Drop Warnings */}
+            {warnings.length > 0 && (
+              <div className="rounded-lg border border-review-border/40 bg-review-bg/40 p-3 space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-review-fg flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Locked Never-Drop Warnings ({warnings.length})
+                </div>
+                {warnings.map((w) => (
+                  <p key={w.id} className="text-xs text-foreground leading-relaxed">
+                    {w.content}
+                  </p>
+                ))}
+              </div>
+            )}
+
+            {/* Final Artifact Excerpt */}
+            {current.final_artifact && (
+              <pre className="max-h-48 overflow-auto rounded-lg border border-border bg-secondary/70 p-3 text-[11px] font-mono leading-relaxed whitespace-pre-wrap">
+                {current.final_artifact.slice(0, 1400)}
+              </pre>
+            )}
+
+            {/* Isolated Reviewer Votes Summary */}
+            {votes.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Panel Votes ({votes.length})
+                </div>
+                <div className="grid gap-1.5">
+                  {votes.map((v, i) => (
+                    <div key={`${v.reviewer}-${i}`} className="rounded-md border border-border bg-card px-2.5 py-1.5 text-xs flex items-center justify-between gap-2">
+                      <span className="font-medium truncate">
+                        {v.reviewer}
+                        {v.model ? <span className="font-mono text-[10px] text-muted-foreground ml-1.5">({v.model})</span> : null}
+                      </span>
+                      <Badge variant="outline" className="font-mono text-[10px] shrink-0">
+                        {Math.round((v.confidence || 0.9) * 100)}% {v.verdict}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Optional quick note + Thumb-friendly swipe actions */}
+            <div className="pt-2 border-t border-border space-y-3">
+              <Input
+                value={rationale}
+                onChange={(e) => setRationale(e.target.value)}
+                placeholder="Optional note or feedback before approving / disputing..."
+                className="text-xs"
+                disabled={Boolean(submitting)}
+              />
+              <div className="grid grid-cols-3 gap-2">
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  disabled={Boolean(submitting)}
+                  onClick={() => handleDecision("dispute")}
+                  className="gap-1.5 border-review-border/50 bg-review-bg/50 text-review-fg hover:bg-review-bg"
+                >
+                  {submitting === "dispute" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ThumbsDown className="w-4 h-4" />}
+                  Dispute
+                </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="ghost"
+                  disabled={Boolean(submitting) || queue.length <= 1}
+                  onClick={() => setIndex((i) => (i + 1) % Math.max(1, queue.length))}
+                  className="gap-1.5 text-muted-foreground"
+                >
+                  <SkipForward className="w-4 h-4" />
+                  Skip
+                </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={Boolean(submitting)}
+                  onClick={() => handleDecision("approve")}
+                  className="gap-1.5 bg-stage-border text-white hover:bg-stage-border/90"
+                >
+                  {submitting === "approve" ? <Loader2 className="w-4 h-4 animate-spin" /> : <ThumbsUp className="w-4 h-4" />}
+                  Approve
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

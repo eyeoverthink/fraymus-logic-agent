@@ -1,0 +1,17 @@
+{
+  "name": "FRAYMUS Logic Agent",
+  "short_name": "FRAYMUS",
+  "description": "Standalone sequential agentic logic engine with Ed25519 SVA-ER/1 receipts, Privacy Membrane, and 1-tap JEV approvals.",
+  "start_url": "/approve",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

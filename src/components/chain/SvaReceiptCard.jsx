@@ -115,6 +115,22 @@ export default function SvaReceiptCard({ run }) {
               </span>
             </div>
           )}
+          {svaMeta?.recalled?.total > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">Proactive Recall</span>
+              <span className="text-engine-fg">
+                {svaMeta.recalled.total} constraint(s)
+              </span>
+            </div>
+          )}
+          {svaMeta?.modelsUsed?.length > 0 && (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-muted-foreground">Models</span>
+              <span className="text-foreground truncate max-w-[160px]" title={svaMeta.modelsUsed.join(", ")}>
+                {svaMeta.modelsUsed.join(", ")}
+              </span>
+            </div>
+          )}
         </div>
 
         {liveResult && (

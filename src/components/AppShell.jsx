@@ -12,6 +12,7 @@ import {
   Layers,
   Menu,
   Settings,
+  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
   { to: "/", label: "Logic Chain", badge: "4-stage", icon: Cpu },
+  { to: "/approve", label: "Approve Queue", badge: "1-tap", icon: ShieldCheck },
   { to: "/media", label: "Media Forge", badge: "Render", icon: Film },
   { to: "/code", label: "Code Forge", badge: "Files", icon: Code2 },
   { to: "/engagements", label: "Engagements", badge: "Runbook", icon: Briefcase },

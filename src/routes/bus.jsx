@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Activity, Loader2, Play, Plus, RefreshCw, Trash2, Workflow } from "lucide-react";
+import { Activity, Copy, Loader2, Play, Plus, RefreshCw, Send, Trash2, Webhook, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,10 @@ export default function BusAndWorkflowsPage() {
   const [workflows, setWorkflows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [runningWfId, setRunningWfId] = useState(null);
+  const [webhookSecret, setWebhookSecret] = useState("");
+  const [testEventType, setTestEventType] = useState("chain.media.requested");
+  const [testPayload, setTestPayload] = useState("Client requested 30s launch reel for Q1 campaign");
+  const [sendingWebhook, setSendingWebhook] = useState(false);
   const [openCreate, setOpenCreate] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -46,17 +50,49 @@ export default function BusAndWorkflowsPage() {
   async function loadData() {
     setLoading(true);
     try {
-      const [evRes, wfRes] = await Promise.all([
+      const [evRes, wfRes, settingsRes] = await Promise.all([
         api.listBusEvents({ limit: 50 }),
         api.listWorkflows(),
+        api.getSettings(),
       ]);
       setEvents(evRes.items || []);
       setWorkflows(wfRes.items || []);
+      setWebhookSecret(settingsRes?.webhook_secret || "");
     } catch (err) {
       toast.error(err?.message || "Could not load bus data");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSendTestWebhook(e) {
+    e.preventDefault();
+    if (!testEventType.trim() || !webhookSecret) return;
+    setSendingWebhook(true);
+    try {
+      const res = await api.fireWebhookEvent(testEventType.trim(), webhookSecret, {
+        summary: testPayload.trim() || "Test webhook trigger",
+        source: "bus-ui-tester",
+      });
+      const count = res.triggered_workflows?.length || 0;
+      toast.success(
+        count > 0
+          ? `Webhook fired & triggered ${count} reactive workflow(s)`
+          : `Webhook event "${testEventType.trim()}" recorded on Live Bus`
+      );
+      await loadData();
+    } catch (err) {
+      toast.error(err?.message || "Webhook trigger failed");
+    } finally {
+      setSendingWebhook(false);
+    }
+  }
+
+  function copyCurlExample() {
+    const origin = window.location.origin;
+    const cmd = `curl -X POST "${origin}/api/webhooks/${testEventType || "chain.media.requested"}" -H "Content-Type: application/json" -H "X-Webhook-Secret: ${webhookSecret}" -d '{"summary":"Incoming external event payload"}'`;
+    navigator.clipboard.writeText(cmd);
+    toast.success("Copied webhook curl command");
   }
 
   useEffect(() => {
@@ -197,6 +233,47 @@ export default function BusAndWorkflowsPage() {
           </Dialog>
         </div>
       </div>
+
+      {/* Zero-Polling External Webhook Ingress */}
+      <Card className="border-system-border/35 bg-system-bg/15">
+        <CardHeader className="pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-sm flex items-center gap-2 text-system-fg">
+              <Webhook className="w-4 h-4 text-system-border" />
+              Zero-Polling External Webhook Ingress
+            </CardTitle>
+            <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1 bg-card" onClick={copyCurlExample}>
+              <Copy className="w-3 h-3" />
+              Copy curl
+            </Button>
+          </div>
+          <CardDescription className="text-xs">
+            POST external events (GitHub, email, calendar, Stripe, Zapier) to{" "}
+            <code className="font-mono">/api/webhooks/&lt;event_type&gt;</code> with header{" "}
+            <code className="font-mono">X-Webhook-Secret</code> to wake matching <code className="font-mono">chain_event</code> workflows at 0 polling tokens.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSendTestWebhook} className="flex flex-wrap items-center gap-2">
+            <Input
+              value={testEventType}
+              onChange={(e) => setTestEventType(e.target.value)}
+              placeholder="Event name (e.g. chain.media.requested)"
+              className="h-8 text-xs font-mono w-56 bg-card"
+            />
+            <Input
+              value={testPayload}
+              onChange={(e) => setTestPayload(e.target.value)}
+              placeholder="Payload summary (interpolated into {{payload}})"
+              className="h-8 text-xs flex-1 min-w-[200px] bg-card"
+            />
+            <Button type="submit" size="sm" className="h-8 text-xs gap-1" disabled={sendingWebhook || !webhookSecret}>
+              {sendingWebhook ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              Fire Event
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Workflow Engine */}

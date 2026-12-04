@@ -20,6 +20,8 @@ import {
   screenAndSealText,
   verifyStoredRunReceipt,
 } from "../sva.js";
+import { resolveSlotProviderConfig } from "../llm.js";
+import { recallRelevantContext } from "./memory.js";
 
 test("software mode maps to code capability skills (non-empty prompt pack)", () => {
   assert.equal(modeToSkillDomain("software"), "code");
@@ -283,4 +285,69 @@ test("@eyeoverthink/sva-gate: Privacy Membrane, Ed25519 SVA-ER/1 receipts, SVA-J
   );
   assert.equal(refused.matched, false);
   assert.equal(refused.refused, true);
+});
+
+test("v2.2.0: per-slot multi-model routing & proactive memory/conflict recall", async () => {
+  const settings = {
+    llm_provider: "local",
+    provider_keys: {
+      openai: "sk-test-openai-key",
+      anthropic: "sk-ant-test-key",
+    },
+  };
+
+  const openaiSlot = resolveSlotProviderConfig(settings, "openai:gpt-4o-mini");
+  assert.equal(openaiSlot.provider, "openai");
+  assert.equal(openaiSlot.model, "gpt-4o-mini");
+  assert.equal(openaiSlot.isExternal, true);
+
+  const claudeSlot = resolveSlotProviderConfig(settings, "anthropic:claude-sonnet-4-20250514");
+  assert.equal(claudeSlot.provider, "anthropic");
+  assert.equal(claudeSlot.model, "claude-sonnet-4-20250514");
+
+  const ollamaSlot = resolveSlotProviderConfig(settings, "ollama:llama3.1");
+  assert.equal(ollamaSlot.provider, "ollama");
+  assert.equal(ollamaSlot.model, "llama3.1");
+
+  // Unconfigured gemini falls back safely to global local provider
+  const fallbackSlot = resolveSlotProviderConfig(settings, "gemini:gemini-2.5-flash");
+  assert.equal(fallbackSlot.provider, "local");
+
+  // Proactive conflict recall catches prior memory constraint
+  const db = createDatabase(":memory:");
+  db.seedWorkspaceIfEmpty();
+  db.createIntelligenceArtifact({
+    stack_type: "memory",
+    title: "Riverside Video Exclusivity Clause",
+    summary: "Contract constraint",
+    content: "Riverside holds 90-day video production exclusivity; do not book competing video ads.",
+    domain: "media",
+    provenance: "Contract Audit",
+    verified: true,
+  });
+
+  const recalled = recallRelevantContext(db, {
+    prompt: "Plan a competing video production ad campaign for HeyGen",
+    domain: "media",
+  });
+  assert.ok(recalled.totalRecalled >= 1);
+  assert.ok(recalled.memories.some((m) => m.title.includes("Riverside")));
+
+  const runRes = await runChainCore(db, {
+    prompt: "Plan a competing video production ad campaign for HeyGen",
+    task_mode: "media",
+  });
+  assert.ok(runRes.sva.recalled.total >= 1);
+  assert.ok(runRes.stages[2].pass2_refine.includes("Proactively cross-checked"));
+
+  const eng = db.createEngagement({
+    customer_name: "HeyGen Video Studio",
+    slug: "heygen-video",
+    path: "built_for_you",
+    deliverable_type: "media",
+    device: "phone",
+    notes: "Video production ad sponsorship",
+  });
+  const docs = await draftEngagementDocsCore(db, eng.id);
+  assert.ok(docs.brief_md.includes("Riverside Video Exclusivity Clause"));
 });

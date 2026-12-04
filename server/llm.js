@@ -68,11 +68,13 @@ export function resolveProviderConfig(dbSettings = {}) {
 
   const apiKey =
     (dbSettings.llm_api_key ?? "").trim() ||
+    (dbSettings.provider_keys?.[provider] ?? "").trim() ||
     (process.env.LLM_API_KEY || "").trim() ||
     (envKeyByProvider[provider] || "").trim();
 
   const baseUrl =
     (dbSettings.llm_base_url ?? "").trim() ||
+    (dbSettings.provider_urls?.[provider] ?? "").trim() ||
     (process.env.LLM_BASE_URL || "").trim() ||
     (provider === "ollama" && process.env.OLLAMA_BASE_URL ? process.env.OLLAMA_BASE_URL.trim() : "") ||
     defaults.baseUrl;
@@ -101,6 +103,87 @@ export function resolveProviderConfig(dbSettings = {}) {
     imageModel,
     isExternal: isExternalConfigured,
     hasApiKey: Boolean(apiKey),
+  };
+}
+
+/**
+ * Multi-Model Per-Slot Router ("Open-Source LetArgue").
+ * Supports `AgentSlot.model_hint` formatted as `provider:model`, e.g.:
+ *   - `openai:gpt-4o-mini`
+ *   - `anthropic:claude-sonnet-4-20250514`
+ *   - `gemini:gemini-2.5-flash`
+ *   - `openrouter:meta-llama/llama-3.3-70b-instruct`
+ *   - `ollama:llama3.1`
+ *   - `local`
+ * Falls back gracefully to the global provider config if the hinted provider has no credentials.
+ */
+export function resolveSlotProviderConfig(dbSettings = {}, modelHint = "") {
+  const globalConfig = resolveProviderConfig(dbSettings);
+  const rawHint = String(modelHint || "").trim();
+  if (!rawHint) return globalConfig;
+
+  if (rawHint.toLowerCase() === "local") {
+    return {
+      provider: "local",
+      configuredProvider: "local",
+      baseUrl: "",
+      apiKey: "",
+      model: PROVIDER_DEFAULTS.local.model,
+      imageModel: PROVIDER_DEFAULTS.local.imageModel,
+      isExternal: false,
+      hasApiKey: false,
+      routedBySlot: true,
+    };
+  }
+
+  const colonIdx = rawHint.indexOf(":");
+  if (colonIdx === -1) return globalConfig;
+
+  const candidateProvider = rawHint.slice(0, colonIdx).trim().toLowerCase();
+  const candidateModel = rawHint.slice(colonIdx + 1).trim();
+  if (!PROVIDER_DEFAULTS[candidateProvider] || candidateProvider === "local") {
+    return globalConfig;
+  }
+
+  const defaults = PROVIDER_DEFAULTS[candidateProvider];
+  const envKeyByProvider = {
+    openai: process.env.OPENAI_API_KEY,
+    openrouter: process.env.OPENROUTER_API_KEY,
+    gemini: process.env.GEMINI_API_KEY,
+    anthropic: process.env.ANTHROPIC_API_KEY,
+    ollama: process.env.OLLAMA_API_KEY || "ollama",
+    custom: process.env.LLM_API_KEY || "",
+  };
+
+  const apiKey =
+    (dbSettings.provider_keys?.[candidateProvider] ?? "").trim() ||
+    (dbSettings.llm_provider === candidateProvider ? (dbSettings.llm_api_key ?? "").trim() : "") ||
+    (envKeyByProvider[candidateProvider] || "").trim();
+
+  const baseUrl =
+    (dbSettings.provider_urls?.[candidateProvider] ?? "").trim() ||
+    (dbSettings.llm_provider === candidateProvider ? (dbSettings.llm_base_url ?? "").trim() : "") ||
+    (candidateProvider === "ollama" && process.env.OLLAMA_BASE_URL ? process.env.OLLAMA_BASE_URL.trim() : "") ||
+    defaults.baseUrl;
+
+  const isExternalConfigured =
+    Boolean(baseUrl) &&
+    (candidateProvider === "ollama" || candidateProvider === "custom" || Boolean(apiKey));
+
+  if (!isExternalConfigured) {
+    return globalConfig;
+  }
+
+  return {
+    provider: candidateProvider,
+    configuredProvider: candidateProvider,
+    baseUrl: baseUrl.replace(/\/+$/, ""),
+    apiKey,
+    model: candidateModel || defaults.model,
+    imageModel: defaults.imageModel,
+    isExternal: true,
+    hasApiKey: Boolean(apiKey),
+    routedBySlot: true,
   };
 }
 

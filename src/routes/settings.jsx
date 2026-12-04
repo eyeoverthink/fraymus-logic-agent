@@ -29,6 +29,8 @@ export default function SettingsPage() {
   );
   const [membraneOut, setMembraneOut] = useState(null);
   const [testingMembrane, setTestingMembrane] = useState(false);
+  const [vaultKeys, setVaultKeys] = useState({ openai: "", anthropic: "", gemini: "", openrouter: "" });
+  const [providerVault, setProviderVault] = useState({});
   const [accessKey, setAccessKey] = useState(getStoredAccessKey());
   const [form, setForm] = useState({
     llm_provider: "local",
@@ -61,6 +63,7 @@ export default function SettingsPage() {
         api_key_preview: s.api_key_preview || "",
         active_provider: s.active_provider || "local",
       });
+      setProviderVault(s.provider_vault || {});
     } catch (err) {
       toast.error(err?.message || "Could not load settings");
     } finally {
@@ -95,7 +98,10 @@ export default function SettingsPage() {
         llm_api_key: form.llm_api_key || undefined,
         reviewer_name: form.reviewer_name,
         membrane_enabled: form.membrane_enabled,
+        provider_keys: vaultKeys,
       });
+      setVaultKeys({ openai: "", anthropic: "", gemini: "", openrouter: "" });
+      setProviderVault(updated.provider_vault || {});
       setForm((prev) => ({
         ...prev,
         llm_api_key: "",
@@ -266,6 +272,39 @@ export default function SettingsPage() {
                   Test Connection
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Multi-Model Provider Vault (Per-Slot Debate)</CardTitle>
+              <CardDescription className="text-xs">
+                Save keys for multiple providers simultaneously, then set any Agent Fleet slot&apos;s <code className="font-mono">model_hint</code> to{" "}
+                <code className="font-mono">provider:model</code> (e.g., <code className="font-mono">anthropic:claude-sonnet-4-20250514</code>,{" "}
+                <code className="font-mono">openai:gpt-4o-mini</code>, <code className="font-mono">gemini:gemini-2.5-flash</code>, or <code className="font-mono">ollama:llama3.1</code>).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid sm:grid-cols-2 gap-3 text-xs">
+              {["openai", "anthropic", "gemini", "openrouter"].map((p) => {
+                const status = providerVault[p];
+                return (
+                  <div key={p} className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label className="font-medium capitalize text-foreground">{p}</label>
+                      <span className="font-mono text-[10px] text-muted-foreground">
+                        {status?.configured ? `configured (${status.preview})` : "not set"}
+                      </span>
+                    </div>
+                    <Input
+                      type="password"
+                      value={vaultKeys[p] || ""}
+                      onChange={(e) => setVaultKeys((prev) => ({ ...prev, [p]: e.target.value }))}
+                      placeholder={`Enter ${p} API key (optional)`}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                );
+              })}
             </CardContent>
           </Card>
 

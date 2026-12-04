@@ -6,7 +6,7 @@
 // - Reactive chain_event WorkflowNode dispatching with cycle guard
 
 import { skillPromptPack, skillsForDomain } from "../../src/lib/skills.js";
-import { invokeStructuredLLM, resolveProviderConfig } from "../llm.js";
+import { invokeStructuredLLM, resolveProviderConfig, resolveSlotProviderConfig } from "../llm.js";
 import {
   evaluateSvaJevCompliance,
   mintRunSvaReceipt,
@@ -15,6 +15,7 @@ import {
 } from "../sva.js";
 import { computeJevConsensus } from "./consensus.js";
 import { deduplicateLedgerEntries } from "./ledger.js";
+import { recallRelevantContext } from "./memory.js";
 
 const STAGE_ROLES = ["Architect", "Algorithm", "Critic", "Integrator"];
 
@@ -299,13 +300,32 @@ function buildDeterministicStageOutput({ role, slot, mode, prompt, priorStages, 
   };
 }
 
-async function runSingleStage({ config, role, slot, mode, prompt, skillPackText, skills, priorStages, accumulatedLedger }) {
+async function runSingleStage({
+  config,
+  role,
+  slot,
+  mode,
+  prompt,
+  skillPackText,
+  skills,
+  priorStages,
+  accumulatedLedger,
+  recalledContext = null,
+  membraneEnabled = true,
+}) {
   const started = Date.now();
 
   if (!config.isExternal) {
     const out = buildDeterministicStageOutput({ role, slot, mode, prompt, priorStages, accumulatedLedger, skills });
+    if (role === "Critic" && recalledContext?.totalRecalled > 0) {
+      const recalledNames = [
+        ...recalledContext.memories.map((m) => m.title),
+        ...recalledContext.lockedWarnings.map((w) => w.dedup_key),
+      ].slice(0, 3);
+      out.pass2_refine = `${out.pass2_refine} Proactively cross-checked ${recalledContext.totalRecalled} recalled memory/constraint(s) (${recalledNames.join(", ")}) for conflicts.`;
+    }
     const latency_ms = Math.max(1, Date.now() - started);
-    return { ...out, latency_ms };
+    return { ...out, latency_ms, provider: config.provider, model: config.model };
   }
 
   const priorContext = priorStages.length
@@ -322,6 +342,10 @@ async function runSingleStage({ config, role, slot, mode, prompt, skillPackText,
         .map((e) => `- [${e.never_drop ? "NEVER-DROP WARNING" : e.entry_type}] (${e.source_stage}) ${e.content}`)
         .join("\n")
     : "(Empty ledger so far.)";
+
+  const recalledSection = recalledContext?.promptBlock
+    ? `\nProactively Recalled Institutional Memory & Prior Constraints (check for conflicts or exclusivity violations!):\n${recalledContext.promptBlock}\n`
+    : "";
 
   const isIntegrator = role === "Integrator";
   const schemaHint = isIntegrator
@@ -352,7 +376,7 @@ Mode Guidance: ${MODE_GUIDANCE[mode]}
 
 Capability Skills to apply:
 ${skillPackText}
-
+${recalledSection}
 User Task:
 ${prompt}
 
@@ -362,7 +386,7 @@ ${priorContext}
 Accumulated Ledger So Far:
 ${ledgerContext}
 
-${role === "Critic" ? "MANDATORY: Emit at least 1 high-signal ledger_entry with entry_type='warning' and never_drop=true." : ""}
+${role === "Critic" ? "MANDATORY: Emit at least 1 high-signal ledger_entry with entry_type='warning' and never_drop=true. Explicitly flag any conflict with recalled memories or prior warnings." : ""}
 ${isIntegrator ? "MANDATORY: Preserve every NEVER-DROP WARNING from the Accumulated Ledger in your final deliverable and risks/continuity_warnings." : ""}
 Keep all strings high-signal and concise so JSON remains valid.`;
 
@@ -371,13 +395,22 @@ Keep all strings high-signal and concise so JSON remains valid.`;
     systemPrompt: `You are ${slot.name} (${role}). ${slot.system_prompt || ""}`,
     prompt: stagePrompt,
     schemaHint,
+    membraneEnabled,
   });
 
   const latency_ms = Math.max(1, Date.now() - started);
-  return { ...(llmOut || {}), latency_ms };
+  return { ...(llmOut || {}), latency_ms, provider: config.provider, model: config.model };
 }
 
-async function runIndependentReviewer({ config, reviewerSlot, mode, prompt, finalArtifact, lockedWarnings }) {
+async function runIndependentReviewer({
+  config,
+  reviewerSlot,
+  mode,
+  prompt,
+  finalArtifact,
+  lockedWarnings,
+  membraneEnabled = true,
+}) {
   if (!config.isExternal) {
     const hasArtifact = Boolean(finalArtifact && finalArtifact.trim().length > 20);
     const hasWarnings = lockedWarnings.length > 0;
@@ -386,6 +419,8 @@ async function runIndependentReviewer({ config, reviewerSlot, mode, prompt, fina
     return {
       reviewer: reviewerSlot.name,
       slot_id: reviewerSlot.id,
+      provider: config.provider,
+      model: config.model,
       weight: Number(reviewerSlot.jev_weight ?? 1.0),
       verdict: hasArtifact ? "approve" : "revise",
       confidence,
@@ -424,12 +459,15 @@ Return JSON:
       systemPrompt: `You are ${reviewerSlot.name}. ${reviewerSlot.system_prompt || "Evaluate independently and rigorously."}`,
       prompt: reviewPrompt,
       temperature: 0.2,
+      membraneEnabled,
     });
     const verdict = ["approve", "revise", "reject"].includes(res?.verdict) ? res.verdict : "revise";
     const confidence = Math.min(1, Math.max(0.1, Number(res?.confidence) || 0.8));
     return {
       reviewer: reviewerSlot.name,
       slot_id: reviewerSlot.id,
+      provider: config.provider,
+      model: config.model,
       weight: Number(reviewerSlot.jev_weight ?? 1.0),
       verdict,
       confidence: Number(confidence.toFixed(2)),
@@ -439,6 +477,8 @@ Return JSON:
     return {
       reviewer: reviewerSlot.name,
       slot_id: reviewerSlot.id,
+      provider: config.provider,
+      model: config.model,
       weight: Number(reviewerSlot.jev_weight ?? 1.0),
       verdict: "revise",
       confidence: 0.5,
@@ -447,7 +487,7 @@ Return JSON:
   }
 }
 
-export async function dispatchEventWorkflows(db, busEvents, triggerDepth = 0) {
+export async function dispatchEventWorkflows(db, busEvents, triggerDepth = 0, payloadContext = "") {
   if (triggerDepth >= 1) return []; // Prevent infinite event loops
   const activeEventWorkflows = db.listWorkflowNodes({ status: "active", trigger_type: "chain_event" });
   if (activeEventWorkflows.length === 0) return [];
@@ -458,7 +498,7 @@ export async function dispatchEventWorkflows(db, busEvents, triggerDepth = 0) {
   for (const wf of activeEventWorkflows) {
     if (!wf.trigger_event || !emittedTypes.has(wf.trigger_event)) continue;
     try {
-      const res = await runWorkflowNodeCore(db, wf.id, triggerDepth + 1);
+      const res = await runWorkflowNodeCore(db, wf.id, triggerDepth + 1, payloadContext);
       triggered.push({ workflow_id: wf.id, workflow_name: wf.name, run_id: res.run.id });
     } catch (err) {
       db.createBusEvent({
@@ -488,6 +528,9 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
   const membraneStats = promptScreening.stats;
   const safePrompt = promptScreening.sealedText;
 
+  // 0b. Proactive Memory & Never-Drop Conflict Recall (OpenAI Dots-style constraint check)
+  const recalledContext = recallRelevantContext(db, { prompt: safePrompt, domain: mode, limit: 6 });
+
   // 1. Fixed skill domain mapping (software -> code, media -> media, research -> agentic)
   const skillDomain = modeToSkillDomain(mode);
   const skills = skillsForDomain(skillDomain);
@@ -497,7 +540,7 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
   const slots = resolveStageSlots(db, mode, data.slot_overrides);
   const reviewers = resolveReviewerSlots(db, mode, 3);
 
-  // 3. Execute 4 stages sequentially (true multi-stage pipeline with real timing)
+  // 3. Execute 4 stages sequentially (true multi-stage pipeline with per-slot multi-model routing)
   const stages = [];
   const rawLedger = [];
   let title = summarizeTitle(safePrompt, mode);
@@ -505,8 +548,9 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
 
   for (const role of STAGE_ROLES) {
     const slot = slots[role];
+    const slotConfig = resolveSlotProviderConfig(dbSettings, slot.model_hint);
     const out = await runSingleStage({
-      config,
+      config: slotConfig,
       role,
       slot,
       mode,
@@ -515,6 +559,8 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
       skills,
       priorStages: stages,
       accumulatedLedger: rawLedger,
+      recalledContext,
+      membraneEnabled,
     });
 
     if (role === "Architect" && out.title) {
@@ -526,6 +572,8 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
       slot_id: slot.id,
       slot_code: slot.slot_code,
       slot_agent: slot.name,
+      provider: out.provider || slotConfig.provider,
+      model: out.model || slotConfig.model,
       status: "completed",
       latency_ms: out.latency_ms,
       pass1_extract: String(out.pass1_extract || `${role} extracted core structure.`),
@@ -563,17 +611,18 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
 
   const finalArtifact = String(integratorOutput.final_artifact || "");
 
-  // 4. Run 3 genuinely INDEPENDENT JEV reviewers in parallel (isolated contexts, weighted by AgentSlot.jev_weight)
+  // 4. Run 3 genuinely INDEPENDENT JEV reviewers in parallel (isolated contexts, per-slot model routing)
   const lockedWarnings = rawLedger.filter((e) => e.never_drop || e.entry_type === "warning");
   const votes = await Promise.all(
     reviewers.map((reviewerSlot) =>
       runIndependentReviewer({
-        config,
+        config: resolveSlotProviderConfig(dbSettings, reviewerSlot.model_hint),
         reviewerSlot,
         mode,
-        prompt: data.prompt,
+        prompt: safePrompt,
         finalArtifact,
         lockedWarnings,
+        membraneEnabled,
       })
     )
   );
@@ -631,6 +680,17 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
     membrane: membraneStats,
     jevCompliance,
     factualDrift,
+    recalled: {
+      total: recalledContext.totalRecalled,
+      memories: recalledContext.memories.map((m) => ({ id: m.id, title: m.title, domain: m.domain })),
+      lockedWarnings: recalledContext.lockedWarnings.map((w) => ({
+        id: w.id,
+        dedup_key: w.dedup_key,
+        chain_title: w.chain_title,
+        content: w.content,
+      })),
+    },
+    modelsUsed: [...new Set([...stages.map((s) => `${s.provider}:${s.model}`), ...votes.map((v) => `${v.provider}:${v.model}`)])],
   };
   const finalizedRun = db.updateChainRun(createdRun.id, {
     receipt_json: JSON.stringify(mintedReceipt.receipt),
@@ -655,6 +715,17 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
       severity: "info",
       payload_summary: `Started 4-stage ${mode} chain "${title}" (${config.provider}) using ${Object.values(slots).map((s) => s.slot_code).join(" → ")}.`,
     },
+    ...(recalledContext.totalRecalled > 0
+      ? [
+          {
+            event_type: "chain.memory.recalled",
+            chain_run_id: finalizedRun.id,
+            source_system: "memory_bridge",
+            severity: "info",
+            payload_summary: `Proactively recalled ${recalledContext.memories.length} memory rule(s) & ${recalledContext.lockedWarnings.length} prior never-drop warning(s) into pipeline context.`,
+          },
+        ]
+      : []),
     ...(membraneStats.sealedCount > 0
       ? [
           {
@@ -1055,7 +1126,7 @@ Prompt: ${run.prompt}`,
   return { target: "workflow", created: createdWorkflow };
 }
 
-export async function runWorkflowNodeCore(db, workflowId, triggerDepth = 0) {
+export async function runWorkflowNodeCore(db, workflowId, triggerDepth = 0, payloadContext = "") {
   const wf = db.getWorkflowNode(workflowId);
   if (!wf) {
     const err = new Error("Workflow node not found");
@@ -1063,10 +1134,19 @@ export async function runWorkflowNodeCore(db, workflowId, triggerDepth = 0) {
     throw err;
   }
 
+  let effectivePrompt = wf.prompt_template;
+  if (payloadContext) {
+    if (effectivePrompt.includes("{{payload}}")) {
+      effectivePrompt = effectivePrompt.replaceAll("{{payload}}", payloadContext);
+    } else {
+      effectivePrompt = `${effectivePrompt}\n\nTrigger Event Payload:\n${payloadContext}`;
+    }
+  }
+
   const chainResult = await runChainCore(
     db,
     {
-      prompt: wf.prompt_template,
+      prompt: effectivePrompt,
       task_mode: wf.task_mode || "software",
       workflow_id: wf.id,
       jev_threshold: wf.jev_threshold ?? 0.85,

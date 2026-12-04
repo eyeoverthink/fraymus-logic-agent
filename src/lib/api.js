@@ -98,6 +98,19 @@ export const api = {
   deleteWorkflow: (id) => request(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" }),
   runWorkflow: (id) => request(`/api/workflows/${encodeURIComponent(id)}/run`, { method: "POST" }),
   listBusEvents: (query = {}) => request("/api/bus", { query }),
+  fireWebhookEvent: async (eventType, secret, payload = {}) => {
+    const res = await fetch(`/api/webhooks/${encodeURIComponent(eventType)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Webhook-Secret": secret,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error || `Webhook failed (${res.status})`);
+    return data;
+  },
 
   // Intelligence Stack
   listStack: (query = {}) => request("/api/stack", { query }),

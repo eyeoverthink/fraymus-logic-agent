@@ -146,7 +146,7 @@ export default function FleetPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Input
-                  placeholder="Model / router hint"
+                  placeholder="provider:model (e.g. openai:gpt-4o-mini)"
                   value={form.model_hint}
                   onChange={(e) => setForm({ ...form, model_hint: e.target.value })}
                 />

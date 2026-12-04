@@ -1,12 +1,12 @@
-# FRAYMUS Logic Agent (`v2.1.0`)
+# FRAYMUS Logic Agent (`v2.2.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**Standalone, self-hosted sequential agentic logic engine** with local **SQLite (`node:sqlite`)** persistence, **4-stage fleet orchestration**, **isolated weighted JEV consensus**, **reactive workflows**, **Media & Code Forges**, and first-class cryptographic verification powered by [`@eyeoverthink/sva-gate`](https://www.npmjs.com/package/@eyeoverthink/sva-gate).
+**Run multi-model adversarial AI chains, catch contract conflicts from past memory, approve agent outputs in 1 tap on your phone, and verify every run with offline Ed25519 receipts — 100% self-hosted on local SQLite.**
 
-Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or connects to **Ollama, OpenAI, Anthropic, Google Gemini, OpenRouter**, or any OpenAI-compatible server.
+Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **Ollama, OpenAI, Anthropic, Google Gemini, OpenRouter**, or any OpenAI-compatible server.
 
 ---
 
@@ -14,23 +14,28 @@ Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box o
 
 ```mermaid
 flowchart LR
-  Prompt[User Task] --> Membrane[Privacy Membrane + Sentinel\n@eyeoverthink/sva-gate]
-  Membrane --> A[01 Architect]
-  A --> B[02 Algorithm]
-  B --> C[03 Critic\nNever-Drop Warnings]
+  Input[Prompt / Voice / Webhook] --> Membrane[Privacy Membrane + Sentinel\n@eyeoverthink/sva-gate]
+  Recall[(Proactive Memory & Never-Drop Recall)] --> A
+  Membrane --> A[01 Architect\nper-slot provider:model]
+  A --> B[02 Algorithm\nper-slot provider:model]
+  B --> C[03 Critic\nConflict & Never-Drop Guard]
   C --> D[04 Integrator]
   D --> Ledger[(SQLite Accumulated Ledger\nComposite Dedup Index)]
-  D --> JEV[3 Isolated JEV Reviewers\nWeighted + SVA-JEV/1]
-  JEV --> Receipt[Ed25519 SVA-ER/1 Receipt\n+ OPEG/1 S4_COMMIT]
+  D --> JEV[3 Isolated JEV Reviewers\nCross-Model + SVA-JEV/1]
+  JEV --> Approve[1-Tap / Swipe Approve Queue\nPWA + Keyboard Shortcuts]
+  Approve --> Receipt[Ed25519 SVA-ER/1 Receipt\n+ OPEG/1 S4_COMMIT]
   Receipt --> Stack[Chandra Intelligence Stack\nMemories · Fossils · Forged Tools]
-  Receipt --> Bus[Live Bus chain.* -> Reactive Workflows]
+  Receipt --> Bus[Live Bus chain.* -> Zero-Polling Webhooks & Workflows]
 ```
 
 ---
 
 ## Key Capabilities
 
-- **4-Stage Sequential Logic Chain (`server/chain/engine.js`)**: Resolves real active `AgentSlot` records from SQLite (injecting each slot's `system_prompt` and tracking `runs_completed`), executes `Architect → Algorithm → Critic → Integrator` sequentially with real latency metrics, and maps domain skill packs cleanly (`software → code`, `media → media`, `research → agentic`).
+- **Multi-Model Per-Slot Routing (`/fleet` + `/settings`)**: Store API keys for OpenAI, Anthropic, Gemini, OpenRouter, and Ollama simultaneously in the Provider Vault and assign any Fleet slot a `provider:model` hint (e.g., `anthropic:claude-sonnet-4-20250514`, `openai:gpt-4o-mini`, `gemini:gemini-2.5-flash`) for true open-source cross-model adversarial debate and independent review.
+- **Proactive Memory & Conflict Recall (`server/chain/memory.js`)**: Automatically retrieves relevant Memory Bridge rules and locked `never_drop` warnings before Stage 1 Architect and Stage 3 Critic execute (and during client Proposal drafting) so past commitments and operational constraints are proactively surfaced.
+- **1-Tap Mobile JEV Approval Queue + Voice + PWA (`/approve`)**: Installable PWA with a swipe-right/swipe-left approval queue (`A` approve, `D` dispute, `S` skip) showing JEV recommendations, recalled constraints, and locked warnings — re-signing the Ed25519 `SVA-ER/1` receipt on every decision — plus browser voice dictation on `/`.
+- **Zero-Polling External Webhook Ingress (`POST /api/webhooks/:eventType`)**: Trigger reactive `chain_event` workflows directly from external webhooks (GitHub, Stripe, email, calendar, Zapier) using `X-Webhook-Secret` with `{{payload}}` interpolation and zero polling tokens.
 - **Cryptographic Verification via [`@eyeoverthink/sva-gate`](https://www.npmjs.com/package/@eyeoverthink/sva-gate)**:
   - **Privacy Membrane & Sentinel**: Automatically seals PII & secrets before outbound LLM calls, audits for residual egress leaks, flags prompt-injection patterns, and unseals responses locally.
   - **Ed25519 `SVA-ER/1` Execution Receipts & `OPEG/1` Gate**: Signs every chain run and its RFC 6962 Merkle event tree using a persistent local Ed25519 keypair, with one-click offline verification and downloadable receipt JSON.

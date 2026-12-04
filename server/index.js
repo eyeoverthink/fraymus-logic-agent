@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -8,6 +9,7 @@ import { createDatabase } from "./db.js";
 import { resolveProviderConfig, testProviderConnection } from "./llm.js";
 import {
   castJevVoteCore,
+  dispatchEventWorkflows,
   forgeFromChainRunCore,
   promoteLedgerToMemoryCore,
   runChainCore,
@@ -168,6 +170,9 @@ const SettingsPatchSchema = z.object({
   llm_api_key: z.string().trim().max(300).optional(),
   reviewer_name: z.string().trim().max(80).optional(),
   membrane_enabled: z.boolean().optional(),
+  provider_keys: z.record(z.string().max(300)).optional(),
+  provider_urls: z.record(z.string().max(300)).optional(),
+  rotate_webhook_secret: z.boolean().optional(),
 });
 
 const MembraneTestSchema = z.object({
@@ -187,10 +192,36 @@ const CrystallizeRouteSchema = z.object({
   task: z.string().trim().min(3).max(2000),
 });
 
+function getOrCreateWebhookSecret(db) {
+  const envSecret = (process.env.FRAYMUS_WEBHOOK_SECRET || "").trim();
+  if (envSecret) return envSecret;
+  const saved = db.getSettings();
+  if (saved.webhook_secret) return saved.webhook_secret;
+  const fresh = `whsec_${crypto.randomBytes(18).toString("hex")}`;
+  db.setSettings({ webhook_secret: fresh });
+  return fresh;
+}
+
 function sanitizeSettingsResponse(db) {
   const saved = db.getSettings();
   const resolved = resolveProviderConfig(saved);
   const kp = getOrCreateAgencyKeypair(db);
+  const webhookSecret = getOrCreateWebhookSecret(db);
+  const providerKeys = saved.provider_keys || {};
+  const providerVault = {};
+  for (const p of ["openai", "anthropic", "gemini", "openrouter", "ollama", "custom"]) {
+    const raw =
+      (providerKeys[p] || "").trim() ||
+      (p === "openai" ? process.env.OPENAI_API_KEY || "" : "") ||
+      (p === "anthropic" ? process.env.ANTHROPIC_API_KEY || "" : "") ||
+      (p === "gemini" ? process.env.GEMINI_API_KEY || "" : "") ||
+      (p === "openrouter" ? process.env.OPENROUTER_API_KEY || "" : "");
+    providerVault[p] = {
+      configured: p === "ollama" ? true : Boolean(raw),
+      preview: raw ? `••••${raw.slice(-4)}` : "",
+      base_url: saved.provider_urls?.[p] || "",
+    };
+  }
   return {
     llm_provider: saved.llm_provider || resolved.configuredProvider || "local",
     active_provider: resolved.provider,
@@ -204,6 +235,8 @@ function sanitizeSettingsResponse(db) {
     membrane_enabled: saved.membrane_enabled !== false,
     sva_fx_id: kp.fxId,
     sva_public_key_hex: kp.publicKeyHex,
+    webhook_secret: webhookSecret,
+    provider_vault: providerVault,
     auth_required: Boolean((process.env.FRAYMUS_ACCESS_KEY || "").trim()),
   };
 }
@@ -230,7 +263,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.1.0",
+          version: "2.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -254,6 +287,36 @@ export function createAppServer({
         return;
       }
 
+      // ------------------------------------------------- External Webhook Ingress (Zero-Polling Triggers)
+      const webhookMatch = pathname.match(/^\/api\/webhooks\/([a-zA-Z0-9._-]+)$/);
+      if (method === "POST" && webhookMatch) {
+        const expectedSecret = getOrCreateWebhookSecret(db);
+        const suppliedSecret =
+          String(req.headers["x-webhook-secret"] || urlObj.searchParams.get("secret") || "").trim();
+        if (!suppliedSecret || suppliedSecret !== expectedSecret) {
+          return sendJson(res, 401, { error: "Invalid or missing webhook secret (use X-Webhook-Secret header)" });
+        }
+        const eventType = webhookMatch[1];
+        const body = await readJsonBody(req);
+        const payloadText =
+          typeof body?.summary === "string" && body.summary.trim()
+            ? body.summary.trim()
+            : JSON.stringify(body).slice(0, 1200);
+        const busEvent = db.createBusEvent({
+          event_type: eventType,
+          chain_run_id: "",
+          source_system: "webhook",
+          severity: "info",
+          payload_summary: `Webhook "${eventType}" received: ${payloadText.slice(0, 260)}`,
+        });
+        const triggered = await dispatchEventWorkflows(db, [busEvent], 0, payloadText);
+        return sendJson(res, 200, {
+          ok: true,
+          event: busEvent,
+          triggered_workflows: triggered,
+        });
+      }
+
       // ------------------------------------------------- API Auth Guard
       if (pathname.startsWith("/api/")) {
         if (!isAuthorized(req)) {
@@ -266,9 +329,27 @@ export function createAppServer({
         }
         if (method === "PUT" && pathname === "/api/settings") {
           const body = SettingsPatchSchema.parse(await readJsonBody(req));
+          const existing = db.getSettings();
           const patch = { ...body };
-          // Keep existing API key if UI sends empty string when untouched, unless explicit clear_api_key
+          delete patch.rotate_webhook_secret;
           if (patch.llm_api_key === "") delete patch.llm_api_key;
+          if (body.provider_keys) {
+            const mergedKeys = { ...(existing.provider_keys || {}) };
+            for (const [k, v] of Object.entries(body.provider_keys)) {
+              if (typeof v === "string" && v.trim()) mergedKeys[k] = v.trim();
+            }
+            patch.provider_keys = mergedKeys;
+          }
+          if (body.provider_urls) {
+            const mergedUrls = { ...(existing.provider_urls || {}) };
+            for (const [k, v] of Object.entries(body.provider_urls)) {
+              if (typeof v === "string") mergedUrls[k] = v.trim();
+            }
+            patch.provider_urls = mergedUrls;
+          }
+          if (body.rotate_webhook_secret) {
+            patch.webhook_secret = `whsec_${crypto.randomBytes(18).toString("hex")}`;
+          }
           db.setSettings(patch);
           return sendJson(res, 200, sanitizeSettingsResponse(db));
         }

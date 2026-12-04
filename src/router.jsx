@@ -11,6 +11,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { createQueryClient } from "@/lib/query-client";
 
 import LogicChainStudio from "@/routes/index";
+import ApproveQueuePage from "@/routes/approve";
 import MediaForgePage from "@/routes/media";
 import CodeForgePage from "@/routes/code";
 import EngagementsPage from "@/routes/engagements";
@@ -35,6 +36,7 @@ const rootRoute = createRootRoute({
 });
 
 const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: LogicChainStudio });
+const approveRoute = createRoute({ getParentRoute: () => rootRoute, path: "/approve", component: ApproveQueuePage });
 const mediaRoute = createRoute({ getParentRoute: () => rootRoute, path: "/media", component: MediaForgePage });
 const codeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/code", component: CodeForgePage });
 const engagementsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/engagements", component: EngagementsPage });
@@ -47,6 +49,7 @@ const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/set
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  approveRoute,
   mediaRoute,
   codeRoute,
   engagementsRoute,
