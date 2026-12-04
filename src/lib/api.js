@@ -169,6 +169,11 @@ export const api = {
   runReaTeardown: (payload) => request("/api/media/rea/teardown", { method: "POST", body: payload }),
   exportShapedVideo: (payload) => request("/api/media/shaped/export", { method: "POST", body: payload }),
 
+  // GlyphSmith Stego & Fraymus-Band Groove Engine (v2.8.0)
+  stampGlyph: (payload) => request("/api/media/glyphsmith/stamp", { method: "POST", body: payload }),
+  verifyGlyph: (text) => request("/api/media/glyphsmith/verify", { method: "POST", body: { text } }),
+  jamFraymusBand: (payload) => request("/api/media/band/jam", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

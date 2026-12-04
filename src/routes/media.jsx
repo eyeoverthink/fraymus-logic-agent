@@ -11,6 +11,7 @@ import {
   Loader2,
   Music2,
   Play,
+  Radio,
   ScanSearch,
   ShieldCheck,
   Sparkles,
@@ -31,6 +32,7 @@ import CompareSlider from "@/components/media/CompareSlider";
 import ProVideoStudio from "@/components/media/ProVideoStudio";
 import ForgeArenaAndDnaPanel from "@/components/media/ForgeArenaAndDnaPanel";
 import HypitReaShapedPanel from "@/components/media/HypitReaShapedPanel";
+import BroadcastBandGlyphPanel from "@/components/media/BroadcastBandGlyphPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -343,7 +345,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v2.7
+              FORGE Pro Studio · v2.8
             </Badge>
             {capabilities?.comfy_gpu?.online && (
               <Badge variant="outline" className="text-[10px] font-mono bg-stage-bg text-stage-fg border-stage-border/40">
@@ -389,6 +391,9 @@ export default function MediaForgePage() {
           </TabsTrigger>
           <TabsTrigger value="hypit" className="text-xs gap-1.5">
             <ScanSearch className="w-3.5 h-3.5" /> Hypit · Shaped · REA
+          </TabsTrigger>
+          <TabsTrigger value="broadcast" className="text-xs gap-1.5">
+            <Radio className="w-3.5 h-3.5" /> LooseScrew · Band · GlyphSmith
           </TabsTrigger>
           <TabsTrigger value="kits" className="text-xs gap-1.5">
             <Wand2 className="w-3.5 h-3.5" /> Media Kits
@@ -440,6 +445,11 @@ export default function MediaForgePage() {
               toast.success(`Loaded Hypit remix "${briefPack.title}" into Pro Video Studio!`);
             }}
           />
+        </TabsContent>
+
+        {/* ================================================= TAB: LOOSESCREW · FRAYMUS-BAND · GLYPHSMITH */}
+        <TabsContent value="broadcast" className="space-y-5">
+          <BroadcastBandGlyphPanel capabilities={capabilities} />
         </TabsContent>
 
         {/* ================================================= TAB 1: MEDIA KITS */}

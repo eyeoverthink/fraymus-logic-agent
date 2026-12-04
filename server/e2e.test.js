@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "2.7.0");
+    assert.equal(health.data.version, "2.8.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "2.7.0");
+    assert.equal(exp.data.version, "2.8.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -355,6 +355,38 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(reaTeardown.status, 200);
     assert.ok(reaTeardown.data.report.feature_trace.length >= 2);
     assert.ok(reaTeardown.data.report.rebuild_plan.length >= 2);
+
+    // 11. v2.8.0: GlyphSmith Ed25519 Variation-Selector Stego + Fraymus-Band Listening-Clock Stereo WAV
+    assert.ok(Array.isArray(caps.data.band_lessons) && caps.data.band_lessons.length === 4);
+
+    const stamped = await apiJson(srv.baseUrl, "/api/media/glyphsmith/stamp", {
+      method: "POST",
+      body: { emoji: "🎬", title: "Sovereign Cinema Proof", author: "eyeoverthink", note: "Apache-2.0" },
+    });
+    assert.equal(stamped.status, 200);
+    assert.ok(stamped.data.hidden_bytes > 100);
+    assert.ok(stamped.data.stamped_glyph.startsWith("🎬"));
+
+    const verifiedGlyph = await apiJson(srv.baseUrl, "/api/media/glyphsmith/verify", {
+      method: "POST",
+      body: { text: `Watch this clip ${stamped.data.stamped_glyph} #fraymus` },
+    });
+    assert.equal(verifiedGlyph.status, 200);
+    assert.equal(verifiedGlyph.data.ok, true);
+    assert.equal(verifiedGlyph.data.signature_valid, true);
+    assert.equal(verifiedGlyph.data.claim.t, "Sovereign Cinema Proof");
+
+    const bandJam = await apiJson(srv.baseUrl, "/api/media/band/jam", {
+      method: "POST",
+      body: { lesson_id: "shuffle", bars: 4, tempo_bpm: 92 },
+    });
+    assert.equal(bandJam.status, 201);
+    assert.equal(bandJam.data.entrainment_telemetry.pocket_locked, true);
+    const wavRes = await fetch(`${srv.baseUrl}${bandJam.data.wav_url}`);
+    assert.equal(wavRes.status, 200);
+    const wavBuf = Buffer.from(await wavRes.arrayBuffer());
+    assert.equal(wavBuf.toString("ascii", 0, 4), "RIFF");
+    assert.equal(wavBuf.toString("ascii", 8, 12), "WAVE");
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

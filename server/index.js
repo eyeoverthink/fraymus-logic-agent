@@ -34,6 +34,7 @@ import {
   analyzeVideoWithHypit,
   ASPECT_GEOMETRY,
   assembleStudioProjectCore,
+  BAND_LESSONS,
   buildCantorArrangement,
   CAPTION_STYLES,
   CINEMA_LOOK_PRESETS,
@@ -57,13 +58,16 @@ import {
   renderAllStudioShotsCore,
   renderStudioShotCore,
   runForgePitchArena,
+  runFraymusBandSession,
   runReaEvidenceTeardown,
   runStoryShortsPlanner,
   runVisualDag,
   saveCreatorDna,
   SHAPED_MASK_PRESETS,
+  stampProvenanceGlyph,
   subscribeProjectProgress,
   uploadStudioShotImageCore,
+  verifyProvenanceGlyph,
   VOICE_PRESETS,
 } from "./media/index.js";
 
@@ -372,7 +376,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.7.0",
+          version: "2.8.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -706,6 +710,7 @@ export function createAppServer({
             aspect_geometry: ASPECT_GEOMETRY,
             caption_styles: CAPTION_STYLES,
             shaped_presets: SHAPED_MASK_PRESETS,
+            band_lessons: BAND_LESSONS,
             node_registry: FREE_NODE_REGISTRY,
             default_graph: DEFAULT_ENHANCE_GRAPH,
             shorts_rules: DEFAULT_RULES,
@@ -783,6 +788,50 @@ export function createAppServer({
             payload_summary: `Exported <shaped-player> transparent H.264 video (${result.shape}, ${result.dimensions.width}x${result.dimensions.height}).`,
           });
           return sendJson(res, 201, result);
+        }
+
+        // GlyphSmith Ed25519 Unicode Variation-Selector Stego Watermarking (v2.8.0)
+        if (method === "POST" && pathname === "/api/media/glyphsmith/stamp") {
+          const body = await readJsonBody(req);
+          const stamped = stampProvenanceGlyph(db, {
+            emoji: body?.emoji || "🎬",
+            title: body?.title || "FRAYMUS Production",
+            author: body?.author || "eyeoverthink",
+            asset_url: body?.asset_url || "",
+            note: body?.note || "",
+          });
+          db.createBusEvent({
+            event_type: "glyphsmith.seal.stamped",
+            chain_run_id: "",
+            source_system: "sva_gate",
+            severity: "success",
+            payload_summary: `GlyphSmith stamped signed Ed25519 seal (${stamped.hidden_bytes} hidden bytes) into ${stamped.emoji}.`,
+          });
+          return sendJson(res, 200, stamped);
+        }
+        if (method === "POST" && pathname === "/api/media/glyphsmith/verify") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, verifyProvenanceGlyph(body?.text || ""));
+        }
+
+        // Fraymus-Band Autonomous Listening-Clock Groove Engine (v2.8.0)
+        if (method === "POST" && pathname === "/api/media/band/jam") {
+          const body = await readJsonBody(req);
+          const session = runFraymusBandSession(mediaDir, {
+            lesson_id: body?.lesson_id || "shuffle",
+            tempo_bpm: body?.tempo_bpm,
+            bars: body?.bars || 8,
+            entrainment: body?.entrainment,
+            seed: body?.seed,
+          });
+          db.createBusEvent({
+            event_type: "band.session.recorded",
+            chain_run_id: "",
+            source_system: "forge",
+            severity: "success",
+            payload_summary: `Fraymus-Band recorded "${session.lesson_name}" (${session.tempo_bpm} BPM, ${session.bars} bars, 30ms room entrainment).`,
+          });
+          return sendJson(res, 201, session);
         }
 
         // Pro Studio Interactive Projects + Live SSE Progress Stream

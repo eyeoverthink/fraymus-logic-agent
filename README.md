@@ -1,12 +1,25 @@
-# FRAYMUS Logic Agent (`v2.7.0`)
+# FRAYMUS Logic Agent (`v2.8.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**100% sovereign local AI creative & engineering workstation: Creator DNA + FORGE Pitch Arena (competing agent pitches scored by JEV), Hypit shot-by-shot video deconstructor & remixer, Pro Interactive Video Studio (SDXL 1.0 + Animagine XL 4.0 + Wan 2.2 TI2V 5B + ACE-Step 1.5 Turbo + sidechain-ducked `-14 LUFS` mastering), PhotoCraft in-browser Canvas pixel editor, `<shaped-player>` transparent floating H.264 WebGL video exporter, REA evidence-backed teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
+**100% sovereign local AI creative & engineering workstation: LooseScrew 60FPS Pixel Avatar Broadcast Deck (Fraymus Portal horizon + 4D Tesseract + 64-band WebAudio FFT + live WebM recorder), Fraymus-Band autonomous listening-clock procedural groove engine (30ms room entrainment → 44.1kHz stereo 16-bit PCM WAV), GlyphSmith invisible Ed25519 Unicode Variation-Selector emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit shot-by-shot video deconstructor, Pro Interactive Video Studio (SDXL 1.0 + Animagine XL 4.0 + Wan 2.2 TI2V 5B + ACE-Step 1.5 Turbo + sidechain-ducked `-14 LUFS` mastering), PhotoCraft Canvas editor, `<shaped-player>` transparent floating H.264 WebGL exporter, REA evidence-backed teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
 
 Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+
+---
+
+## LooseScrew Broadcast Deck × Fraymus-Band × GlyphSmith (`v2.8.0`)
+
+### 1. `looseScrew` — 60FPS Pixel Avatar Broadcast Deck (4D Tesseract, 64-Band FFT & WebM Recorder)
+![LooseScrew 60FPS Pixel Avatar Broadcast Deck](docs/screenshots/20-loosescrew-60fps-deck.png)
+
+### 2. Fraymus-Band — Autonomous Listening-Clock Groove Engine (`30ms` Room Entrainment → Stereo PCM WAV)
+![Fraymus-Band Listening-Clock Groove Engine](docs/screenshots/21-fraymus-band-groove.png)
+
+### 3. GlyphSmith — Invisible Ed25519 Variation-Selector Steganography Inside a Single Emoji
+![GlyphSmith Ed25519 Emoji Stego](docs/screenshots/22-glyphsmith-ed25519-stego.png)
 
 ---
 
@@ -205,7 +218,10 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`2.7.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`2.8.0`), active provider, and SVA-Gate `fx_id` |
+| `POST /api/media/glyphsmith/stamp` | Sign an Ed25519 ownership seal and hide it invisibly inside one emoji (`U+FE00..FE0F` / `U+E0100..E01EF`) |
+| `POST /api/media/glyphsmith/verify` | Extract hidden GlyphSmith variation selectors from any pasted caption and verify Ed25519 offline |
+| `POST /api/media/band/jam` | Run Fraymus-Band 4-musician listening-clock entrainment jam (`30ms` room) → 44.1kHz 16-bit stereo PCM WAV |
 | `GET/PUT /api/creator-dna` | Load/save persistent Creator DNA profile (voice, audience, goals, red lines) |
 | `POST /api/media/forge/arena` | Pit 3 competing agents (`MD-01`, `MD-03`, `MD-05`) to pitch DNA-aligned video concepts |
 | `POST /api/media/hypit/analyze` | Extract FFmpeg scene-change keyframes, hook/pacing metrics & original recreation script |
@@ -260,7 +276,7 @@ Visit **Engine & Keys (`/settings`)** in the UI or configure `.env`:
 ## Tests & Lint
 
 ```bash
-npm test         # runs all 12 unit tests (chain, SVA-Gate, & media/design studio) via node --test
+npm test         # runs all 14 unit & HTTP E2E tests (chain, SVA-Gate, & media/design studio) via node --test
 npm run lint     # runs ESLint (0 warnings/errors)
 npm run build    # verifies production Vite bundle
 ```
