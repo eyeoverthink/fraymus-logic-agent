@@ -1,16 +1,29 @@
-# FRAYMUS Logic Agent (`v2.4.0`)
+# FRAYMUS Logic Agent (`v2.5.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**Run multi-model adversarial AI chains, render real local GPU AI video (SDXL 1.0 + Wan 2.2 TI2V 5B + ACE-Step 1.5 Turbo music + neural voiceover + gold-pop karaoke captions + 30fps CDP HyperFrames), catch contract conflicts from past memory, approve outputs in 1 tap on your phone, and verify every run with offline Ed25519 receipts — 100% self-hosted on local SQLite.**
+**100% sovereign local AI studio: auto-wire your local Ollama fleet across distinct open-weights models for cross-model adversarial debate, render real local RTX GPU video (SDXL 1.0 + multi-shot Wan 2.2 TI2V 5B + ACE-Step 1.5 Turbo music + neural voiceover + gold-pop karaoke captions + 30fps CDP HyperFrames), chain any Logic Chain run into a 1-click Full Launch Pack + Client QR Handoff, approve outputs in 1 tap, and verify every run with offline Ed25519 receipts on local SQLite.**
 
-Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **Ollama, OpenAI, Anthropic, Google Gemini, OpenRouter**, local **ComfyUI RTX GPU (`127.0.0.1:8188`)**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
 
 ---
 
-## Real Local GPU Video Productions (`v2.4.0`)
+## Sovereign Local AI & Multi-Shot GPU Showcase (`v2.5.0`)
+
+### 1. Local Ollama Discovery & 1-Click Multi-Model Fleet Auto-Wiring (`/fleet`)
+![Ollama Auto-Wired Fleet](docs/screenshots/10-ollama-autowired-fleet.png)
+
+### 2. Multi-Shot Wan 2.2 TI2V 5B Story Shorts & Neural Voiceover Cast Controls (`/media`)
+![Multi-Shot Wan 2.2 Controls](docs/screenshots/11-wan22-multishot-controls.png)
+
+### 3. 1-Click Verified Logic Chain → Full Launch Pack & Client QR Handoff (`/`)
+![One-Click Launch Pack](docs/screenshots/12-oneclick-launch-pack.png)
+
+---
+
+## Real Local GPU Video Productions (`v2.4.0`+)
 
 Rendered 100% locally on an NVIDIA RTX GPU (`$0.00` cloud spend) via `npm run proofs` or the `/media` studio buttons:
 
@@ -163,7 +176,14 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`2.3.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`2.5.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/ollama/models` | Live local Ollama open-weights model discovery (`127.0.0.1:11434`) |
+| `POST /api/fleet/wire-ollama` | 1-click auto-wire all Fleet slots across distinct local Ollama models |
+| `POST /api/runs/:id/launch-pack` | Chain any verified run into Media Kit / GPU MP4 + Stems + Client QR Handoff |
+| `POST /api/media/produce/short` | Render real 9:16 GPU Story Short MP4 (`kenburns`, `hybrid-wan22`, `full-wan22`) |
+| `POST /api/media/produce/wan22` | Render real Wan 2.2 TI2V 5B AI-animated cinema MP4 on local ComfyUI |
+| `POST /api/media/produce/hyperframes` | Render true 30fps Chrome DevTools Protocol kinetic motion-graphics MP4 |
+| `POST /api/media/produce/music` | Generate original stereo music MP3 via local ACE-Step 1.5 Turbo |
 | `POST /api/runs/execute` | Execute a 2-pass, 4-stage Logic Chain with proactive memory recall & Ed25519 receipt |
 | `POST /api/runs/:id/vote` | Cast human JEV approval/dispute vote and re-sign `SVA-ER/1` |
 | `POST /api/webhooks/:eventType` | Zero-polling external webhook trigger (`X-Webhook-Secret`) |

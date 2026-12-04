@@ -20,6 +20,8 @@ import {
   generateCodePackCore,
   generateMediaKitCore,
 } from "./chain/forges.js";
+import { generateLaunchPackFromRunCore } from "./chain/launchPack.js";
+import { probeOllamaModels, wireLocalOllamaFleet } from "./ollama.js";
 import {
   crystallizeSkill,
   getOrCreateAgencyKeypair,
@@ -38,12 +40,14 @@ import {
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
   HYPERFRAMES_PRESETS,
+  MOTION_MODES,
   probeComfyUI,
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
   runStoryShortsPlanner,
   runVisualDag,
+  VOICE_PRESETS,
 } from "./media/index.js";
 
 loadEnv();
@@ -351,7 +355,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.4.0",
+          version: "2.5.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -482,6 +486,20 @@ export function createAppServer({
           });
           return sendJson(res, 200, result);
         }
+        const launchPackMatch = pathname.match(/^\/api\/runs\/([^/]+)\/launch-pack$/);
+        if (method === "POST" && launchPackMatch) {
+          const body = await readJsonBody(req);
+          const result = await generateLaunchPackFromRunCore(db, mediaDir, {
+            chain_run_id: decodeURIComponent(launchPackMatch[1]),
+            mode: ["instant", "hyperframes-30fps", "gpu-short"].includes(body?.mode) ? body.mode : "instant",
+            motion_mode: ["kenburns", "hybrid-wan22", "full-wan22"].includes(body?.motion_mode)
+              ? body.motion_mode
+              : "kenburns",
+            voice: body?.voice || "en-US-AndrewMultilingualNeural",
+            customer_name: body?.customer_name || "",
+          });
+          return sendJson(res, 201, result);
+        }
         const verifyReceiptMatch = pathname.match(/^\/api\/runs\/([^/]+)\/verify-receipt$/);
         if (method === "POST" && verifyReceiptMatch) {
           const run = db.getChainRun(decodeURIComponent(verifyReceiptMatch[1]));
@@ -568,6 +586,18 @@ export function createAppServer({
           return sendJson(res, 200, result);
         }
 
+        // Local Ollama Discovery & Auto-Wire Fleet (v2.5.0)
+        if (method === "GET" && pathname === "/api/ollama/models") {
+          return sendJson(res, 200, await probeOllamaModels(db.getSettings()));
+        }
+        if (method === "POST" && pathname === "/api/fleet/wire-ollama") {
+          const body = await readJsonBody(req);
+          const wired = await wireLocalOllamaFleet(db, {
+            setGlobalProvider: Boolean(body?.set_global_provider),
+          });
+          return sendJson(res, 200, wired);
+        }
+
         // Fleet (AgentSlot)
         if (method === "GET" && pathname === "/api/fleet") {
           const role = urlObj.searchParams.get("role") || undefined;
@@ -647,12 +677,14 @@ export function createAppServer({
           return sendJson(res, 200, { items: db.listIntelligenceArtifacts({ stack_type, limit }) });
         }
 
-        // Media Forge & Design Studio (v2.4.0 — Real Local GPU Production)
+        // Media Forge & Design Studio (v2.5.0 — Real Local GPU Production + Multi-Shot Wan 2.2)
         if (method === "GET" && pathname === "/api/media/capabilities") {
           const comfy = await probeComfyUI();
           return sendJson(res, 200, {
             ...detectMediaCapabilities(),
             comfy_gpu: comfy,
+            voice_presets: VOICE_PRESETS,
+            motion_modes: MOTION_MODES,
             node_registry: FREE_NODE_REGISTRY,
             default_graph: DEFAULT_ENHANCE_GRAPH,
             shorts_rules: DEFAULT_RULES,
@@ -665,11 +697,16 @@ export function createAppServer({
           const script = String(body?.script || "").trim();
           if (script.length < 20) return sendJson(res, 400, { error: "script must be at least 20 characters" });
           const prefix = `short_${crypto.randomBytes(4).toString("hex")}`;
+          const motionMode = ["kenburns", "hybrid-wan22", "full-wan22"].includes(body?.motion_mode)
+            ? body.motion_mode
+            : "kenburns";
           const out = await produceRealStoryShort({
             title: String(body?.title || "FRAYMUS Story Short"),
             script,
             shotPrompts: Array.isArray(body?.shot_prompts) ? body.shot_prompts : [],
             voice: body?.voice || "en-US-AndrewMultilingualNeural",
+            motionMode,
+            db,
             outDir: mediaDir,
             prefix,
           });

@@ -84,6 +84,9 @@ export default function LogicChainStudio() {
   const [activePass, setActivePass] = useState(2);
   const [isRunning, setIsRunning] = useState(false);
   const [forgingTarget, setForgingTarget] = useState(null);
+  const [launchPackMode, setLaunchPackMode] = useState("instant");
+  const [launchingPack, setLaunchingPack] = useState(false);
+  const [launchPackResult, setLaunchPackResult] = useState(null);
   const [promotingId, setPromotingId] = useState(null);
   const [copied, setCopied] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
@@ -243,6 +246,23 @@ export default function LogicChainStudio() {
       toast.error(err?.message || "Forge synthesis failed");
     } finally {
       setForgingTarget(null);
+    }
+  }
+
+  async function handleLaunchPack() {
+    if (String(activeRun.id).startsWith("sample-")) {
+      toast.error("Run a Logic Chain first to forge a Launch Pack.");
+      return;
+    }
+    setLaunchingPack(true);
+    try {
+      const res = await api.generateLaunchPack(activeRun.id, { mode: launchPackMode });
+      setLaunchPackResult(res);
+      toast.success(`Launch Pack forged (${res.render_mode}) -> Client QR Handoff created!`);
+    } catch (err) {
+      toast.error(err?.message || "Launch Pack failed");
+    } finally {
+      setLaunchingPack(false);
     }
   }
 
@@ -637,6 +657,66 @@ export default function LogicChainStudio() {
                   )}
                   Forge Workflow
                 </Button>
+              </div>
+              <div className="pt-2 border-t border-stack-border/25 space-y-2">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">
+                  1-Click Launch Pack (Video + Stems + Client QR Handoff)
+                </div>
+                <select
+                  value={launchPackMode}
+                  onChange={(e) => setLaunchPackMode(e.target.value)}
+                  disabled={launchingPack}
+                  className="w-full h-8 rounded-md border border-input bg-card px-2 text-xs"
+                >
+                  <option value="instant">Instant Kit + 18-Rule Short + QR Handoff</option>
+                  <option value="hyperframes-30fps">Render 30fps HyperFrames MP4 + QR Handoff</option>
+                  <option value="gpu-short">Render RTX GPU Story Short MP4 + QR Handoff</option>
+                </select>
+                <Button
+                  size="sm"
+                  className="w-full gap-1.5 text-xs"
+                  disabled={launchingPack}
+                  onClick={handleLaunchPack}
+                >
+                  {launchingPack ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Film className="w-3.5 h-3.5" />
+                  )}
+                  {launchingPack ? "Producing Launch Pack..." : "Forge Full Launch Pack"}
+                </Button>
+                {launchPackResult && (
+                  <div className="rounded-md border border-stack-border/35 bg-card p-2 space-y-1 text-[11px]">
+                    <div className="font-medium text-foreground">
+                      Launch Pack Ready ({launchPackResult.render_mode})
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {launchPackResult.video_url && (
+                        <a
+                          href={launchPackResult.video_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          Open Video MP4 ↗
+                        </a>
+                      )}
+                      {launchPackResult.hyperframes_url && (
+                        <a
+                          href={launchPackResult.hyperframes_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          HyperFrames ↗
+                        </a>
+                      )}
+                      <Link to="/engagements" className="text-primary hover:underline">
+                        Client QR Handoff →
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
               <Button variant="ghost" size="sm" className="w-full text-stack-fg" asChild>
                 <Link to="/stack">Explore Intelligence Stack →</Link>

@@ -17,6 +17,100 @@ import {
 } from "./comfyClient.js";
 import { buildCinematicHyperFramesHtml, renderHyperFramesToMp4 } from "./hyperframesRenderer.js";
 import { buildKaraokeAssCaptions, synthesizeNeuralVoiceover } from "./voiceover.js";
+import { invokeStructuredLLM, resolveSlotProviderConfig } from "../llm.js";
+
+export const VOICE_PRESETS = [
+  { id: "en-US-AndrewMultilingualNeural", label: "Andrew · Documentary Male (Warm)" },
+  { id: "en-US-AvaMultilingualNeural", label: "Ava · Editorial Female (Crisp)" },
+  { id: "en-US-BrianMultilingualNeural", label: "Brian · Deep Storyteller" },
+  { id: "en-US-EmmaMultilingualNeural", label: "Emma · Modern Tech Host" },
+  { id: "en-GB-RyanNeural", label: "Ryan · British Cinema Narrator" },
+];
+
+export const MOTION_MODES = [
+  { id: "kenburns", label: "Fast 30fps Ken Burns (SDXL)" },
+  { id: "hybrid-wan22", label: "Hybrid Wan 2.2 (Hero + Finale AI Motion)" },
+  { id: "full-wan22", label: "Full Multi-Shot Wan 2.2 TI2V 5B (100% AI Video)" },
+];
+
+/**
+ * Director (MD-01) Dynamic Shot Prompt Writer:
+ * Uses local Ollama / configured LLM when available to craft custom photorealistic SDXL +
+ * Wan 2.2 motion prompts directly from any user script; falls back to script-aware cinema prompts.
+ */
+export async function directShotPromptsFromScript({ title = "", script = "", shotCount = 6, db = null } = {}) {
+  const cleanScript = String(script || "").trim();
+  const count = Math.max(3, Math.min(8, Number(shotCount) || 6));
+
+  if (db) {
+    try {
+      const settings = db.getSettings();
+      const directorSlot = db.listAgentSlots().find((s) => s.slot_code === "MD-01");
+      const cfg = resolveSlotProviderConfig(settings, directorSlot?.model_hint || "");
+      if (cfg?.isExternal) {
+        const res = await invokeStructuredLLM({
+          config: cfg,
+          systemPrompt:
+            "You are Director (MD-01), a 35mm cinematographer. Write photorealistic SDXL image prompts and Wan 2.2 camera motion prompts with warm practical tungsten lighting, zero embedded text, and clean lower-third framing for captions.",
+          prompt: `Turn this narration script into exactly ${count} consecutive visual cinema shots.\nTitle: ${title}\nScript: ${cleanScript}\nRules: Each image_prompt must describe concrete lighting, subject, lens (35mm/50mm/85mm), and warm cinema mood with NO text/watermarks. Each motion_prompt describes gentle 24fps physical motion.`,
+          schemaHint: '{"shots":[{"image_prompt":"string","motion_prompt":"string"}]}',
+          temperature: 0.5,
+          timeoutMs: 35_000,
+        });
+        if (Array.isArray(res?.shots) && res.shots.length >= 3) {
+          return res.shots.slice(0, count).map((s) => ({
+            image_prompt: String(s.image_prompt || "").trim(),
+            motion_prompt: String(s.motion_prompt || "slow cinematic camera push-in, warm atmospheric light, smooth 24fps film motion").trim(),
+          }));
+        }
+      }
+    } catch {
+      // Deterministic cinema fallback below
+    }
+  }
+
+  // Script-aware deterministic cinema shot prompts
+  const sentences = cleanScript
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const templates = [
+    {
+      scene: "cinematic close-up portrait of a focused creator in a warm tungsten-lit modern studio, glowing dual displays in background bokeh, 35mm anamorphic lens, Kodak Portra 400 grain, photorealistic photography",
+      motion: "gentle cinematic camera push-in, subtle dust motes floating through warm desk lamp light, natural eye movement, 24fps film motion",
+    },
+    {
+      scene: "moody dramatic close-up of a matte-black precision workstation and glowing amber telemetry lines on a dark walnut desk, warm practical side key light, 50mm cinema lens, ultra sharp photorealistic still",
+      motion: "smooth slow dolly right across the desk, soft amber light reflection shifting across brushed metal, 24fps",
+    },
+    {
+      scene: "architectural studio interior with warm oak shelves, backlit glass wall, and glowing indigo-gold interface reflections, shallow depth of field, 35mm anamorphic commercial photography",
+      motion: "slow pull-out camera reveal showing studio depth, warm golden light breathing gently across the room, 24fps",
+    },
+    {
+      scene: "cinematic medium shot of a designer reviewing luminous storyboards under warm studio spotlights, crisp rim light, deep shadows, 85mm cinema portrait lens, photorealistic",
+      motion: "subtle handheld cinema drift, soft spotlight flare gliding smoothly, 24fps film motion",
+    },
+    {
+      scene: "macro detail shot of glowing emerald and gold cryptographic light refracting through precision dark glass optics, luxury tech documentary cinematography, 100mm macro lens",
+      motion: "ultra smooth macro focus pull with sparkling bokeh light drifting softly, 24fps",
+    },
+    {
+      scene: "wide inspiring golden-hour finale of a modern glass studio overlooking a sunlit horizon, sleek matte workstation in foreground, warm volumetric sunbeams, 24mm anamorphic cinema still",
+      motion: "majestic slow wide dolly-in toward the sunlit window, warm golden sunbeams shifting gently, 24fps",
+    },
+  ];
+
+  return Array.from({ length: count }, (_, i) => {
+    const beat = sentences[i % Math.max(1, sentences.length)] || title || "modern studio craft";
+    const tpl = templates[i % templates.length];
+    const cue = beat.replace(/[^a-zA-Z0-9 ,'-]/g, "").slice(0, 80);
+    return {
+      image_prompt: `${tpl.scene}, visual mood inspired by ${cue}, no embedded text, no watermarks`,
+      motion_prompt: tpl.motion,
+    };
+  });
+}
 
 export function ffprobeVideo(videoPath) {
   const raw = execFileSync(
@@ -76,7 +170,9 @@ export async function produceRealStoryShort({
   script,
   shotPrompts = [],
   voice = "en-US-AndrewMultilingualNeural",
+  motionMode = "kenburns", // "kenburns" | "hybrid-wan22" | "full-wan22"
   musicTags = "cinematic ambient electronic underscore, warm analog synth pads, subtle deep pulse, inspirational documentary, instrumental, no vocals",
+  db = null,
   outDir,
   prefix = "real_story_short",
 }) {
@@ -113,30 +209,37 @@ export async function produceRealStoryShort({
     });
   }
 
-  // 3. Build 6 cinematic SDXL 9:16 prompts if caller didn't supply custom ones
-  const defaultPrompts = [
-    "cinematic close-up portrait of a creative filmmaker in a dimly lit modern studio, warm golden tungsten desk lamp glow, glowing dual monitors with film timeline in background bokeh, 35mm anamorphic lens, shallow depth of field, Kodak Portra 400 film grain, ultra detailed photorealistic photography",
-    "dramatic moody overhead shot of tangled glowing holographic subscription lock screens fading away on a dark walnut desk, warm amber key light cutting through atmospheric haze, ultra sharp 50mm macro cinema still, photorealistic",
-    "sleek matte-black custom AI workstation tower with glowing amber and indigo light accents on a warm oak studio desk, dark minimalist architectural interior, dramatic chiaroscuro rim lighting, 35mm lens, commercial product photography",
-    "cinematic medium shot of a designer reviewing vibrant storyboard frames projected in warm studio light, confident expression, subtle film flare, rich warm amber and deep slate color grading, 85mm cinema lens, photorealistic",
-    "macro detail shot of glowing cryptographic crystal light patterns refracting over dark brushed aluminum hardware, warm golden highlights and emerald bokeh, luxury tech documentary cinematography, 100mm macro lens",
-    "wide triumphant cinematic shot of a solo creator standing at a modern glass studio window at golden hour sunset, warm sunlight flooding a sleek workspace with a glowing workstation, inspiring documentary finale, 24mm anamorphic film still",
-  ];
+  // 3. Director (MD-01) builds tailored SDXL + Wan 2.2 prompts for the exact script
+  const directedShots =
+    shotPrompts.length >= 3
+      ? shotPrompts.map((p) =>
+          typeof p === "string"
+            ? { image_prompt: p, motion_prompt: "slow cinematic camera movement, warm practical light, smooth 24fps film motion" }
+            : p
+        )
+      : await directShotPromptsFromScript({ title, script, shotCount: 6, db });
 
-  const prompts = shotPrompts.length >= 3 ? shotPrompts : defaultPrompts;
-  const shotCount = prompts.length;
+  const shotCount = directedShots.length;
   const shotDur = Number((totalDur / shotCount).toFixed(2));
   const motions = ["push-in", "pan-right", "pull-out", "push-in", "pan-left", "pull-out"];
 
-  // 4. Generate real SDXL 1.0 9:16 frames (768x1344) + smooth 30fps Ken Burns clips
+  // 4. Generate real SDXL 1.0 9:16 frames (768x1344) + Ken Burns OR Wan 2.2 TI2V 5B AI video motion!
   const shotPngs = [];
   const shotClips = [];
+  const wanAnimatedShots = [];
+
   for (let i = 0; i < shotCount; i++) {
     const pngPath = path.join(outDir, `${prefix}_shot_${i + 1}.png`);
+    const shouldUseWan =
+      comfy.hasWan22 &&
+      (motionMode === "full-wan22" ||
+        (motionMode === "hybrid-wan22" && (i === 0 || i === shotCount - 1)));
+
+    // Use native 9:16 480x832 for Wan 2.2 I2V start images or 768x1344 for SDXL Ken Burns stills
     await generateComfyImage({
-      prompt: prompts[i],
-      width: 768,
-      height: 1344,
+      prompt: directedShots[i].image_prompt,
+      width: shouldUseWan ? 512 : 768,
+      height: shouldUseWan ? 896 : 1344,
       steps: 24,
       cfg: 7.0,
       seed: 20261204 + i * 137,
@@ -144,44 +247,91 @@ export async function produceRealStoryShort({
     });
     shotPngs.push(pngPath);
 
-    // Smooth supersampled 30fps Ken Burns (upscale to 1440x2560 before zoompan to eliminate subpixel jitter)
-    const clipDur = shotDur + 0.35; // slight overlap for smooth crossfade
-    const frames = Math.max(30, Math.round(clipDur * 30));
-    const m = motions[i % motions.length];
-    const zoomExpr =
-      m === "pull-out"
-        ? `z='max(1.0,1.12-0.12*on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`
-        : m === "pan-right"
-        ? `z='1.10':x='(iw-iw/zoom)*on/${frames}':y='ih/2-(ih/zoom/2)'`
-        : m === "pan-left"
-        ? `z='1.10':x='(iw-iw/zoom)*(1-on/${frames})':y='ih/2-(ih/zoom/2)'`
-        : `z='min(1.12,1.0+0.12*on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`;
-
+    const clipDur = shotDur + 0.35; // overlap for smooth crossfade
     const clipPath = path.join(outDir, `${prefix}_clip_${i + 1}.mp4`);
-    execFileSync(
-      "ffmpeg",
-      [
-        "-y",
-        "-loop",
-        "1",
-        "-i",
-        pngPath,
-        "-vf",
-        `scale=1440:2560:flags=lanczos,zoompan=${zoomExpr}:d=${frames}:s=720x1280:fps=30,eq=contrast=1.04:saturation=1.08,vignette=PI/6,format=yuv420p`,
-        "-t",
-        clipDur.toFixed(2),
-        "-c:v",
-        "libx264",
-        "-preset",
-        "fast",
-        "-crf",
-        "18",
-        "-pix_fmt",
-        "yuv420p",
-        clipPath,
-      ],
-      { stdio: "pipe", timeout: 120_000 }
-    );
+
+    if (shouldUseWan) {
+      const wanRawPath = path.join(outDir, `${prefix}_wan_raw_${i + 1}.mp4`);
+      const wanFrames = Math.min(97, Math.max(49, Math.round((Math.min(4.0, clipDur) * 24 - 1) / 4) * 4 + 1));
+      await generateWan22Video({
+        prompt: directedShots[i].motion_prompt,
+        startImagePath: pngPath,
+        width: 480,
+        height: 832,
+        length: wanFrames,
+        fps: 24,
+        steps: 18,
+        cfg: 5.0,
+        seed: 20265500 + i * 97,
+        outPath: wanRawPath,
+      });
+      const wanDur = Number(ffprobeVideo(wanRawPath).format?.duration || 3.0);
+      const padSec = Math.max(0, clipDur - wanDur);
+      const scaleFilter =
+        padSec > 0.05
+          ? `scale=720:1280:flags=lanczos,fps=30,tpad=stop_mode=clone:stop_duration=${padSec.toFixed(2)},eq=contrast=1.04:saturation=1.08,vignette=PI/6,format=yuv420p`
+          : `scale=720:1280:flags=lanczos,fps=30,eq=contrast=1.04:saturation=1.08,vignette=PI/6,format=yuv420p`;
+
+      execFileSync(
+        "ffmpeg",
+        [
+          "-y",
+          "-i",
+          wanRawPath,
+          "-vf",
+          scaleFilter,
+          "-t",
+          clipDur.toFixed(2),
+          "-c:v",
+          "libx264",
+          "-preset",
+          "fast",
+          "-crf",
+          "18",
+          "-pix_fmt",
+          "yuv420p",
+          clipPath,
+        ],
+        { stdio: "pipe", timeout: 120_000 }
+      );
+      wanAnimatedShots.push(i + 1);
+    } else {
+      const frames = Math.max(30, Math.round(clipDur * 30));
+      const m = motions[i % motions.length];
+      const zoomExpr =
+        m === "pull-out"
+          ? `z='max(1.0,1.12-0.12*on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`
+          : m === "pan-right"
+          ? `z='1.10':x='(iw-iw/zoom)*on/${frames}':y='ih/2-(ih/zoom/2)'`
+          : m === "pan-left"
+          ? `z='1.10':x='(iw-iw/zoom)*(1-on/${frames})':y='ih/2-(ih/zoom/2)'`
+          : `z='min(1.12,1.0+0.12*on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`;
+
+      execFileSync(
+        "ffmpeg",
+        [
+          "-y",
+          "-loop",
+          "1",
+          "-i",
+          pngPath,
+          "-vf",
+          `scale=1440:2560:flags=lanczos,zoompan=${zoomExpr}:d=${frames}:s=720x1280:fps=30,eq=contrast=1.04:saturation=1.08,vignette=PI/6,format=yuv420p`,
+          "-t",
+          clipDur.toFixed(2),
+          "-c:v",
+          "libx264",
+          "-preset",
+          "fast",
+          "-crf",
+          "18",
+          "-pix_fmt",
+          "yuv420p",
+          clipPath,
+        ],
+        { stdio: "pipe", timeout: 120_000 }
+      );
+    }
     shotClips.push(clipPath);
   }
 
@@ -273,8 +423,12 @@ export async function produceRealStoryShort({
     musicPath,
     assPath,
     voiceEngine: vo.engine,
+    voice,
+    motionMode,
+    wanAnimatedShots,
     wordCount: vo.timings.length,
     shotsCount: shotCount,
+    directedShots,
     ffprobe: ffprobeVideo(finalMp4),
     ebur128: measureEbuR128(finalMp4),
   };

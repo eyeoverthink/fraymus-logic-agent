@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bot, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Bot, Cpu, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ const ROLES = ["All", "Architect", "Algorithm", "Critic", "Integrator", "Reviewe
 
 export default function FleetPage() {
   const [agents, setAgents] = useState([]);
+  const [ollamaInfo, setOllamaInfo] = useState(null);
+  const [wiringOllama, setWiringOllama] = useState(false);
   const [loading, setLoading] = useState(true);
   const [roleFilter, setRoleFilter] = useState("All");
   const [openCreate, setOpenCreate] = useState(false);
@@ -49,6 +51,28 @@ export default function FleetPage() {
   useEffect(() => {
     loadAgents();
   }, [roleFilter]);
+
+  useEffect(() => {
+    api
+      .getOllamaModels()
+      .then((res) => setOllamaInfo(res))
+      .catch(() => {});
+  }, []);
+
+  async function handleWireOllama() {
+    setWiringOllama(true);
+    try {
+      const res = await api.wireOllamaFleet({ set_global_provider: false });
+      toast.success(
+        `Wired ${res.slots_updated} slots across ${res.models_discovered} local Ollama models (${res.assignments.byRole.Architect} / ${res.assignments.byRole.Critic})`
+      );
+      await loadAgents();
+    } catch (err) {
+      toast.error(err?.message || "Could not auto-wire local Ollama fleet");
+    } finally {
+      setWiringOllama(false);
+    }
+  }
 
   async function toggleActive(agent) {
     const updated = await api.updateAgent(agent.id, { is_active: !agent.is_active });
@@ -102,7 +126,21 @@ export default function FleetPage() {
           </p>
         </div>
 
-        <Dialog open={openCreate} onOpenChange={setOpenCreate}>
+        <div className="flex flex-wrap items-center gap-2">
+          {ollamaInfo?.online && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handleWireOllama}
+              disabled={wiringOllama}
+              className="gap-1.5 border-stage-border/40 bg-stage-bg/60 text-stage-fg"
+            >
+              {wiringOllama ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Cpu className="w-3.5 h-3.5" />}
+              Auto-Wire {ollamaInfo.models?.length || 0} Local Ollama Models
+            </Button>
+          )}
+          <Dialog open={openCreate} onOpenChange={setOpenCreate}>
           <DialogTrigger asChild>
             <Button size="sm" className="gap-1.5">
               <Plus className="w-4 h-4" />
@@ -170,7 +208,31 @@ export default function FleetPage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
+
+      {ollamaInfo?.online && ollamaInfo.models?.length > 0 && (
+        <Card className="border-stage-border/35 bg-stage-bg/25">
+          <CardContent className="p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="space-y-1">
+              <div className="font-semibold text-foreground flex items-center gap-1.5">
+                <Cpu className="w-3.5 h-3.5 text-primary" />
+                Local Ollama Live ({ollamaInfo.models.length} open-weights models on {ollamaInfo.baseUrl})
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {ollamaInfo.models.slice(0, 8).map((m) => (
+                  <Badge key={m.name} variant="outline" className="font-mono text-[10px] bg-card">
+                    {m.name}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              Click <strong>Auto-Wire</strong> to route Architect, Critic, Integrator &amp; MD-01..05 across distinct local weights at $0 cost.
+            </span>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Role Filter Bar */}
       <div className="flex flex-wrap items-center gap-1.5">

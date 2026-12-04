@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "2.4.0");
+    assert.equal(health.data.version, "2.5.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,8 +260,36 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "2.4.0");
+    assert.equal(exp.data.version, "2.5.0");
     assert.ok(exp.data.media_jobs.length >= 4);
+
+    // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
+    assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);
+    assert.ok(Array.isArray(caps.data.motion_modes) && caps.data.motion_modes.some((m) => m.id === "full-wan22"));
+
+    const ollamaProbe = await apiJson(srv.baseUrl, "/api/ollama/models");
+    assert.equal(ollamaProbe.status, 200);
+    assert.equal(typeof ollamaProbe.data.online, "boolean");
+
+    const run = await apiJson(srv.baseUrl, "/api/runs/execute", {
+      method: "POST",
+      body: {
+        prompt: "Build a zero-trust local media studio with Ed25519 receipts",
+        task_mode: "media",
+      },
+    });
+    assert.equal(run.status, 200);
+
+    const lp = await apiJson(srv.baseUrl, `/api/runs/${run.data.run.id}/launch-pack`, {
+      method: "POST",
+      body: { mode: "instant", customer_name: "FRAYMUS Sovereign Client" },
+    });
+    assert.equal(lp.status, 201);
+    assert.equal(lp.data.chain_run_id, run.data.run.id);
+    assert.ok(lp.data.engagement.id);
+    assert.ok(lp.data.docs.handoff_md.includes("FRAYMUS Sovereign Client"));
+    assert.equal(lp.data.story_short_plan.plan_qa.exact_words_match, true);
+    assert.ok(lp.data.cantor_arrangement.sections.length === 4);
   } finally {
     await srv.close();
   }

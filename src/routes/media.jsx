@@ -67,6 +67,8 @@ export default function MediaForgePage() {
   const [shortTitle, setShortTitle] = useState("Own Your Creative Studio");
   const [shortScript, setShortScript] = useState(SAMPLE_SHORT_SCRIPT);
   const [shortShots, setShortShots] = useState(6);
+  const [shortVoice, setShortVoice] = useState("en-US-AndrewMultilingualNeural");
+  const [shortMotionMode, setShortMotionMode] = useState("kenburns");
   const [queueShortApproval, setQueueShortApproval] = useState(false);
   const [shortLoading, setShortLoading] = useState(false);
   const [shortResult, setShortResult] = useState(null);
@@ -261,9 +263,13 @@ export default function MediaForgePage() {
       const res = await api.produceGpuShort({
         title: shortTitle.trim() || "FRAYMUS Story Short",
         script: shortScript.trim(),
+        voice: shortVoice,
+        motion_mode: shortMotionMode,
       });
       setGpuShortVideoUrl(res.video_url);
-      toast.success("Rendered real GPU Story Short MP4 (SDXL + Neural VO + ACE-Step + Karaoke)");
+      toast.success(
+        `Rendered real GPU Story Short MP4 (${shortMotionMode}, ${res.result?.wanAnimatedShots?.length || 0} Wan2.2 AI clips)`
+      );
     } catch (err) {
       toast.error(err?.message || "GPU Story Short render failed");
     } finally {
@@ -330,7 +336,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              Free-First Cascade · v2.4
+              Free-First Cascade · v2.5
             </Badge>
             {capabilities?.comfy_gpu?.online && (
               <Badge variant="outline" className="text-[10px] font-mono bg-stage-bg text-stage-fg border-stage-border/40">
@@ -660,6 +666,43 @@ export default function MediaForgePage() {
                 className="min-h-[110px] text-sm"
                 placeholder="Paste your 35-50s narration script..."
               />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Neural Voiceover Cast
+                  </label>
+                  <select
+                    value={shortVoice}
+                    onChange={(e) => setShortVoice(e.target.value)}
+                    className="w-full rounded-md border border-input bg-card px-3 py-2 text-xs text-foreground"
+                  >
+                    {(capabilities?.voice_presets || [
+                      { id: "en-US-AndrewMultilingualNeural", label: "Andrew · Documentary Male (Warm)" },
+                      { id: "en-US-AvaMultilingualNeural", label: "Ava · Editorial Female (Crisp)" },
+                    ]).map((v) => (
+                      <option key={v.id} value={v.id}>{v.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    GPU Motion Engine
+                  </label>
+                  <select
+                    value={shortMotionMode}
+                    onChange={(e) => setShortMotionMode(e.target.value)}
+                    className="w-full rounded-md border border-input bg-card px-3 py-2 text-xs text-foreground"
+                  >
+                    {(capabilities?.motion_modes || [
+                      { id: "kenburns", label: "Fast 30fps Ken Burns (SDXL)" },
+                      { id: "hybrid-wan22", label: "Hybrid Wan 2.2 (Hero + Finale AI Motion)" },
+                      { id: "full-wan22", label: "Full Multi-Shot Wan 2.2 TI2V 5B (100% AI Video)" },
+                    ]).map((m) => (
+                      <option key={m.id} value={m.id}>{m.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
                 <input
                   type="checkbox"

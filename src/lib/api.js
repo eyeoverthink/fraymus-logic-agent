@@ -66,8 +66,13 @@ export const api = {
     request(`/api/runs/${encodeURIComponent(runId)}/vote`, { method: "POST", body: payload }),
   forgeFromRun: (runId, target) =>
     request(`/api/runs/${encodeURIComponent(runId)}/forge`, { method: "POST", body: { target } }),
+  generateLaunchPack: (runId, payload = {}) =>
+    request(`/api/runs/${encodeURIComponent(runId)}/launch-pack`, { method: "POST", body: payload }),
   verifyRunReceipt: (runId) =>
     request(`/api/runs/${encodeURIComponent(runId)}/verify-receipt`, { method: "POST" }),
+  getOllamaModels: () => request("/api/ollama/models"),
+  wireOllamaFleet: (payload = {}) =>
+    request("/api/fleet/wire-ollama", { method: "POST", body: payload }),
 
   // SVA-Gate Membrane & Skill Crystallizer
   testMembrane: (text) => request("/api/sva/membrane-test", { method: "POST", body: { text } }),
