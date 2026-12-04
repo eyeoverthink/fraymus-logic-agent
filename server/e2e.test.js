@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "2.6.0");
+    assert.equal(health.data.version, "2.7.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "2.6.0");
+    assert.equal(exp.data.version, "2.7.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -316,6 +316,45 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     const projList = await apiJson(srv.baseUrl, "/api/media/projects");
     assert.equal(projList.status, 200);
     assert.ok(projList.data.items.some((p) => p.id === projId));
+
+    // 10. v2.7.0: Creator DNA, FORGE Pitch Arena, Hypit, REA Teardown & Shaped Player presets
+    assert.ok(Array.isArray(caps.data.shaped_presets) && caps.data.shaped_presets.length >= 5);
+
+    const dnaPut = await apiJson(srv.baseUrl, "/api/creator-dna", {
+      method: "PUT",
+      body: { voice: "Sharp, direct, cinema-obsessed", monthly_budget: 0, on_camera: "voice_only" },
+    });
+    assert.equal(dnaPut.status, 200);
+    assert.equal(dnaPut.data.dna.voice, "Sharp, direct, cinema-obsessed");
+
+    const arena = await apiJson(srv.baseUrl, "/api/media/forge/arena", {
+      method: "POST",
+      body: { topic: "Local RTX AI Filmmaking" },
+    });
+    assert.equal(arena.status, 200);
+    assert.equal(arena.data.pitches.length, 3);
+    assert.ok(arena.data.winner.narration_script.length > 40);
+
+    const hypit = await apiJson(srv.baseUrl, "/api/media/hypit/analyze", {
+      method: "POST",
+      body: { title: "Sample Reference", goal: "Build a local AI studio short" },
+    });
+    assert.equal(hypit.status, 200);
+    assert.ok(hypit.data.report.recreation.narration_script.length > 40);
+    assert.ok(hypit.data.report.recreation.alternative_hooks.length >= 2);
+
+    const reaTeardown = await apiJson(srv.baseUrl, "/api/media/rea/teardown", {
+      method: "POST",
+      body: {
+        mode: "source",
+        target: "ShapedPlayer WebGL",
+        feature: "Stacked color+alpha H.264 decoding",
+        source_snippet: "gl_FragColor = vec4(c*a, a);",
+      },
+    });
+    assert.equal(reaTeardown.status, 200);
+    assert.ok(reaTeardown.data.report.feature_trace.length >= 2);
+    assert.ok(reaTeardown.data.report.rebuild_plan.length >= 2);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

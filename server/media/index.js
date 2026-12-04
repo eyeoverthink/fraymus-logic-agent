@@ -14,6 +14,7 @@ export * from "./voiceover.js";
 export * from "./hyperframesRenderer.js";
 export * from "./videoProducer.js";
 export * from "./studioProjects.js";
+export * from "./creativeSuite.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

@@ -7,6 +7,7 @@ import {
   Palette,
   Play,
   RefreshCw,
+  Sliders,
   Sparkles,
   Trash2,
   Upload,
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import PhotoCraftModal from "@/components/media/PhotoCraftModal";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_SCRIPT =
@@ -26,10 +28,11 @@ const DEFAULT_SCRIPT =
 
 const CAMERA_MOTIONS = ["push-in", "pull-out", "pan-right", "pan-left", "hold"];
 
-export default function ProVideoStudio({ capabilities }) {
+export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
   const [projects, setProjects] = useState([]);
   const [activeProject, setActiveProject] = useState(null);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [photoCraftShot, setPhotoCraftShot] = useState(null);
 
   // New project form
   const [title, setTitle] = useState("Own Your Creative Studio");
@@ -39,6 +42,15 @@ export default function ProVideoStudio({ capabilities }) {
   const [voice, setVoice] = useState("en-US-AndrewMultilingualNeural");
   const [captionStyle, setCaptionStyle] = useState("gold-karaoke");
   const [shotCount, setShotCount] = useState(6);
+
+  useEffect(() => {
+    if (!incomingBrief) return;
+    if (incomingBrief.title) setTitle(incomingBrief.title);
+    if (incomingBrief.script) setScript(incomingBrief.script);
+    if (incomingBrief.look_id) setLookId(incomingBrief.look_id);
+    if (incomingBrief.aspect) setAspect(incomingBrief.aspect);
+    if (incomingBrief.caption_style) setCaptionStyle(incomingBrief.caption_style);
+  }, [incomingBrief]);
 
   // Action states & live SSE progress
   const [drafting, setDrafting] = useState(false);
@@ -644,21 +656,33 @@ export default function ProVideoStudio({ capabilities }) {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      <div className="grid grid-cols-3 gap-1.5 pt-1">
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
                           disabled={busy}
                           onClick={() => handleShotRender(shot, { animateWan22: false })}
-                          className="h-7 text-[11px] gap-1"
+                          className="h-7 text-[11px] gap-1 px-1.5"
                         >
                           {isRerolling ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
                           ) : (
                             <RefreshCw className="w-3 h-3" />
                           )}
-                          Reroll Frame
+                          Reroll
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busy || !shot.image_url}
+                          onClick={() => setPhotoCraftShot(shot)}
+                          className="h-7 text-[11px] gap-1 px-1.5"
+                          title="Grade, crop, or unsharp-mask this frame in-browser with PhotoCraft"
+                        >
+                          <Sliders className="w-3 h-3" />
+                          PhotoCraft
                         </Button>
                         <Button
                           type="button"
@@ -666,7 +690,7 @@ export default function ProVideoStudio({ capabilities }) {
                           variant="secondary"
                           disabled={busy || !hasWan22}
                           onClick={() => handleShotRender(shot, { animateWan22: true })}
-                          className="h-7 text-[11px] gap-1"
+                          className="h-7 text-[11px] gap-1 px-1.5"
                           title={hasWan22 ? "Animate this shot with Wan 2.2 TI2V 5B" : "Requires local ComfyUI Wan 2.2"}
                         >
                           {isAnimating ? (
@@ -674,7 +698,7 @@ export default function ProVideoStudio({ capabilities }) {
                           ) : (
                             <Sparkles className="w-3 h-3" />
                           )}
-                          Wan 2.2 AI
+                          Wan 2.2
                         </Button>
                       </div>
                     </CardContent>
@@ -784,6 +808,18 @@ export default function ProVideoStudio({ capabilities }) {
           </div>
         )}
       </section>
+
+      {photoCraftShot && activeProject && (
+        <PhotoCraftModal
+          src={photoCraftShot.image_url}
+          title={`Shot 0${photoCraftShot.index} · ${activeProject.title}`}
+          onClose={() => setPhotoCraftShot(null)}
+          onApply={async (dataUrl) => {
+            const res = await api.uploadStudioShotImage(activeProject.id, photoCraftShot.index, dataUrl);
+            syncProjectInList(res.project);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -31,6 +31,7 @@ import {
 } from "./sva.js";
 import {
   analyzeGraphWithREA,
+  analyzeVideoWithHypit,
   ASPECT_GEOMETRY,
   assembleStudioProjectCore,
   buildCantorArrangement,
@@ -42,8 +43,10 @@ import {
   DEFAULT_RULES,
   detectMediaCapabilities,
   draftStudioProjectCore,
+  exportShapedAlphaVideo,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
+  getCreatorDna,
   hydrateProject,
   HYPERFRAMES_PRESETS,
   MOTION_MODES,
@@ -53,8 +56,12 @@ import {
   produceRealWan22Cinema,
   renderAllStudioShotsCore,
   renderStudioShotCore,
+  runForgePitchArena,
+  runReaEvidenceTeardown,
   runStoryShortsPlanner,
   runVisualDag,
+  saveCreatorDna,
+  SHAPED_MASK_PRESETS,
   subscribeProjectProgress,
   uploadStudioShotImageCore,
   VOICE_PRESETS,
@@ -365,7 +372,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.6.0",
+          version: "2.7.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -687,7 +694,7 @@ export function createAppServer({
           return sendJson(res, 200, { items: db.listIntelligenceArtifacts({ stack_type, limit }) });
         }
 
-        // Media Forge & Pro Interactive Studio (v2.6.0)
+        // Media Forge & Pro Interactive Studio (v2.7.0)
         if (method === "GET" && pathname === "/api/media/capabilities") {
           const comfy = await probeComfyUI();
           return sendJson(res, 200, {
@@ -698,12 +705,84 @@ export function createAppServer({
             look_presets: CINEMA_LOOK_PRESETS,
             aspect_geometry: ASPECT_GEOMETRY,
             caption_styles: CAPTION_STYLES,
+            shaped_presets: SHAPED_MASK_PRESETS,
             node_registry: FREE_NODE_REGISTRY,
             default_graph: DEFAULT_ENHANCE_GRAPH,
             shorts_rules: DEFAULT_RULES,
             default_cast: DEFAULT_CAST,
             hyperframes_presets: HYPERFRAMES_PRESETS,
           });
+        }
+
+        // Creator DNA Profile (v2.7.0 — from creator-nexus)
+        if (method === "GET" && pathname === "/api/creator-dna") {
+          return sendJson(res, 200, { dna: getCreatorDna(db) });
+        }
+        if (method === "PUT" && pathname === "/api/creator-dna") {
+          const body = await readJsonBody(req);
+          const dna = saveCreatorDna(db, body);
+          return sendJson(res, 200, { dna });
+        }
+
+        // FORGE Pitch Arena (v2.7.0 — from forge-agentic-studio + sparkEngine)
+        if (method === "POST" && pathname === "/api/media/forge/arena") {
+          const body = await readJsonBody(req);
+          const result = await runForgePitchArena(db, {
+            topic: body?.topic || "",
+            goal: body?.goal || "",
+          });
+          db.createBusEvent({
+            event_type: "forge.arena.pitched",
+            chain_run_id: "",
+            source_system: "forge",
+            severity: "success",
+            payload_summary: `FORGE Arena pitted 3 agents on "${result.topic}" -> winner "${result.winner?.title}" (${Math.round((result.winner?.jev_score || 0.9) * 100)}% JEV).`,
+          });
+          return sendJson(res, 200, result);
+        }
+
+        // Hypit Video Shot-by-Shot Deconstructor & Original Remixer (v2.7.0 — from creator-nexus)
+        if (method === "POST" && pathname === "/api/media/hypit/analyze") {
+          const body = await readJsonBody(req, 30_000_000);
+          const result = await analyzeVideoWithHypit(db, mediaDir, {
+            video_url: body?.video_url || "",
+            video_data_url: body?.video_data_url || "",
+            title: body?.title || "Reference Video",
+            goal: body?.goal || "",
+            transcript: body?.transcript || "",
+          });
+          return sendJson(res, 200, result);
+        }
+
+        // REA Evidence-Backed Reverse Engineering Workbench (v2.7.0 — from creator-nexus)
+        if (method === "POST" && pathname === "/api/media/rea/teardown") {
+          const body = await readJsonBody(req);
+          const result = await runReaEvidenceTeardown(db, {
+            mode: body?.mode || "url",
+            target: body?.target || "",
+            feature: body?.feature || "",
+            question: body?.question || "",
+            source_snippet: body?.source_snippet || "",
+          });
+          return sendJson(res, 200, result);
+        }
+
+        // Shaped Video Player Stacked Color+Matte H.264 Exporter (v2.7.0 — from Shaped-player)
+        if (method === "POST" && pathname === "/api/media/shaped/export") {
+          const body = await readJsonBody(req);
+          const result = exportShapedAlphaVideo(mediaDir, {
+            video_url: body?.video_url || "",
+            shape: body?.shape || "arch-portal",
+            title: body?.title || "Shaped Video",
+          });
+          db.createBusEvent({
+            event_type: "studio.shaped.exported",
+            chain_run_id: "",
+            source_system: "forge",
+            severity: "success",
+            payload_summary: `Exported <shaped-player> transparent H.264 video (${result.shape}, ${result.dimensions.width}x${result.dimensions.height}).`,
+          });
+          return sendJson(res, 201, result);
         }
 
         // Pro Studio Interactive Projects + Live SSE Progress Stream

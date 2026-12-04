@@ -5,11 +5,13 @@ import {
   Clapperboard,
   Cpu,
   Film,
+  Flame,
   GitBranch,
   Layers,
   Loader2,
   Music2,
   Play,
+  ScanSearch,
   ShieldCheck,
   Sparkles,
   Volume2,
@@ -27,6 +29,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MediaAssetCard from "@/components/media/MediaAssetCard";
 import CompareSlider from "@/components/media/CompareSlider";
 import ProVideoStudio from "@/components/media/ProVideoStudio";
+import ForgeArenaAndDnaPanel from "@/components/media/ForgeArenaAndDnaPanel";
+import HypitReaShapedPanel from "@/components/media/HypitReaShapedPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -41,6 +45,8 @@ const SAMPLE_SHORT_SCRIPT =
   "Stop paying rent to cloud apps for your own creative brain. Right now, your prompts, storyboards, and audio cuts are scattered across five subscriptions that lock your work behind API bills. With FRAYMUS Media Studio, you run a free-first image cascade, lock your cast and warm lighting across every frame, and verify every cut mathematically before you spend a dime. You keep the SQLite database, you keep the Ed25519 receipts, and you ship frame-accurate shorts straight from your own machine.";
 
 export default function MediaForgePage() {
+  const [activeTab, setActiveTab] = useState("studio");
+  const [incomingBrief, setIncomingBrief] = useState(null);
   const [assets, setAssets] = useState([]);
   const [capabilities, setCapabilities] = useState(null);
   const [jobs, setJobs] = useState([]);
@@ -337,7 +343,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              Pro Studio · v2.6
+              FORGE Pro Studio · v2.7
             </Badge>
             {capabilities?.comfy_gpu?.online && (
               <Badge variant="outline" className="text-[10px] font-mono bg-stage-bg text-stage-fg border-stage-border/40">
@@ -373,10 +379,16 @@ export default function MediaForgePage() {
         </div>
       </header>
 
-      <Tabs defaultValue="studio" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
+          </TabsTrigger>
+          <TabsTrigger value="forge" className="text-xs gap-1.5">
+            <Flame className="w-3.5 h-3.5" /> FORGE Arena &amp; DNA
+          </TabsTrigger>
+          <TabsTrigger value="hypit" className="text-xs gap-1.5">
+            <ScanSearch className="w-3.5 h-3.5" /> Hypit · Shaped · REA
           </TabsTrigger>
           <TabsTrigger value="kits" className="text-xs gap-1.5">
             <Wand2 className="w-3.5 h-3.5" /> Media Kits
@@ -397,7 +409,37 @@ export default function MediaForgePage() {
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}
         <TabsContent value="studio" className="space-y-5">
-          <ProVideoStudio capabilities={capabilities} />
+          <ProVideoStudio capabilities={capabilities} incomingBrief={incomingBrief} />
+        </TabsContent>
+
+        {/* ================================================= TAB: FORGE PITCH ARENA & CREATOR DNA */}
+        <TabsContent value="forge" className="space-y-5">
+          <ForgeArenaAndDnaPanel
+            onDirectPitch={(pitch) => {
+              setIncomingBrief({
+                title: pitch.title,
+                script: pitch.narration_script,
+                look_id: pitch.look_id,
+                aspect: pitch.aspect,
+                caption_style: pitch.caption_style,
+                _ts: Date.now(),
+              });
+              setActiveTab("studio");
+              toast.success(`Loaded "${pitch.title}" from FORGE Arena into Pro Video Studio!`);
+            }}
+          />
+        </TabsContent>
+
+        {/* ================================================= TAB: HYPIT · SHAPED PLAYER · REA */}
+        <TabsContent value="hypit" className="space-y-5">
+          <HypitReaShapedPanel
+            capabilities={capabilities}
+            onRemixInStudio={(briefPack) => {
+              setIncomingBrief({ ...briefPack, _ts: Date.now() });
+              setActiveTab("studio");
+              toast.success(`Loaded Hypit remix "${briefPack.title}" into Pro Video Studio!`);
+            }}
+          />
         </TabsContent>
 
         {/* ================================================= TAB 1: MEDIA KITS */}

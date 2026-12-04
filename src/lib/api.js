@@ -161,6 +161,14 @@ export const api = {
   assembleStudioProject: (id, payload = {}) =>
     request(`/api/media/projects/${encodeURIComponent(id)}/assemble`, { method: "POST", body: payload }),
 
+  // FORGE x Creator Nexus Sovereign Suite (v2.7.0)
+  getCreatorDna: () => request("/api/creator-dna"),
+  saveCreatorDna: (patch) => request("/api/creator-dna", { method: "PUT", body: patch }),
+  runForgeArena: (payload = {}) => request("/api/media/forge/arena", { method: "POST", body: payload }),
+  analyzeHypit: (payload) => request("/api/media/hypit/analyze", { method: "POST", body: payload }),
+  runReaTeardown: (payload) => request("/api/media/rea/teardown", { method: "POST", body: payload }),
+  exportShapedVideo: (payload) => request("/api/media/shaped/export", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
