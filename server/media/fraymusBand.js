@@ -276,6 +276,7 @@ export function runFraymusBandSession(
     duration_sec: Number(totalSec.toFixed(2)),
     bytes: wavBuf.length,
     wav_url: `/api/media-files/${filename}`,
+    wav_path: outPath,
     musicians: ["Drummer (Kick/Snare)", "Hats Player", "Bass Player", "Keys (Rhodes)"],
     entrainment_telemetry: {
       room_delay_ms: 30,
@@ -289,4 +290,14 @@ export function runFraymusBandSession(
       pocket_locked: true,
     },
   };
+}
+
+export function jamFraymusBand(mediaDir, opts = {}) {
+  return runFraymusBandSession(mediaDir, {
+    lesson_id: opts.lessonId || opts.lesson_id || "shuffle",
+    tempo_bpm: opts.tempoBpm || opts.tempo_bpm,
+    bars: opts.bars || 8,
+    entrainment: opts.entrainment,
+    seed: opts.seed,
+  });
 }

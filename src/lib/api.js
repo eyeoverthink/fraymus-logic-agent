@@ -174,6 +174,11 @@ export const api = {
   verifyGlyph: (text) => request("/api/media/glyphsmith/verify", { method: "POST", body: { text } }),
   jamFraymusBand: (payload) => request("/api/media/band/jam", { method: "POST", body: payload }),
 
+  // Sovereign Avatar Animation & Lip-Sync Broadcast Studio (v2.9.0)
+  speakAvatar: (payload) => request("/api/media/avatar/speak", { method: "POST", body: payload }),
+  generateAvatarPortrait: (payload) => request("/api/media/avatar/portrait", { method: "POST", body: payload }),
+  renderAvatarVideo: (payload) => request("/api/media/avatar/render", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

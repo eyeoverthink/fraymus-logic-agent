@@ -26,7 +26,27 @@ import { cn } from "@/lib/utils";
 const DEFAULT_SCRIPT =
   "Stop paying monthly cloud bills to rent your own creative brain. Right now, your prompts, storyboards, and music are trapped across five subscriptions. With FRAYMUS Pro Studio running natively on your RTX GPU, you direct every shot, reroll any single frame, animate hero moments with Wan two point two, and master broadcast-ready video with sidechain-ducked original music right on your own desk.";
 
-const CAMERA_MOTIONS = ["push-in", "pull-out", "pan-right", "pan-left", "hold"];
+const CAMERA_MOTIONS = [
+  "push-in",
+  "pull-out",
+  "pan-right",
+  "pan-left",
+  "orbit-drift",
+  "dramatic-punch",
+  "tilt-up",
+  "hold",
+];
+
+const DEFAULT_TRANSITIONS = [
+  { id: "fade", label: "Cinema Dissolve (Fade)" },
+  { id: "smoothleft", label: "Whip Pan Left" },
+  { id: "smoothright", label: "Whip Pan Right" },
+  { id: "wipeleft", label: "Editorial Wipe" },
+  { id: "circleopen", label: "Iris Reveal" },
+  { id: "zoomin", label: "Kinetic Zoom Cut" },
+  { id: "radial", label: "Clock Sweep" },
+  { id: "pixelize", label: "Cyber Glitch Cut" },
+];
 
 export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
   const [projects, setProjects] = useState([]);
@@ -42,6 +62,12 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
   const [voice, setVoice] = useState("en-US-AndrewMultilingualNeural");
   const [captionStyle, setCaptionStyle] = useState("gold-karaoke");
   const [shotCount, setShotCount] = useState(6);
+
+  // v2.9.0 Broadcast Assembly Controls (Transitions, Soundtrack Engine, Lip-Synced Avatar Host PiP)
+  const [transition, setTransition] = useState("fade");
+  const [musicSource, setMusicSource] = useState("ace-step");
+  const [avatarPip, setAvatarPip] = useState("off");
+  const [avatarRig, setAvatarRig] = useState("cyber-host");
 
   useEffect(() => {
     if (!incomingBrief) return;
@@ -270,10 +296,16 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
     setAssembling(true);
     setProgress({ percent: 10, message: "Assembling Broadcast Master MP4...", active: true });
     try {
-      const res = await api.assembleStudioProject(activeProject.id, { regenerate_music: regenerateMusic });
+      const res = await api.assembleStudioProject(activeProject.id, {
+        regenerate_music: regenerateMusic,
+        transition,
+        music_source: musicSource,
+        avatar_pip: avatarPip,
+        avatar_rig: avatarRig,
+      });
       syncProjectInList(res.project);
       toast.success(
-        `Broadcast Master ready (${res.ebur128?.integrated_lufs ?? -14} LUFS · sidechain ducked + cut SFX)`
+        `Broadcast Master ready (${res.ebur128?.integrated_lufs ?? -14} LUFS · ${transition} cuts${avatarPip !== "off" ? ` + ${avatarRig} PiP` : ""})`
       );
     } catch (err) {
       toast.error(err?.message || "Master assembly failed");
@@ -516,6 +548,66 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
           </CardHeader>
 
           <CardContent className="space-y-5">
+            {/* v2.9.0 Broadcast Compositor Strip: Cinema Transitions, Soundtrack Engine & Lip-Synced Avatar PiP */}
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs">
+              <div className="space-y-1">
+                <label className="text-[10px] font-mono uppercase text-muted-foreground">Shot Transition (xfade)</label>
+                <select
+                  value={transition}
+                  onChange={(e) => setTransition(e.target.value)}
+                  disabled={busy}
+                  className="w-full h-8 rounded-md border border-input bg-card px-2 text-xs"
+                >
+                  {(capabilities?.video_transitions || DEFAULT_TRANSITIONS).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-mono uppercase text-muted-foreground">Soundtrack Engine</label>
+                <select
+                  value={musicSource}
+                  onChange={(e) => setMusicSource(e.target.value)}
+                  disabled={busy}
+                  className="w-full h-8 rounded-md border border-input bg-card px-2 text-xs"
+                >
+                  <option value="ace-step">ACE-Step 1.5 AI Score (GPU)</option>
+                  <option value="band-shuffle">Fraymus-Band: Shuffle Groove</option>
+                  <option value="band-laid-back">Fraymus-Band: Laid-Back Neo-Soul</option>
+                  <option value="band-on-top">Fraymus-Band: Driving Pulse</option>
+                  <option value="none">Voice + Foley SFX Only</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-mono uppercase text-muted-foreground">Avatar Host PiP Overlay</label>
+                <select
+                  value={avatarPip}
+                  onChange={(e) => setAvatarPip(e.target.value)}
+                  disabled={busy}
+                  className="w-full h-8 rounded-md border border-input bg-card px-2 text-xs"
+                >
+                  <option value="off">Off (Full Cinema Frame)</option>
+                  <option value="bottom-right">Lip-Synced Host · Bottom-Right</option>
+                  <option value="bottom-left">Lip-Synced Host · Bottom-Left</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-mono uppercase text-muted-foreground">PiP Avatar Rig</label>
+                <select
+                  value={avatarRig}
+                  onChange={(e) => setAvatarRig(e.target.value)}
+                  disabled={busy || avatarPip === "off"}
+                  className="w-full h-8 rounded-md border border-input bg-card px-2 text-xs"
+                >
+                  <option value="cyber-host">EyeOverthink Cyber-Host</option>
+                  <option value="holo-oracle">Chandra Holo-Oracle</option>
+                  <option value="pixel-retro">LooseScrew Retro-8</option>
+                </select>
+              </div>
+            </div>
+
             {/* Inline Master MP4 Player when assembled */}
             {activeProject.video_url && (
               <div className="rounded-xl border border-stack-border/45 bg-secondary/30 p-3.5 space-y-3">

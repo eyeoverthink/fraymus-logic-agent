@@ -16,9 +16,33 @@ import {
   generateWan22Video,
   probeComfyUI,
 } from "./comfyClient.js";
+import { renderAvatarPipClip } from "./avatarEngine.js";
+import { jamFraymusBand } from "./fraymusBand.js";
 import { createStoryboardSvg, detectImageFormat } from "./imageCascade.js";
 import { directShotPromptsFromScript, ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { buildKaraokeAssCaptions, synthesizeNeuralVoiceover } from "./voiceover.js";
+
+export const VIDEO_TRANSITIONS = [
+  { id: "fade", label: "Cinema Dissolve (Fade)" },
+  { id: "smoothleft", label: "Whip Pan Left" },
+  { id: "smoothright", label: "Whip Pan Right" },
+  { id: "wipeleft", label: "Editorial Wipe" },
+  { id: "circleopen", label: "Iris Reveal" },
+  { id: "zoomin", label: "Kinetic Zoom Cut" },
+  { id: "radial", label: "Clock Sweep" },
+  { id: "pixelize", label: "Cyber Glitch Cut" },
+];
+
+export const CAMERA_MOTIONS = [
+  { id: "push-in", label: "Push-In (Slow Zoom)" },
+  { id: "pull-out", label: "Pull-Out (Reveal)" },
+  { id: "pan-right", label: "Dolly Pan Right" },
+  { id: "pan-left", label: "Dolly Pan Left" },
+  { id: "orbit-drift", label: "Handheld Cinema Drift" },
+  { id: "dramatic-punch", label: "Dramatic Hook Punch-In" },
+  { id: "tilt-up", label: "Hero Tilt-Up Reveal" },
+  { id: "hold", label: "Locked Tripod Hold" },
+];
 
 // Per-project live SSE progress bus
 const projectBus = new EventEmitter();
@@ -201,7 +225,7 @@ export async function draftStudioProjectCore(
   const count = Math.max(3, Math.min(8, Number(shot_count) || 6));
   const directed = await directShotPromptsFromScript({ title, script, shotCount: count, db });
   const narrations = splitScriptIntoBeats(script, count);
-  const motions = ["push-in", "pan-right", "pull-out", "push-in", "pan-left", "pull-out"];
+  const motions = ["dramatic-punch", "pan-right", "orbit-drift", "push-in", "tilt-up", "pull-out"];
 
   const shots = directed.map((d, i) => ({
     index: i + 1,
@@ -474,7 +498,20 @@ export async function renderAllStudioShotsCore(db, mediaDir, { projectId, forceR
  *   - Selectable Caption Style (gold-karaoke / minimal-editorial / bold-box / none)
  *   - Multi-Aspect export (9:16, 16:9, 1:1) mastered to EBU R128 (-14.0 LUFS)
  */
-export async function assembleStudioProjectCore(db, mediaDir, { projectId, regenerateMusic = false }) {
+export async function assembleStudioProjectCore(
+  db,
+  mediaDir,
+  {
+    projectId,
+    regenerateMusic = false,
+    transition = "fade",
+    musicSource = "ace-step", // "ace-step" | "band-shuffle" | "band-laid-back" | "band-on-top" | "none"
+    avatarPip = "off", // "off" | "bottom-right" | "bottom-left"
+    avatarRig = "cyber-host",
+    avatarEmotion = "neutral",
+  }
+) {
+  const validTransition = VIDEO_TRANSITIONS.some((t) => t.id === transition) ? transition : "fade";
   const raw = db.getStudioProject(projectId);
   if (!raw) {
     const err = new Error("Studio project not found");
@@ -515,32 +552,48 @@ export async function assembleStudioProjectCore(db, mediaDir, { projectId, regen
   });
   const totalDur = Math.max(8, Number((vo.durationSec + 0.7).toFixed(2)));
 
-  // 2. Original ACE-Step 1.5 Turbo Soundtrack (reuses existing track unless regenerateMusic=true)
-  let musicPath =
-    !regenerateMusic && project.music_url
-      ? path.join(mediaDir, path.basename(project.music_url))
-      : "";
-  if (!musicPath || !fs.existsSync(musicPath)) {
-    const comfy = await probeComfyUI();
-    if (comfy.online && comfy.hasAceStep) {
-      emitProjectProgress(project.id, {
-        stage: "music",
-        percent: 42,
-        message: `Generating original ACE-Step 1.5 Turbo soundtrack (${look.name})...`,
-      });
-      const musicFile = `${project.id}_music_${stamp}.mp3`;
-      musicPath = path.join(mediaDir, musicFile);
-      await generateAceStepMusic({
-        tags: project.music_tags || look.music_tags,
-        lyrics: "[inst]",
-        bpm: 110,
-        keyscale: "D minor",
-        duration: Math.ceil(totalDur + 2),
-        outPath: musicPath,
-      });
-      project.music_url = `/api/media-files/${musicFile}`;
-    } else {
-      musicPath = "";
+  // 2. Soundtrack Selection (ACE-Step 1.5 AI Score, Instant Fraymus-Band Groove Bed, or Voice+Foley Only)
+  let musicPath = "";
+  if (musicSource === "none") {
+    musicPath = "";
+  } else if (String(musicSource || "").startsWith("band-")) {
+    const bandLesson = String(musicSource).replace(/^band-/, "") || "shuffle";
+    emitProjectProgress(project.id, {
+      stage: "music",
+      percent: 42,
+      message: `Jamming live Fraymus-Band groove bed (${bandLesson})...`,
+    });
+    const barsNeeded = Math.max(4, Math.min(16, Math.ceil(totalDur / 2.2 + 1)));
+    const jam = jamFraymusBand(mediaDir, { lessonId: bandLesson, bars: barsNeeded });
+    musicPath = jam.wav_path;
+    project.music_url = jam.wav_url;
+  } else {
+    musicPath =
+      !regenerateMusic && project.music_url
+        ? path.join(mediaDir, path.basename(project.music_url))
+        : "";
+    if (!musicPath || !fs.existsSync(musicPath)) {
+      const comfy = await probeComfyUI();
+      if (comfy.online && comfy.hasAceStep) {
+        emitProjectProgress(project.id, {
+          stage: "music",
+          percent: 42,
+          message: `Generating original ACE-Step 1.5 Turbo soundtrack (${look.name})...`,
+        });
+        const musicFile = `${project.id}_music_${stamp}.mp3`;
+        musicPath = path.join(mediaDir, musicFile);
+        await generateAceStepMusic({
+          tags: project.music_tags || look.music_tags,
+          lyrics: "[inst]",
+          bpm: 110,
+          keyscale: "D minor",
+          duration: Math.ceil(totalDur + 2),
+          outPath: musicPath,
+        });
+        project.music_url = `/api/media-files/${musicFile}`;
+      } else {
+        musicPath = "";
+      }
     }
   }
 
@@ -584,6 +637,12 @@ export async function assembleStudioProjectCore(db, mediaDir, { projectId, regen
           ? `z='1.10':x='(iw-iw/zoom)*on/${frames}':y='ih/2-(ih/zoom/2)'`
           : m === "pan-left"
           ? `z='1.10':x='(iw-iw/zoom)*(1-on/${frames})':y='ih/2-(ih/zoom/2)'`
+          : m === "orbit-drift"
+          ? `z='1.08+0.03*sin(2*PI*on/${frames})':x='iw/2-(iw/zoom/2)+(iw*0.025)*sin(2*PI*on/${frames})':y='ih/2-(ih/zoom/2)+(ih*0.018)*cos(2*PI*on/${frames})'`
+          : m === "dramatic-punch"
+          ? `z='min(1.18,1.0+0.18*min(1,pow(on/(${Math.max(10, Math.round(frames * 0.45))}),0.65)))':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`
+          : m === "tilt-up"
+          ? `z='1.12':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*(1-on/${frames})'`
           : m === "hold"
           ? `z='1.02':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`
           : `z='min(1.12,1.0+0.12*on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`;
@@ -668,28 +727,62 @@ export async function assembleStudioProjectCore(db, mediaDir, { projectId, regen
     fs.writeFileSync(assPath, assText, "utf8");
   }
 
-  // 6. Final Master Assembly: Video crossfades + optional ASS burn + True Sidechain Compression + SFX + EBU R128 -14 LUFS
+  // 5b. Optional Lip-Synced Animated Avatar Host Picture-in-Picture (PiP) Badge
+  let pipClipPath = "";
+  const usePip = avatarPip === "bottom-right" || avatarPip === "bottom-left";
+  if (usePip) {
+    emitProjectProgress(project.id, {
+      stage: "avatar_pip",
+      percent: 86,
+      message: `Rendering 30fps lip-synced Avatar Host PiP (${avatarRig} · ${avatarPip})...`,
+    });
+    const pipSize = Math.round(Math.min(geom.outW, geom.outH) * 0.27);
+    pipClipPath = await renderAvatarPipClip(mediaDir, {
+      timings: vo.timings,
+      durationSec: totalDur,
+      rig: avatarRig,
+      emotion: avatarEmotion,
+      size: Math.max(180, Math.min(260, pipSize)),
+      fps: 30,
+    });
+  }
+
+  // 6. Final Master Assembly: Cinema xfade transitions + optional Avatar PiP overlay + ASS burn + Sidechain + SFX + EBU R128 -14 LUFS
   const vFilters = [];
   let prevV = "[0:v]";
   let offset = shotDur;
   for (let i = 1; i < clipPaths.length; i++) {
     const outV = i === clipPaths.length - 1 ? "[vcat]" : `[vx${i}]`;
-    vFilters.push(`${prevV}[${i}:v]xfade=transition=fade:duration=${xfadeDur}:offset=${offset.toFixed(2)}${outV}`);
+    vFilters.push(`${prevV}[${i}:v]xfade=transition=${validTransition}:duration=${xfadeDur}:offset=${offset.toFixed(2)}${outV}`);
     prevV = outV;
     offset += shotDur;
   }
+
+  const voIdx = clipPaths.length;
+  const sfxIdx = clipPaths.length + 1;
+  let nextIdx = clipPaths.length + 2;
+  const hasMusic = Boolean(musicPath && fs.existsSync(musicPath));
+  const musicIdx = hasMusic ? nextIdx++ : -1;
+  const pipIdx = pipClipPath && fs.existsSync(pipClipPath) ? nextIdx++ : -1;
+
+  if (pipIdx >= 0) {
+    const padX = Math.round(geom.outW * 0.04);
+    const padY = Math.round(geom.outH * (project.aspect === "9:16" ? 0.22 : 0.05));
+    const ovX = avatarPip === "bottom-left" ? `${padX}` : `main_w-overlay_w-${padX}`;
+    const ovY = `main_h-overlay_h-${padY}`;
+    vFilters.push(`[${pipIdx}:v]colorkey=0x00ff00:0.25:0.12[pip_rgba]`);
+    vFilters.push(`${prevV}[pip_rgba]overlay=${ovX}:${ovY}:shortest=1[vpip]`);
+    prevV = "[vpip]";
+  }
+
   if (assPath) {
     vFilters.push(`${prevV}ass='${escapeFfmpegSubPath(assPath)}',format=yuv420p[vfinal]`);
   } else {
     vFilters.push(`${prevV}format=yuv420p[vfinal]`);
   }
 
-  const voIdx = clipPaths.length;
-  const sfxIdx = clipPaths.length + 1;
-  const musicIdx = clipPaths.length + 2;
-
   let aFilter = "";
-  if (musicPath && fs.existsSync(musicPath)) {
+  if (hasMusic) {
     // True sidechaincompress: voice triggers ducking on the music bed so music swells naturally in pauses!
     aFilter = [
       `[${voIdx}:a]aresample=48000,aformat=channel_layouts=stereo,asplit=2[vo_main][vo_sc]`,
@@ -714,7 +807,8 @@ export async function assembleStudioProjectCore(db, mediaDir, { projectId, regen
       voicePath,
       "-i",
       sfxTrackPath,
-      ...(musicPath && fs.existsSync(musicPath) ? ["-i", musicPath] : []),
+      ...(hasMusic ? ["-i", musicPath] : []),
+      ...(pipIdx >= 0 ? ["-i", pipClipPath] : []),
       "-filter_complex",
       `${vFilters.join(";")};${aFilter}`,
       "-map",
@@ -743,7 +837,7 @@ export async function assembleStudioProjectCore(db, mediaDir, { projectId, regen
   );
 
   // Clean up temporary per-shot clip files (keep reusable stills, voice, music, and final master MP4!)
-  for (const tmp of [...clipPaths, sfxTrackPath]) {
+  for (const tmp of [...clipPaths, sfxTrackPath, pipClipPath].filter(Boolean)) {
     try {
       fs.unlinkSync(tmp);
     } catch {
@@ -767,7 +861,10 @@ export async function assembleStudioProjectCore(db, mediaDir, { projectId, regen
       width: geom.outW,
       height: geom.outH,
       ebur128: lufs,
-      sidechain_ducking: Boolean(musicPath),
+      sidechain_ducking: hasMusic,
+      music_source: musicSource,
+      transition: validTransition,
+      avatar_pip: usePip ? `${avatarPip} (${avatarRig})` : "off",
       sfx_cuts: shotCount,
       look_name: look.name,
       caption_style: project.caption_style,

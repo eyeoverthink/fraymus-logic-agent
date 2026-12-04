@@ -17,6 +17,7 @@ export * from "./studioProjects.js";
 export * from "./creativeSuite.js";
 export * from "./glyphsmith.js";
 export * from "./fraymusBand.js";
+export * from "./avatarEngine.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

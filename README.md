@@ -1,12 +1,25 @@
-# FRAYMUS Logic Agent (`v2.8.0`)
+# FRAYMUS Logic Agent (`v2.9.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**100% sovereign local AI creative & engineering workstation: LooseScrew 60FPS Pixel Avatar Broadcast Deck (Fraymus Portal horizon + 4D Tesseract + 64-band WebAudio FFT + live WebM recorder), Fraymus-Band autonomous listening-clock procedural groove engine (30ms room entrainment → 44.1kHz stereo 16-bit PCM WAV), GlyphSmith invisible Ed25519 Unicode Variation-Selector emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit shot-by-shot video deconstructor, Pro Interactive Video Studio (SDXL 1.0 + Animagine XL 4.0 + Wan 2.2 TI2V 5B + ACE-Step 1.5 Turbo + sidechain-ducked `-14 LUFS` mastering), PhotoCraft Canvas editor, `<shaped-player>` transparent floating H.264 WebGL exporter, REA evidence-backed teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
+**100% sovereign local AI creative & engineering workstation: Sovereign Avatar Animation & 7-Shape Viseme Lip-Sync Broadcast Studio (4 animated rigs including RTX AI Portrait Rig, 5 mood states, 4 live stages, Microsoft Neural Voiceover lip-sync, and 1-click 30fps H.264 MP4 export with `-14 LUFS` sidechain-ducked grooves & karaoke captions), Pro Interactive Video Studio with 8 FFmpeg `xfade` cinema transitions, 8 camera motion curves, Fraymus-Band groove beds, and circular lip-synced Avatar Host PiP compositing, Fraymus-Band listening-clock groove engine, GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
 
 Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+
+---
+
+## Sovereign Avatar Animation, 7-Viseme Lip-Sync & Pro Video Compositor (`v2.9.0`)
+
+### 1. Pro Video Studio Broadcast Compositor — 8 Cinema `xfade` Transitions, Groove Beds & Lip-Synced Avatar PiP
+![Pro Video Studio Broadcast Compositor & Avatar PiP](docs/screenshots/23-pro-studio-compositor-pip.png)
+
+### 2. Multi-Rig Avatar Studio — 4 Animated Rigs, 5 Moods, 4 Live Stages & Real Neural Viseme Lip-Sync (`60FPS`)
+![Sovereign Avatar Studio Multi-Rig Viseme Lip-Sync](docs/screenshots/24-avatar-studio-rigs-visemes.png)
+
+### 3. Real 30fps Avatar Broadcast MP4 Proof (`1280×720`, 65 Viseme Keys, Gold Karaoke Captions, Sidechain-Ducked `-15.8 LUFS`)
+![Real 30fps Avatar Broadcast MP4 Filmstrip](docs/screenshots/25-avatar-broadcast-mp4-filmstrip.png)
 
 ---
 
@@ -218,7 +231,10 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`2.8.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`2.9.0`), active provider, and SVA-Gate `fx_id` |
+| `POST /api/media/avatar/speak` | Synthesize Microsoft Neural Voiceover MP3 + exact WordBoundary 7-shape Viseme timeline |
+| `POST /api/media/avatar/portrait` | Generate 1-click AI Studio Host Portrait (RTX SDXL / Animagine XL or free cascade) for the AI Portrait Rig |
+| `POST /api/media/avatar/render` | Render deterministic 30fps Avatar Broadcast MP4 (`16:9`/`9:16`/`1:1`, visemes, Fraymus-Band bed, `-14 LUFS`) |
 | `POST /api/media/glyphsmith/stamp` | Sign an Ed25519 ownership seal and hide it invisibly inside one emoji (`U+FE00..FE0F` / `U+E0100..E01EF`) |
 | `POST /api/media/glyphsmith/verify` | Extract hidden GlyphSmith variation selectors from any pasted caption and verify Ed25519 offline |
 | `POST /api/media/band/jam` | Run Fraymus-Band 4-musician listening-clock entrainment jam (`30ms` room) → 44.1kHz 16-bit stereo PCM WAV |

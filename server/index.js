@@ -34,8 +34,12 @@ import {
   analyzeVideoWithHypit,
   ASPECT_GEOMETRY,
   assembleStudioProjectCore,
+  AVATAR_EMOTIONS,
+  AVATAR_RIGS,
+  AVATAR_STAGES,
   BAND_LESSONS,
   buildCantorArrangement,
+  CAMERA_MOTIONS,
   CAPTION_STYLES,
   CINEMA_LOOK_PRESETS,
   composeHyperFramesPackage,
@@ -47,6 +51,7 @@ import {
   exportShapedAlphaVideo,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
+  generateAvatarPortrait,
   getCreatorDna,
   hydrateProject,
   HYPERFRAMES_PRESETS,
@@ -56,6 +61,7 @@ import {
   produceRealStoryShort,
   produceRealWan22Cinema,
   renderAllStudioShotsCore,
+  renderAvatarBroadcastMp4,
   renderStudioShotCore,
   runForgePitchArena,
   runFraymusBandSession,
@@ -66,8 +72,10 @@ import {
   SHAPED_MASK_PRESETS,
   stampProvenanceGlyph,
   subscribeProjectProgress,
+  synthesizeAvatarSpeech,
   uploadStudioShotImageCore,
   verifyProvenanceGlyph,
+  VIDEO_TRANSITIONS,
   VOICE_PRESETS,
 } from "./media/index.js";
 
@@ -376,7 +384,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.8.0",
+          version: "2.9.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -698,7 +706,7 @@ export function createAppServer({
           return sendJson(res, 200, { items: db.listIntelligenceArtifacts({ stack_type, limit }) });
         }
 
-        // Media Forge & Pro Interactive Studio (v2.7.0)
+        // Media Forge & Pro Interactive Studio (v2.9.0)
         if (method === "GET" && pathname === "/api/media/capabilities") {
           const comfy = await probeComfyUI();
           return sendJson(res, 200, {
@@ -709,6 +717,11 @@ export function createAppServer({
             look_presets: CINEMA_LOOK_PRESETS,
             aspect_geometry: ASPECT_GEOMETRY,
             caption_styles: CAPTION_STYLES,
+            video_transitions: VIDEO_TRANSITIONS,
+            camera_motions: CAMERA_MOTIONS,
+            avatar_rigs: AVATAR_RIGS,
+            avatar_emotions: AVATAR_EMOTIONS,
+            avatar_stages: AVATAR_STAGES,
             shaped_presets: SHAPED_MASK_PRESETS,
             band_lessons: BAND_LESSONS,
             node_registry: FREE_NODE_REGISTRY,
@@ -834,6 +847,42 @@ export function createAppServer({
           return sendJson(res, 201, session);
         }
 
+        // Sovereign Avatar Animation & Lip-Sync Broadcast Studio (v2.9.0)
+        if (method === "POST" && pathname === "/api/media/avatar/speak") {
+          const body = await readJsonBody(req);
+          const speech = synthesizeAvatarSpeech(mediaDir, {
+            text: body?.text || "Welcome to FRAYMUS Sovereign Studio.",
+            voice: body?.voice || "en-US-AndrewMultilingualNeural",
+            rate: body?.rate || "+3%",
+          });
+          return sendJson(res, 200, speech);
+        }
+        if (method === "POST" && pathname === "/api/media/avatar/portrait") {
+          const body = await readJsonBody(req);
+          const portrait = await generateAvatarPortrait(mediaDir, {
+            prompt: body?.prompt || "",
+            style: body?.style || "cyber-portrait",
+            offlineOnly: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, portrait);
+        }
+        if (method === "POST" && pathname === "/api/media/avatar/render") {
+          const body = await readJsonBody(req);
+          const rendered = await renderAvatarBroadcastMp4(db, mediaDir, {
+            title: body?.title || "FRAYMUS Avatar Broadcast",
+            script: body?.script || body?.text || "Welcome to FRAYMUS Sovereign Studio.",
+            rig: body?.rig || "cyber-host",
+            emotion: body?.emotion || "neutral",
+            stage: body?.stage || "fraymus-portal",
+            aspect: body?.aspect || "16:9",
+            voice: body?.voice || "en-US-AndrewMultilingualNeural",
+            caption_style: body?.caption_style ?? "gold-karaoke",
+            band_lesson: body?.band_lesson ?? "shuffle",
+            portrait_url: body?.portrait_url || "",
+          });
+          return sendJson(res, 201, rendered);
+        }
+
         // Pro Studio Interactive Projects + Live SSE Progress Stream
         if (method === "GET" && pathname === "/api/media/projects") {
           const items = db.listStudioProjects({ limit: 30 }).map(hydrateProject);
@@ -919,6 +968,11 @@ export function createAppServer({
           const result = await assembleStudioProjectCore(db, mediaDir, {
             projectId,
             regenerateMusic: Boolean(body?.regenerate_music),
+            transition: body?.transition || "fade",
+            musicSource: body?.music_source || "ace-step",
+            avatarPip: body?.avatar_pip || "off",
+            avatarRig: body?.avatar_rig || "cyber-host",
+            avatarEmotion: body?.avatar_emotion || "neutral",
           });
           return sendJson(res, 200, result);
         }

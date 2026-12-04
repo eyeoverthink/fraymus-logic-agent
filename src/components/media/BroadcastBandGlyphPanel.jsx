@@ -4,6 +4,7 @@ import {
   Copy,
   Disc3,
   Download,
+  Film,
   KeyRound,
   Loader2,
   Music,
@@ -13,10 +14,20 @@ import {
   Sparkles,
   Square,
   Upload,
+  UserCheck,
   Volume2,
+  Wand2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import {
+  AVATAR_EMOTIONS,
+  AVATAR_RIGS,
+  AVATAR_STAGES,
+  drawAvatarRig,
+  drawBroadcastStage,
+  sampleVisemeAtTime,
+} from "@/lib/avatarRig";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,26 +37,8 @@ import { cn } from "@/lib/utils";
 
 const EMOJIS = ["🎬", "⚡", "🔐", "🎵", "🔥", "👁️"];
 
-// 4D Tesseract vertices & edges for LooseScrew 60FPS Broadcast Deck
-const TESS_VERTS = [];
-for (let i = 0; i < 16; i++) {
-  TESS_VERTS.push([
-    i & 1 ? 1 : -1,
-    i & 2 ? 1 : -1,
-    i & 4 ? 1 : -1,
-    i & 8 ? 1 : -1,
-  ]);
-}
-const TESS_EDGES = [];
-for (let i = 0; i < 16; i++) {
-  for (let j = i + 1; j < 16; j++) {
-    const diff = i ^ j;
-    if (diff && (diff & (diff - 1)) === 0) TESS_EDGES.push([i, j]);
-  }
-}
-
 export default function BroadcastBandGlyphPanel({ capabilities }) {
-  // 1. LooseScrew 60FPS Broadcast Deck state
+  // 1. Sovereign Avatar Animation & LooseScrew 60FPS Broadcast Deck state (v2.9.0)
   const canvasRef = useRef(null);
   const audioElRef = useRef(null);
   const audioCtxRef = useRef(null);
@@ -53,15 +46,29 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
   const mediaRecorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
   const customAvatarImgRef = useRef(null);
+  const visemesRef = useRef([]);
+
+  const [avatarRig, setAvatarRig] = useState("cyber-host");
+  const [avatarEmotion, setAvatarEmotion] = useState("neutral");
+  const [avatarStage, setAvatarStage] = useState("fraymus-portal");
+  const [avatarVoice, setAvatarVoice] = useState("en-US-AndrewMultilingualNeural");
+  const [avatarAspect, setAvatarAspect] = useState("16:9");
+  const [avatarBandBed, setAvatarBandBed] = useState("shuffle");
+  const [avatarCaptionStyle, setAvatarCaptionStyle] = useState("gold-karaoke");
+  const [portraitUrl, setPortraitUrl] = useState("");
+  const [generatingPortrait, setGeneratingPortrait] = useState(false);
 
   const [deckAudioUrl, setDeckAudioUrl] = useState("");
-  const [deckLabel, setDeckLabel] = useState("LOOSESCREW // EYEOVERTHINK 60FPS BROADCAST");
-  const [deckSpeaking, setDeckSpeaking] = useState(false);
+  const [deckLabel, setDeckLabel] = useState("LOOSESCREW // SOVEREIGN AVATAR STUDIO v2.9");
   const [broadcastLine, setBroadcastLine] = useState(
-    "Welcome to looseScrew on FRAYMUS Studio. Local GPU cinema, live listening-clock grooves, and Ed25519 verified receipts."
+    "Welcome to FRAYMUS Sovereign Studio. Multi-rig viseme lip-sync, listening-clock grooves, and broadcast-mastered cinema running 100 percent locally."
   );
+  const [speakingNeural, setSpeakingNeural] = useState(false);
+  const [visemeCount, setVisemeCount] = useState(0);
   const [recording, setRecording] = useState(false);
   const [recordedWebmUrl, setRecordedWebmUrl] = useState("");
+  const [renderingMp4, setRenderingMp4] = useState(false);
+  const [renderedAvatarMp4, setRenderedAvatarMp4] = useState(null);
 
   // 2. Fraymus-Band state
   const [lessonId, setLessonId] = useState("shuffle");
@@ -82,6 +89,14 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
   const [verifying, setVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState(null);
 
+  const voicePresets = capabilities?.voice_presets || [
+    { id: "en-US-AndrewMultilingualNeural", label: "Andrew · Documentary Male (Warm)" },
+    { id: "en-US-AvaMultilingualNeural", label: "Ava · Editorial Female (Crisp)" },
+    { id: "en-US-BrianMultilingualNeural", label: "Brian · Deep Storyteller" },
+    { id: "en-US-EmmaMultilingualNeural", label: "Emma · Modern Tech Host" },
+    { id: "en-GB-RyanNeural", label: "Ryan · British Cinema Narrator" },
+  ];
+
   const bandLessons = capabilities?.band_lessons || [
     { id: "shuffle", name: "Shuffle Pocket (92 BPM)", tempo: 92, description: "Triplet swing groove ('p.nn.np.nn.n')." },
     { id: "laid-back", name: "Laid-Back Neo-Soul (84 BPM)", tempo: 84, description: "Behind-the-beat pocket." },
@@ -89,7 +104,6 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     { id: "first", name: "First Studio Groove (100 BPM)", tempo: 100, description: "Balanced 4-bar studio pocket." },
   ];
 
-  // Connect HTMLAudioElement to WebAudio 64-band FFT Analyser
   function ensureAudioAnalyser() {
     const audioEl = audioElRef.current;
     if (!audioEl) return;
@@ -98,8 +112,8 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
       const ctx = new Ctx();
       const src = ctx.createMediaElementSource(audioEl);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 128; // 64 frequency bins
-      analyser.smoothingTimeConstant = 0.8;
+      analyser.fftSize = 128;
+      analyser.smoothingTimeConstant = 0.78;
       src.connect(analyser);
       analyser.connect(ctx.destination);
       audioCtxRef.current = ctx;
@@ -110,7 +124,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     }
   }
 
-  // 60FPS LooseScrew Canvas Render Loop (Portal Horizon + 4D Tesseract + Pixel Avatar + 64-band FFT)
+  // 60FPS Multi-Rig Avatar & Stage Canvas Render Loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -121,196 +135,182 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
     let raf = 0;
     const t0 = performance.now();
 
-    function drawPixelAvatar(cx, cy, mouthOpen, blink, energy) {
-      if (customAvatarImgRef.current) {
-        const img = customAvatarImgRef.current;
-        const size = 148 + energy * 10;
-        ctx.save();
-        ctx.shadowColor = "#00f3ff";
-        ctx.shadowBlur = 18 + energy * 20;
-        ctx.beginPath();
-        ctx.arc(cx, cy, size / 2, 0, Math.PI * 2);
-        ctx.clip();
-        ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
-        ctx.restore();
-        return;
-      }
-
-      const px = 8; // crisp pixel block size
-      const ox = Math.round(cx - 8 * px);
-      const oy = Math.round(cy - 8 * px);
-
-      // Cyan neon rim aura
-      ctx.save();
-      ctx.shadowColor = "#00f3ff";
-      ctx.shadowBlur = 22 + energy * 24;
-
-      // Green tactical cap (LooseScrew signature --green-hat: #2d3e2e)
-      ctx.fillStyle = "#2d3e2e";
-      ctx.fillRect(ox + 2 * px, oy + 0 * px, 12 * px, 4 * px);
-      ctx.fillRect(ox + 1 * px, oy + 3 * px, 15 * px, 2 * px);
-      // Amber screw emblem on cap
-      ctx.fillStyle = "#ffb800";
-      ctx.fillRect(ox + 7 * px, oy + 1 * px, 2 * px, 2 * px);
-
-      // Head silhouette with neon cyan rim
-      ctx.fillStyle = "#121822";
-      ctx.fillRect(ox + 3 * px, oy + 5 * px, 10 * px, 9 * px);
-      ctx.strokeStyle = "#00f3ff";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(ox + 3 * px, oy + 5 * px, 10 * px, 9 * px);
-
-      // Cyan glowing visor eyes (with periodic blink)
-      ctx.fillStyle = "#00f3ff";
-      const eyeH = blink ? 2 : 2 * px;
-      ctx.fillRect(ox + 4.5 * px, oy + 7.5 * px, 2.5 * px, eyeH);
-      ctx.fillRect(ox + 9 * px, oy + 7.5 * px, 2.5 * px, eyeH);
-
-      // Audio-reactive mouth sync
-      const mh = Math.max(3, Math.round(mouthOpen * 2.4 * px));
-      ctx.fillStyle = mouthOpen > 0.35 ? "#ff2a6d" : "#00f3ff";
-      ctx.fillRect(ox + 5.5 * px, oy + 11 * px, 5 * px, mh);
-
-      // Shoulders
-      ctx.fillStyle = "#0c1017";
-      ctx.fillRect(ox + 1 * px, oy + 14 * px, 14 * px, 3 * px);
-      ctx.strokeStyle = "rgba(0,243,255,0.55)";
-      ctx.strokeRect(ox + 1 * px, oy + 14 * px, 14 * px, 3 * px);
-      ctx.restore();
-    }
+    const activeEmo = AVATAR_EMOTIONS.find((e) => e.id === avatarEmotion) || AVATAR_EMOTIONS[0];
 
     function frame(now) {
       raf = requestAnimationFrame(frame);
       const t = (now - t0) / 1000;
+      const audioEl = audioElRef.current;
+      const isPlaying = Boolean(audioEl && !audioEl.paused && audioEl.duration > 0);
 
-      // Sample live WebAudio FFT or animate subtle idle pulse
       let energy = 0;
-      if (analyserRef.current && audioElRef.current && !audioElRef.current.paused) {
+      let viseme = { shape: "SIL", open: 0, wide: 0.5, round: 0, emphasis: 0 };
+
+      if (isPlaying && visemesRef.current.length > 0) {
+        viseme = sampleVisemeAtTime(visemesRef.current, audioEl.currentTime);
+      }
+
+      if (analyserRef.current && isPlaying) {
         analyserRef.current.getByteFrequencyData(freqData);
         let sum = 0;
         for (let i = 0; i < 64; i++) sum += freqData[i];
         energy = sum / (64 * 255);
+      } else if (isPlaying) {
+        energy = viseme.shape === "SIL" ? 0.18 : 0.28 + viseme.open * 0.55;
+        for (let i = 0; i < 64; i++) {
+          freqData[i] = Math.round(energy * 210 * (1 - i / 78) * (0.5 + 0.5 * Math.abs(Math.sin(t * 10 + i * 0.35))));
+        }
       } else {
         for (let i = 0; i < 64; i++) {
-          const wave = Math.abs(Math.sin(t * 2.8 + i * 0.22)) * (deckSpeaking ? 175 : 52);
+          const wave = Math.abs(Math.sin(t * 2.6 + i * 0.22)) * 56;
           freqData[i] = Math.round(wave * (1 - i / 84));
         }
-        energy = deckSpeaking ? 0.35 + 0.35 * Math.abs(Math.sin(t * 11)) : 0.14;
+        energy = 0.14;
       }
 
-      // Void backdrop
-      ctx.fillStyle = "#05070a";
-      ctx.fillRect(0, 0, W, H);
-
-      // Subtle cyan/amber portal glow
-      const bgGrad = ctx.createRadialGradient(W / 2, H * 0.44, 20, W / 2, H * 0.44, W * 0.55);
-      bgGrad.addColorStop(0, "rgba(0, 243, 255, 0.16)");
-      bgGrad.addColorStop(0.55, "rgba(45, 62, 46, 0.12)");
-      bgGrad.addColorStop(1, "#05070a");
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Fraymus Portal Perspective Horizon Grid
-      const horizonY = H * 0.54;
-      ctx.strokeStyle = "rgba(0, 243, 255, 0.22)";
-      ctx.lineWidth = 1;
-      for (let i = -8; i <= 8; i++) {
-        ctx.beginPath();
-        ctx.moveTo(W / 2 + i * 24, horizonY);
-        ctx.lineTo(W / 2 + i * 165, H);
-        ctx.stroke();
-      }
-      for (let r = 0; r < 9; r++) {
-        const p = ((r / 9 + t * 0.35) % 1);
-        const y = horizonY + Math.pow(p, 1.9) * (H - horizonY);
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
-      }
-
-      // Rotating 4D Tesseract Wireframe Projection (behind Avatar)
-      const a1 = t * 0.65;
-      const a2 = t * 0.42;
-      const cos1 = Math.cos(a1), sin1 = Math.sin(a1);
-      const cos2 = Math.cos(a2), sin2 = Math.sin(a2);
-      const projected = TESS_VERTS.map(([x, y, z, w]) => {
-        // Rotate XW and YZ planes
-        const x1 = x * cos1 - w * sin1;
-        const w1 = x * sin1 + w * cos1;
-        const y1 = y * cos2 - z * sin2;
-        const z1 = y * sin2 + z * cos2;
-        const d4 = 2.6 / (3.4 - w1);
-        const px3 = x1 * d4;
-        const py3 = y1 * d4;
-        const pz3 = z1 * d4;
-        const d3 = (135 + energy * 45) / (3.6 - pz3);
-        return [W * 0.23 + px3 * d3, H * 0.42 + py3 * d3];
+      // 1. Animated Stage Backdrop
+      drawBroadcastStage(ctx, W, H, t, {
+        stage: avatarStage,
+        energy,
+        accent: activeEmo.accent,
       });
-      ctx.strokeStyle = "rgba(255, 184, 0, 0.48)";
-      ctx.lineWidth = 1.4;
-      for (const [u, v] of TESS_EDGES) {
-        ctx.beginPath();
-        ctx.moveTo(projected[u][0], projected[u][1]);
-        ctx.lineTo(projected[v][0], projected[v][1]);
-        ctx.stroke();
-      }
 
-      // Pixel Avatar Host (center-right)
-      const blink = Math.sin(t * 1.4) > 0.96;
-      const mouthOpen = Math.min(1, energy * 2.1);
-      drawPixelAvatar(W * 0.62, H * 0.42, mouthOpen, blink, energy);
+      // 2. Articulated Avatar Rig (Cyber-Host / Holo-Oracle / Retro-8 / AI Portrait)
+      const avatarX = avatarStage === "chroma-alpha" ? W * 0.5 : W * 0.64;
+      drawAvatarRig(ctx, {
+        rig: avatarRig,
+        emotion: avatarEmotion,
+        cx: avatarX,
+        cy: H * 0.44,
+        scale: 1.08,
+        t,
+        energy,
+        viseme,
+        customImage: customAvatarImgRef.current,
+      });
 
-      // 64-Band FFT Spectrum Analyzer along bottom
+      // 3. 64-Band WebAudio FFT Spectrum Analyzer
       const barW = W / 64;
       for (let i = 0; i < 64; i++) {
         const val = freqData[i] / 255;
-        const bh = Math.max(3, val * (H * 0.28));
-        ctx.fillStyle = i < 20 ? "#00f3ff" : i < 44 ? "#ffb800" : "#ff2a6d";
+        const bh = Math.max(3, val * (H * 0.25));
+        ctx.fillStyle = i < 20 ? activeEmo.accent : i < 44 ? "#ffb800" : "#ff2a6d";
         ctx.fillRect(i * barW + 1, H - bh - 12, Math.max(2, barW - 2.5), bh);
       }
 
-      // HUD Top Overlay
-      ctx.fillStyle = "rgba(5, 7, 10, 0.72)";
-      ctx.fillRect(16, 14, W - 32, 30);
-      ctx.strokeStyle = "rgba(0, 243, 255, 0.35)";
-      ctx.strokeRect(16, 14, W - 32, 30);
-      ctx.fillStyle = "#00f3ff";
+      // 4. Broadcast HUD Header Bar
+      ctx.fillStyle = "rgba(5, 7, 12, 0.78)";
+      ctx.fillRect(16, 14, W - 32, 32);
+      ctx.strokeStyle = `${activeEmo.accent}55`;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(16, 14, W - 32, 32);
+      ctx.fillStyle = activeEmo.accent;
       ctx.font = "bold 12px Consolas, monospace";
-      ctx.fillText(deckLabel.slice(0, 56), 28, 33);
+      ctx.fillText(deckLabel.slice(0, 56), 28, 34);
+
+      const statusText = recording
+        ? "● REC 60FPS"
+        : `60FPS · ${avatarRig.toUpperCase()} · ${viseme.shape}`;
       ctx.fillStyle = recording ? "#ff2a6d" : "#ffb800";
-      ctx.fillText(recording ? "● REC 60FPS" : "60FPS LIVE DECK", W - 132, 33);
+      ctx.fillText(statusText, W - Math.max(195, statusText.length * 7.6 + 24), 34);
     }
 
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [deckLabel, deckSpeaking, recording]);
+  }, [avatarRig, avatarEmotion, avatarStage, deckLabel, recording]);
 
-  function handleSpeakHost() {
-    if (!("speechSynthesis" in window)) {
-      toast.error("Browser speech synthesis not supported");
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(broadcastLine);
-    utter.onstart = () => setDeckSpeaking(true);
-    utter.onend = () => setDeckSpeaking(false);
-    utter.onerror = () => setDeckSpeaking(false);
-    window.speechSynthesis.speak(utter);
+  function loadImageOntoRig(src) {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      customAvatarImgRef.current = img;
+      setAvatarRig("ai-portrait");
+    };
+    img.src = src;
   }
 
   function handleCustomAvatar(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        customAvatarImgRef.current = img;
-        toast.success("Custom PNG avatar loaded onto LooseScrew 60FPS Deck");
-      };
-      img.src = String(reader.result || "");
+      loadImageOntoRig(String(reader.result || ""));
+      toast.success("Loaded custom PNG onto AI Portrait Avatar Rig");
     };
     reader.readAsDataURL(file);
+  }
+
+  async function handleGenerateAiPortrait() {
+    setGeneratingPortrait(true);
+    try {
+      const res = await api.generateAvatarPortrait({
+        prompt: "sovereign creative studio host in dark tactical cap and sleek headphones, neon cyan rim light, warm studio bokeh",
+        style: "cyber-portrait",
+      });
+      setPortraitUrl(res.portrait_url);
+      loadImageOntoRig(res.portrait_url);
+      toast.success(`Generated AI Host Portrait (${res.provider}) and activated AI Portrait Rig!`);
+    } catch (err) {
+      toast.error(err?.message || "AI Portrait generation failed");
+    } finally {
+      setGeneratingPortrait(false);
+    }
+  }
+
+  async function handleSpeakNeuralLipSync() {
+    if (!broadcastLine.trim()) {
+      toast.error("Enter a host script line first");
+      return;
+    }
+    setSpeakingNeural(true);
+    try {
+      const res = await api.speakAvatar({
+        text: broadcastLine.trim(),
+        voice: avatarVoice,
+      });
+      visemesRef.current = res.visemes || [];
+      setVisemeCount(res.viseme_count || 0);
+      setDeckAudioUrl(res.audio_url);
+      setDeckLabel(`LOOSESCREW // NEURAL LIP-SYNC (${res.viseme_count} VISEMES)`);
+      setTimeout(() => {
+        ensureAudioAnalyser();
+        audioElRef.current?.play().catch(() => {});
+      }, 120);
+      toast.success(`Synthesized neural voiceover (${res.duration_sec}s · ${res.viseme_count} viseme keyframes)!`);
+    } catch (err) {
+      toast.error(err?.message || "Neural lip-sync synthesis failed");
+    } finally {
+      setSpeakingNeural(false);
+    }
+  }
+
+  async function handleRenderAvatarMp4() {
+    if (!broadcastLine.trim()) {
+      toast.error("Enter a host script line to render");
+      return;
+    }
+    setRenderingMp4(true);
+    try {
+      const res = await api.renderAvatarVideo({
+        title: deckLabel.replace(/^LOOSESCREW\s*\/\/\s*/i, "") || "Sovereign Avatar Broadcast",
+        script: broadcastLine.trim(),
+        rig: avatarRig,
+        emotion: avatarEmotion,
+        stage: avatarStage,
+        aspect: avatarAspect,
+        voice: avatarVoice,
+        caption_style: avatarCaptionStyle,
+        band_lesson: avatarBandBed,
+        portrait_url: portraitUrl,
+      });
+      setRenderedAvatarMp4(res);
+      toast.success(
+        `Rendered 30fps Avatar Broadcast MP4 (${res.width}×${res.height} · ${res.ebur128?.integrated_lufs ?? -14} LUFS)!`
+      );
+    } catch (err) {
+      toast.error(err?.message || "Avatar MP4 render failed");
+    } finally {
+      setRenderingMp4(false);
+    }
   }
 
   function handleToggleRecord() {
@@ -361,6 +361,7 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
   }
 
   function sendBandToDeck(url, name) {
+    visemesRef.current = [];
     setDeckAudioUrl(url);
     setDeckLabel(`LOOSESCREW // FRAYMUS-BAND: ${name.toUpperCase()}`);
     setTimeout(() => {
@@ -408,19 +409,33 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
 
   return (
     <div className="space-y-5">
-      {/* 1. LOOSESCREW 60FPS PIXEL AVATAR BROADCAST DECK */}
+      {/* 1. SOVEREIGN AVATAR ANIMATION & LOOSESCREW 60FPS BROADCAST STUDIO (v2.9.0) */}
       <Card className="border-cyan-500/35 bg-[#070a10] text-slate-100">
         <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="text-base flex items-center gap-2 text-cyan-300">
               <Radio className="w-4 h-4 text-cyan-400" />
-              looseScrew // 60FPS Pixel Avatar Broadcast Deck
+              Sovereign Avatar Animation &amp; looseScrew 60FPS Broadcast Studio
+              <Badge variant="outline" className="text-[10px] font-mono border-cyan-500/40 text-cyan-300">
+                v2.9 · 7-Viseme Lip-Sync
+              </Badge>
             </CardTitle>
             <CardDescription className="text-xs text-slate-400">
-              Abstracted from <strong>looseScrew</strong>: 60FPS Fraymus Portal horizon, rotating 4D Tesseract wireframe, audio-reactive Pixel Avatar Host, 64-band WebAudio FFT spectrum &amp; live WebM broadcast recorder.
+              4 animated avatar rigs, 5 emotion states, 4 live broadcast stages, Microsoft Neural Voiceover + exact WordBoundary viseme lip-sync, 1-click AI Host Portrait, and deterministic 30fps H.264 MP4 export.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={generatingPortrait}
+              onClick={handleGenerateAiPortrait}
+              className="gap-1.5 text-xs border-amber-500/40 bg-amber-950/30 text-amber-200 hover:bg-amber-900/40"
+            >
+              {generatingPortrait ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+              AI Host Portrait
+            </Button>
             <label className="inline-flex items-center gap-1.5 rounded-md border border-cyan-500/40 bg-cyan-950/40 px-2.5 py-1.5 text-[11px] font-medium text-cyan-200 cursor-pointer hover:bg-cyan-900/50">
               <Upload className="w-3.5 h-3.5" />
               PNG Avatar
@@ -434,11 +449,80 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
               className="gap-1.5 text-xs"
             >
               {recording ? <Square className="w-3.5 h-3.5" /> : <Disc3 className="w-3.5 h-3.5" />}
-              {recording ? "Stop Rec" : "Record 60FPS WebM"}
+              {recording ? "Stop Rec" : "Rec 60FPS WebM"}
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="space-y-3">
+
+        <CardContent className="space-y-3.5">
+          {/* Rig Selector Grid */}
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {AVATAR_RIGS.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setAvatarRig(r.id)}
+                className={cn(
+                  "rounded-lg border p-2 text-left transition-all",
+                  avatarRig === r.id
+                    ? "border-cyan-400 bg-cyan-950/50 ring-1 ring-cyan-400/70"
+                    : "border-slate-800 bg-slate-950/70 hover:border-slate-600"
+                )}
+              >
+                <div className="text-xs font-semibold text-cyan-100 flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-cyan-400" />
+                  {r.name}
+                </div>
+                <p className="text-[10px] text-slate-400 mt-0.5 leading-snug">{r.tagline}</p>
+              </button>
+            ))}
+          </div>
+
+          {/* Emotion + Stage Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono uppercase text-slate-400 mr-1">Mood:</span>
+              {AVATAR_EMOTIONS.map((e) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => setAvatarEmotion(e.id)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-full border font-medium transition-colors",
+                    avatarEmotion === e.id
+                      ? "border-cyan-400 bg-cyan-500/20 text-white"
+                      : "border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500"
+                  )}
+                >
+                  <span
+                    className="inline-block w-2 h-2 rounded-full mr-1.5"
+                    style={{ backgroundColor: e.accent }}
+                  />
+                  {e.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono uppercase text-slate-400 mr-1">Stage:</span>
+              {AVATAR_STAGES.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setAvatarStage(st.id)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-md border font-mono text-[10px] transition-colors",
+                    avatarStage === st.id
+                      ? "border-amber-400 bg-amber-500/20 text-amber-200"
+                      : "border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500"
+                  )}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 60FPS Live Canvas */}
           <canvas
             ref={canvasRef}
             width={960}
@@ -446,15 +530,77 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
             className="w-full rounded-lg border border-cyan-500/35 bg-[#05070a] shadow-[0_0_24px_rgba(0,243,255,0.12)]"
           />
 
-          <div className="grid gap-2.5 md:grid-cols-3 items-center">
-            <Input
-              value={broadcastLine}
-              onChange={(e) => setBroadcastLine(e.target.value)}
-              className="md:col-span-2 bg-slate-950 border-slate-700 text-slate-100 text-xs"
-              placeholder="Host line to speak with live mouth sync..."
-            />
-            <Button type="button" size="sm" onClick={handleSpeakHost} className="gap-1.5 bg-cyan-500 text-slate-950 hover:bg-cyan-400">
-              <Volume2 className="w-3.5 h-3.5" /> Speak on Deck
+          {/* Host Script + Neural Lip-Sync & MP4 Export Controls */}
+          <Textarea
+            value={broadcastLine}
+            onChange={(e) => setBroadcastLine(e.target.value)}
+            className="min-h-[64px] bg-slate-950 border-slate-700 text-slate-100 text-xs"
+            placeholder="Write host script for real Neural Voiceover + 7-shape Viseme Lip-Sync & 30fps MP4 Broadcast Export..."
+          />
+
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            <select
+              value={avatarVoice}
+              onChange={(e) => setAvatarVoice(e.target.value)}
+              className="h-9 rounded-md border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100"
+            >
+              {voicePresets.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+            <select
+              value={avatarAspect}
+              onChange={(e) => setAvatarAspect(e.target.value)}
+              className="h-9 rounded-md border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100"
+            >
+              <option value="16:9">16:9 Widescreen (1280×720)</option>
+              <option value="9:16">9:16 Vertical (720×1280)</option>
+              <option value="1:1">1:1 Square (720×720)</option>
+            </select>
+            <select
+              value={avatarBandBed}
+              onChange={(e) => setAvatarBandBed(e.target.value)}
+              className="h-9 rounded-md border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100"
+            >
+              <option value="shuffle">Bed: Fraymus-Band Shuffle</option>
+              <option value="laid-back">Bed: Fraymus-Band Neo-Soul</option>
+              <option value="on-top">Bed: Fraymus-Band Driving</option>
+              <option value="none">Bed: Voice Only (Clean)</option>
+            </select>
+            <select
+              value={avatarCaptionStyle}
+              onChange={(e) => setAvatarCaptionStyle(e.target.value)}
+              className="h-9 rounded-md border border-slate-700 bg-slate-950 px-2.5 text-xs text-slate-100"
+            >
+              <option value="gold-karaoke">Captions: Gold Pop Karaoke</option>
+              <option value="minimal-editorial">Captions: Minimal Editorial</option>
+              <option value="bold-box">Captions: Bold Social Box</option>
+              <option value="none">Captions: Off</option>
+            </select>
+          </div>
+
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={speakingNeural || renderingMp4}
+              onClick={handleSpeakNeuralLipSync}
+              className="gap-1.5 bg-cyan-500 text-slate-950 hover:bg-cyan-400 font-semibold"
+            >
+              {speakingNeural ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Volume2 className="w-3.5 h-3.5" />}
+              Speak Neural VO + Viseme Lip-Sync {visemeCount > 0 ? `(${visemeCount} keys)` : ""}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={renderingMp4 || speakingNeural}
+              onClick={handleRenderAvatarMp4}
+              className="gap-1.5 bg-amber-500 text-slate-950 hover:bg-amber-400 font-semibold"
+            >
+              {renderingMp4 ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Film className="w-3.5 h-3.5" />}
+              Render 30fps Avatar Broadcast MP4 (-14 LUFS)
             </Button>
           </div>
 
@@ -467,9 +613,41 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
             className="w-full h-9"
           />
 
+          {renderedAvatarMp4 && (
+            <div className="rounded-xl border border-amber-500/40 bg-slate-950/85 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 font-semibold text-amber-300">
+                  <Film className="w-4 h-4" />
+                  30fps Avatar Broadcast MP4 Ready
+                  <Badge variant="outline" className="font-mono text-[10px] border-cyan-500/40 text-cyan-200">
+                    {renderedAvatarMp4.width}×{renderedAvatarMp4.height} · {renderedAvatarMp4.viseme_count} visemes
+                  </Badge>
+                  {renderedAvatarMp4.ebur128?.integrated_lufs != null && (
+                    <Badge variant="outline" className="font-mono text-[10px] border-emerald-500/40 text-emerald-300">
+                      {renderedAvatarMp4.ebur128.integrated_lufs} LUFS
+                    </Badge>
+                  )}
+                </div>
+                <a
+                  href={renderedAvatarMp4.video_url}
+                  download
+                  className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-xs font-semibold text-slate-950 hover:bg-amber-400"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download MP4
+                </a>
+              </div>
+              <video
+                key={renderedAvatarMp4.video_url}
+                src={renderedAvatarMp4.video_url}
+                controls
+                className="mx-auto max-h-[380px] rounded-lg bg-black shadow-lg"
+              />
+            </div>
+          )}
+
           {recordedWebmUrl && (
             <div className="flex items-center justify-between rounded-md border border-cyan-500/35 bg-slate-900/70 px-3 py-2 text-xs">
-              <span className="text-cyan-200">60FPS Broadcast Clip ready</span>
+              <span className="text-cyan-200">60FPS Live Canvas Capture Ready</span>
               <a
                 href={recordedWebmUrl}
                 download="loosescrew-broadcast-60fps.webm"
@@ -596,7 +774,6 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 lg:grid-cols-2">
-          {/* Stamp column */}
           <div className="space-y-2.5 text-xs">
             <div className="font-semibold text-foreground">1. Stamp Signed Ownership Glyph</div>
             <div className="flex flex-wrap gap-1.5">
@@ -651,7 +828,6 @@ export default function BroadcastBandGlyphPanel({ capabilities }) {
             )}
           </div>
 
-          {/* Verify column */}
           <div className="space-y-2.5 text-xs">
             <div className="font-semibold text-foreground">2. Extract &amp; Verify Hidden Seal Offline</div>
             <Textarea
