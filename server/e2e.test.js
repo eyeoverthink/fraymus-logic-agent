@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "2.5.0");
+    assert.equal(health.data.version, "2.6.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,8 +260,62 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "2.5.0");
+    assert.equal(exp.data.version, "2.6.0");
     assert.ok(exp.data.media_jobs.length >= 4);
+
+    // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
+    assert.ok(Array.isArray(caps.data.look_presets) && caps.data.look_presets.some((p) => p.id === "editorial-anime"));
+    assert.ok(Array.isArray(caps.data.caption_styles) && caps.data.caption_styles.length === 4);
+    assert.ok(caps.data.aspect_geometry["16:9"] && caps.data.aspect_geometry["1:1"]);
+
+    const createdProj = await apiJson(srv.baseUrl, "/api/media/projects", {
+      method: "POST",
+      body: {
+        title: "E2E Studio Project",
+        script:
+          "Stop renting cloud apps every single month. With FRAYMUS Pro Studio you direct every shot, reroll any single frame, and assemble broadcast video on your own machine.",
+        look_id: "editorial-anime",
+        aspect: "16:9",
+        caption_style: "bold-box",
+        shot_count: 4,
+      },
+    });
+    assert.equal(createdProj.status, 201);
+    const projId = createdProj.data.project.id;
+    assert.equal(createdProj.data.project.shots.length, 4);
+    assert.equal(createdProj.data.project.look_id, "editorial-anime");
+    assert.equal(createdProj.data.project.aspect, "16:9");
+
+    // Upload a valid 1x1 PNG onto Shot 1 and verify magic-byte validation + HTTP 200 serving
+    const tinyPngB64 =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const upOk = await apiJson(srv.baseUrl, `/api/media/projects/${projId}/shots/1/upload`, {
+      method: "POST",
+      body: { data_url: tinyPngB64 },
+    });
+    assert.equal(upOk.status, 200);
+    assert.equal(upOk.data.shot.provider, "user-upload");
+    const upFileRes = await fetch(`${srv.baseUrl}${upOk.data.shot.image_url}`);
+    assert.equal(upFileRes.status, 200);
+
+    // Invalid upload payload rejected cleanly with HTTP 400
+    const upBad = await apiJson(srv.baseUrl, `/api/media/projects/${projId}/shots/1/upload`, {
+      method: "POST",
+      body: { data_url: "data:image/png;base64,bm90LWFuLWltYWdl" },
+    });
+    assert.equal(upBad.status, 400);
+
+    // Patch shot prompt & verify persistence in list
+    const patched = await apiJson(srv.baseUrl, `/api/media/projects/${projId}`, {
+      method: "PATCH",
+      body: { caption_style: "minimal-editorial" },
+    });
+    assert.equal(patched.status, 200);
+    assert.equal(patched.data.project.caption_style, "minimal-editorial");
+
+    const projList = await apiJson(srv.baseUrl, "/api/media/projects");
+    assert.equal(projList.status, 200);
+    assert.ok(projList.data.items.some((p) => p.id === projId));
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

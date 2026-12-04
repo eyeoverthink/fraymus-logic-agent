@@ -26,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MediaAssetCard from "@/components/media/MediaAssetCard";
 import CompareSlider from "@/components/media/CompareSlider";
+import ProVideoStudio from "@/components/media/ProVideoStudio";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -336,7 +337,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              Free-First Cascade · v2.5
+              Pro Studio · v2.6
             </Badge>
             {capabilities?.comfy_gpu?.online && (
               <Badge variant="outline" className="text-[10px] font-mono bg-stage-bg text-stage-fg border-stage-border/40">
@@ -372,8 +373,11 @@ export default function MediaForgePage() {
         </div>
       </header>
 
-      <Tabs defaultValue="kits" className="space-y-4">
+      <Tabs defaultValue="studio" className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
+          <TabsTrigger value="studio" className="text-xs gap-1.5">
+            <Film className="w-3.5 h-3.5" /> Pro Video Studio
+          </TabsTrigger>
           <TabsTrigger value="kits" className="text-xs gap-1.5">
             <Wand2 className="w-3.5 h-3.5" /> Media Kits
           </TabsTrigger>
@@ -390,6 +394,11 @@ export default function MediaForgePage() {
             <Music2 className="w-3.5 h-3.5" /> Cantor &amp; MCP Bridges
           </TabsTrigger>
         </TabsList>
+
+        {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}
+        <TabsContent value="studio" className="space-y-5">
+          <ProVideoStudio capabilities={capabilities} />
+        </TabsContent>
 
         {/* ================================================= TAB 1: MEDIA KITS */}
         <TabsContent value="kits" className="space-y-5">

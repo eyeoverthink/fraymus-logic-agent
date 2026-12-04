@@ -139,6 +139,28 @@ export const api = {
   produceHyperFrames30fps: (payload) => request("/api/media/produce/hyperframes", { method: "POST", body: payload }),
   produceAceStepMusic: (payload) => request("/api/media/produce/music", { method: "POST", body: payload }),
 
+  // Pro Interactive Video Studio Projects (v2.6.0)
+  listStudioProjects: () => request("/api/media/projects"),
+  createStudioProject: (payload) => request("/api/media/projects", { method: "POST", body: payload }),
+  updateStudioProject: (id, patch) =>
+    request(`/api/media/projects/${encodeURIComponent(id)}`, { method: "PATCH", body: patch }),
+  deleteStudioProject: (id) =>
+    request(`/api/media/projects/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  renderStudioShot: (id, shotIndex, payload = {}) =>
+    request(`/api/media/projects/${encodeURIComponent(id)}/shots/${shotIndex}/render`, {
+      method: "POST",
+      body: payload,
+    }),
+  uploadStudioShotImage: (id, shotIndex, dataUrl) =>
+    request(`/api/media/projects/${encodeURIComponent(id)}/shots/${shotIndex}/upload`, {
+      method: "POST",
+      body: { data_url: dataUrl },
+    }),
+  renderAllStudioShots: (id, payload = {}) =>
+    request(`/api/media/projects/${encodeURIComponent(id)}/render-all`, { method: "POST", body: payload }),
+  assembleStudioProject: (id, payload = {}) =>
+    request(`/api/media/projects/${encodeURIComponent(id)}/assemble`, { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

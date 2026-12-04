@@ -31,22 +31,32 @@ import {
 } from "./sva.js";
 import {
   analyzeGraphWithREA,
+  ASPECT_GEOMETRY,
+  assembleStudioProjectCore,
   buildCantorArrangement,
+  CAPTION_STYLES,
+  CINEMA_LOOK_PRESETS,
   composeHyperFramesPackage,
   DEFAULT_CAST,
   DEFAULT_ENHANCE_GRAPH,
   DEFAULT_RULES,
   detectMediaCapabilities,
+  draftStudioProjectCore,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
+  hydrateProject,
   HYPERFRAMES_PRESETS,
   MOTION_MODES,
   probeComfyUI,
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
+  renderAllStudioShotsCore,
+  renderStudioShotCore,
   runStoryShortsPlanner,
   runVisualDag,
+  subscribeProjectProgress,
+  uploadStudioShotImageCore,
   VOICE_PRESETS,
 } from "./media/index.js";
 
@@ -355,7 +365,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.5.0",
+          version: "2.6.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -677,7 +687,7 @@ export function createAppServer({
           return sendJson(res, 200, { items: db.listIntelligenceArtifacts({ stack_type, limit }) });
         }
 
-        // Media Forge & Design Studio (v2.5.0 — Real Local GPU Production + Multi-Shot Wan 2.2)
+        // Media Forge & Pro Interactive Studio (v2.6.0)
         if (method === "GET" && pathname === "/api/media/capabilities") {
           const comfy = await probeComfyUI();
           return sendJson(res, 200, {
@@ -685,12 +695,127 @@ export function createAppServer({
             comfy_gpu: comfy,
             voice_presets: VOICE_PRESETS,
             motion_modes: MOTION_MODES,
+            look_presets: CINEMA_LOOK_PRESETS,
+            aspect_geometry: ASPECT_GEOMETRY,
+            caption_styles: CAPTION_STYLES,
             node_registry: FREE_NODE_REGISTRY,
             default_graph: DEFAULT_ENHANCE_GRAPH,
             shorts_rules: DEFAULT_RULES,
             default_cast: DEFAULT_CAST,
             hyperframes_presets: HYPERFRAMES_PRESETS,
           });
+        }
+
+        // Pro Studio Interactive Projects + Live SSE Progress Stream
+        if (method === "GET" && pathname === "/api/media/projects") {
+          const items = db.listStudioProjects({ limit: 30 }).map(hydrateProject);
+          return sendJson(res, 200, { items });
+        }
+        if (method === "POST" && pathname === "/api/media/projects") {
+          const body = await readJsonBody(req);
+          if (!body?.script || String(body.script).trim().length < 20) {
+            return sendJson(res, 400, { error: "script must be at least 20 characters" });
+          }
+          const created = await draftStudioProjectCore(db, body);
+          return sendJson(res, 201, created);
+        }
+        const projEventsMatch = pathname.match(/^\/api\/media\/projects\/([^/]+)\/events$/);
+        if (method === "GET" && projEventsMatch) {
+          const projectId = decodeURIComponent(projEventsMatch[1]);
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          });
+          res.write(`data: ${JSON.stringify({ stage: "connected", project_id: projectId })}\n\n`);
+          const unsubscribe = subscribeProjectProgress(projectId, (ev) => {
+            try {
+              res.write(`data: ${JSON.stringify(ev)}\n\n`);
+            } catch {
+              // client closed
+            }
+          });
+          const keepAlive = setInterval(() => {
+            try {
+              res.write(": ping\n\n");
+            } catch {
+              // ignore
+            }
+          }, 15_000);
+          req.on("close", () => {
+            clearInterval(keepAlive);
+            unsubscribe();
+          });
+          return;
+        }
+        const projShotRenderMatch = pathname.match(/^\/api\/media\/projects\/([^/]+)\/shots\/(\d+)\/render$/);
+        if (method === "POST" && projShotRenderMatch) {
+          const projectId = decodeURIComponent(projShotRenderMatch[1]);
+          const shotIndex = Number(projShotRenderMatch[2]);
+          const body = await readJsonBody(req);
+          const result = await renderStudioShotCore(db, mediaDir, {
+            projectId,
+            shotIndex,
+            promptOverride: body?.prompt,
+            seedOverride: body?.seed,
+            animateWan22: Boolean(body?.animate_wan22),
+          });
+          return sendJson(res, 200, result);
+        }
+        const projShotUploadMatch = pathname.match(/^\/api\/media\/projects\/([^/]+)\/shots\/(\d+)\/upload$/);
+        if (method === "POST" && projShotUploadMatch) {
+          const projectId = decodeURIComponent(projShotUploadMatch[1]);
+          const shotIndex = Number(projShotUploadMatch[2]);
+          const body = await readJsonBody(req, 16_000_000);
+          const result = uploadStudioShotImageCore(db, mediaDir, {
+            projectId,
+            shotIndex,
+            dataUrl: body?.data_url,
+          });
+          return sendJson(res, 200, result);
+        }
+        const projRenderAllMatch = pathname.match(/^\/api\/media\/projects\/([^/]+)\/render-all$/);
+        if (method === "POST" && projRenderAllMatch) {
+          const projectId = decodeURIComponent(projRenderAllMatch[1]);
+          const body = await readJsonBody(req);
+          const result = await renderAllStudioShotsCore(db, mediaDir, {
+            projectId,
+            forceReroll: Boolean(body?.force_reroll),
+          });
+          return sendJson(res, 200, result);
+        }
+        const projAssembleMatch = pathname.match(/^\/api\/media\/projects\/([^/]+)\/assemble$/);
+        if (method === "POST" && projAssembleMatch) {
+          const projectId = decodeURIComponent(projAssembleMatch[1]);
+          const body = await readJsonBody(req);
+          const result = await assembleStudioProjectCore(db, mediaDir, {
+            projectId,
+            regenerateMusic: Boolean(body?.regenerate_music),
+          });
+          return sendJson(res, 200, result);
+        }
+        const projItemMatch = pathname.match(/^\/api\/media\/projects\/([^/]+)$/);
+        if (projItemMatch) {
+          const id = decodeURIComponent(projItemMatch[1]);
+          if (method === "GET") {
+            const p = db.getStudioProject(id);
+            if (!p) return sendJson(res, 404, { error: "Studio project not found" });
+            return sendJson(res, 200, { project: hydrateProject(p) });
+          }
+          if (method === "PATCH") {
+            const body = await readJsonBody(req);
+            const patch = { ...body };
+            if (Array.isArray(patch.shots)) {
+              patch.shots_json = JSON.stringify(patch.shots);
+              delete patch.shots;
+            }
+            const updated = db.updateStudioProject(id, patch);
+            if (!updated) return sendJson(res, 404, { error: "Studio project not found" });
+            return sendJson(res, 200, { project: hydrateProject(updated) });
+          }
+          if (method === "DELETE") {
+            return sendJson(res, 200, db.deleteStudioProject(id));
+          }
         }
         if (method === "POST" && pathname === "/api/media/produce/short") {
           const body = await readJsonBody(req);

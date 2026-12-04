@@ -1,12 +1,25 @@
-# FRAYMUS Logic Agent (`v2.5.0`)
+# FRAYMUS Logic Agent (`v2.6.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**100% sovereign local AI studio: auto-wire your local Ollama fleet across distinct open-weights models for cross-model adversarial debate, render real local RTX GPU video (SDXL 1.0 + multi-shot Wan 2.2 TI2V 5B + ACE-Step 1.5 Turbo music + neural voiceover + gold-pop karaoke captions + 30fps CDP HyperFrames), chain any Logic Chain run into a 1-click Full Launch Pack + Client QR Handoff, approve outputs in 1 tap, and verify every run with offline Ed25519 receipts on local SQLite.**
+**100% sovereign local AI workstation: Pro Interactive Video Studio with curated Cinema Look Presets (SDXL 1.0 + Animagine XL 4.0), shot-by-shot filmstrip rerolling, per-shot Wan 2.2 TI2V 5B AI motion, live SSE GPU streaming, ACE-Step 1.5 Turbo original soundtracks with true FFmpeg `sidechaincompress` ducking & cut-synced foley SFX (`-14 LUFS`), local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
 
 Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+
+---
+
+## Pro Interactive Video Studio (`v2.6.0`)
+
+### 1. Curated Cinema Look Presets, Multi-Aspect (`9:16` / `16:9` / `1:1`) & Caption Typography (`/media`)
+![Pro Video Studio Look Presets](docs/screenshots/13-pro-studio-look-presets.png)
+
+### 2. Broadcast Master MP4 Player (`-14 LUFS` Sidechain Ducking + Cut SFX) & Live Animagine XL 4.0 Filmstrip
+![Pro Video Studio Broadcast Master](docs/screenshots/14-pro-studio-master-player.png)
+
+### 3. Per-Shot Reroll, Wan 2.2 AI Motion, Custom Photo Swap & Persistent Studio Productions Gallery
+![Pro Video Studio Filmstrip and Gallery](docs/screenshots/15-pro-studio-filmstrip-gallery.png)
 
 ---
 
@@ -176,7 +189,12 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`2.5.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`2.6.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST /api/media/projects` | List persistent Studio Productions or draft a new interactive Look-Preset storyboard |
+| `GET /api/media/projects/:id/events` | Live Server-Sent Events (SSE) stream of per-shot RTX GPU & assembly progress |
+| `POST /api/media/projects/:id/shots/:idx/render` | Reroll a single shot image (SDXL/Animagine XL) or animate it via Wan 2.2 TI2V 5B |
+| `POST /api/media/projects/:id/shots/:idx/upload` | Swap a custom PNG/JPG/WebP photo onto any shot (magic-byte validated) |
+| `POST /api/media/projects/:id/assemble` | Assemble final Master MP4 (Neural VO + sidechain-ducked ACE-Step music + cut SFX + `-14 LUFS`) |
 | `GET /api/ollama/models` | Live local Ollama open-weights model discovery (`127.0.0.1:11434`) |
 | `POST /api/fleet/wire-ollama` | 1-click auto-wire all Fleet slots across distinct local Ollama models |
 | `POST /api/runs/:id/launch-pack` | Chain any verified run into Media Kit / GPU MP4 + Stems + Client QR Handoff |

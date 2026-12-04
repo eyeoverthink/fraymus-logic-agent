@@ -119,13 +119,37 @@ function fmtAssTime(sec) {
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
+export const CAPTION_STYLES = [
+  { id: "gold-karaoke", label: "Gold Pop Karaoke (Word-by-Word)" },
+  { id: "minimal-editorial", label: "Minimal Editorial (Clean Film)" },
+  { id: "bold-box", label: "Bold Box Social (High Contrast)" },
+  { id: "none", label: "Off (Clean Cinema Frame)" },
+];
+
 /**
- * Generates broadcast-grade Word-Highlighted Karaoke ASS captions (3 words per chunk,
- * active spoken word pops in warm gold #FFD166 with crisp dark stroke in lower-third safe zone).
+ * Generates broadcast-grade ASS captions supporting 4 selectable styles:
+ *   - "gold-karaoke": active spoken word pops 110% in warm gold
+ *   - "minimal-editorial": crisp clean film subtitles in lower third
+ *   - "bold-box": opaque high-contrast social caption box
+ *   - "none": returns empty string
  */
-export function buildKaraokeAssCaptions(timings = [], { width = 720, height = 1280, wordsPerChunk = 3 } = {}) {
-  const fontSize = Math.round(width * 0.072);
-  const marginV = Math.round(height * 0.14);
+export function buildKaraokeAssCaptions(
+  timings = [],
+  { width = 720, height = 1280, wordsPerChunk = 3, style = "gold-karaoke" } = {}
+) {
+  if (style === "none") return "";
+
+  const isWide = width > height;
+  const fontSize = Math.round((isWide ? height : width) * (style === "minimal-editorial" ? 0.048 : 0.068));
+  const marginV = Math.round(height * (isWide ? 0.08 : 0.13));
+  const chunkSize = style === "minimal-editorial" ? Math.max(4, wordsPerChunk + 2) : wordsPerChunk;
+
+  let styleLine = `Style: PopCaption,Arial Black,${fontSize},&H00FFFFFF,&H0066D1FF,&H000D0D14,&H90000000,-1,0,0,0,100,100,0,0,1,5,3,2,42,42,${marginV},1`;
+  if (style === "minimal-editorial") {
+    styleLine = `Style: PopCaption,Segoe UI,${fontSize},&H00F8FAFC,&H00F8FAFC,&H000B1020,&H70000000,-1,0,0,0,100,100,1,0,1,2.5,2,2,56,56,${marginV},1`;
+  } else if (style === "bold-box") {
+    styleLine = `Style: PopCaption,Arial Black,${fontSize},&H00FFFFFF,&H0000D4FF,&H0012121A,&HD80B1020,-1,0,0,0,100,100,0,0,3,10,0,2,40,40,${marginV},1`;
+  }
 
   const lines = [
     "[Script Info]",
@@ -136,30 +160,39 @@ export function buildKaraokeAssCaptions(timings = [], { width = 720, height = 12
     "",
     "[V4+ Styles]",
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-    `Style: PopCaption,Arial Black,${fontSize},&H00FFFFFF,&H0066D1FF,&H000D0D14,&H90000000,-1,0,0,0,100,100,0,0,1,5,3,2,42,42,${marginV},1`,
+    styleLine,
     "",
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
   ];
 
-  for (let i = 0; i < timings.length; i += wordsPerChunk) {
-    const chunk = timings.slice(i, i + wordsPerChunk);
+  for (let i = 0; i < timings.length; i += chunkSize) {
+    const chunk = timings.slice(i, i + chunkSize);
     if (chunk.length === 0) continue;
 
-    // Emit one crisp highlight event per active word in the 3-word phrase so the active word pops in gold!
+    if (style === "minimal-editorial") {
+      const start = chunk[0].start;
+      const end = Math.max(start + 0.2, chunk[chunk.length - 1].end + 0.12);
+      const phrase = chunk.map((c) => String(c.word || "").replace(/[{}]/g, "")).join(" ");
+      lines.push(`Dialogue: 0,${fmtAssTime(start)},${fmtAssTime(end)},PopCaption,,0,0,0,,${phrase}`);
+      continue;
+    }
+
+    // Word-by-word pop highlight for gold-karaoke and bold-box
+    const highlightColor = style === "bold-box" ? "&H0038BDF8&" : "&H0055CCFF&";
     for (let activeIdx = 0; activeIdx < chunk.length; activeIdx++) {
       const start = chunk[activeIdx].start;
       const nextWordStart =
         activeIdx + 1 < chunk.length
           ? chunk[activeIdx + 1].start
-          : timings[i + wordsPerChunk]?.start ?? chunk[activeIdx].end + 0.15;
+          : timings[i + chunkSize]?.start ?? chunk[activeIdx].end + 0.15;
       const end = Math.max(start + 0.08, Math.min(chunk[activeIdx].end + 0.25, nextWordStart));
 
       const styledText = chunk
         .map((item, idx) => {
           const clean = String(item.word || "").replace(/[{}]/g, "").toUpperCase();
           if (idx === activeIdx) {
-            return `{\\c&H0055CCFF&\\fscx110\\fscy110}${clean}{\\c&H00FFFFFF&\\fscx100\\fscy100}`;
+            return `{\\c${highlightColor}\\fscx110\\fscy110}${clean}{\\c&H00FFFFFF&\\fscx100\\fscy100}`;
           }
           return clean;
         })

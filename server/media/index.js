@@ -13,6 +13,7 @@ export * from "./comfyClient.js";
 export * from "./voiceover.js";
 export * from "./hyperframesRenderer.js";
 export * from "./videoProducer.js";
+export * from "./studioProjects.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

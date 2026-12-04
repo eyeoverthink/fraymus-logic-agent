@@ -236,6 +236,28 @@ export function createDatabase(dbPath) {
 
     CREATE INDEX IF NOT EXISTS idx_media_jobs_created
       ON media_jobs (created_date DESC);
+
+    CREATE TABLE IF NOT EXISTS studio_projects (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      script TEXT NOT NULL,
+      look_id TEXT DEFAULT 'a24-warm-35mm',
+      aspect TEXT DEFAULT '9:16',
+      voice TEXT DEFAULT 'en-US-AndrewMultilingualNeural',
+      caption_style TEXT DEFAULT 'gold-karaoke',
+      music_tags TEXT DEFAULT '',
+      shots_json TEXT DEFAULT '[]',
+      voice_url TEXT DEFAULT '',
+      music_url TEXT DEFAULT '',
+      video_url TEXT DEFAULT '',
+      status TEXT DEFAULT 'draft',
+      meta_json TEXT DEFAULT '{}',
+      created_date TEXT NOT NULL,
+      updated_date TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_studio_projects_updated
+      ON studio_projects (updated_date DESC);
   `);
 
   // Safe migrations for existing SQLite databases created prior to SVA-Gate integration
@@ -799,6 +821,75 @@ export function createDatabase(dbPath) {
       return { deleted: true, id };
     },
 
+    // --------------------------------------------------------- StudioProject (Pro Interactive Video Studio v2.6)
+    listStudioProjects({ limit = 30 } = {}) {
+      return db
+        .prepare("SELECT * FROM studio_projects ORDER BY updated_date DESC LIMIT ?")
+        .all(limit);
+    },
+
+    getStudioProject(id) {
+      return db.prepare("SELECT * FROM studio_projects WHERE id = ?").get(id) || null;
+    },
+
+    createStudioProject(data) {
+      const id = data.id || newId("proj");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO studio_projects (
+          id, title, script, look_id, aspect, voice, caption_style, music_tags,
+          shots_json, voice_url, music_url, video_url, status, meta_json, created_date, updated_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.title,
+        data.script,
+        data.look_id || "a24-warm-35mm",
+        data.aspect || "9:16",
+        data.voice || "en-US-AndrewMultilingualNeural",
+        data.caption_style || "gold-karaoke",
+        data.music_tags || "",
+        typeof data.shots_json === "string" ? data.shots_json : JSON.stringify(data.shots_json || []),
+        data.voice_url || "",
+        data.music_url || "",
+        data.video_url || "",
+        data.status || "draft",
+        typeof data.meta_json === "string" ? data.meta_json : JSON.stringify(data.meta_json || {}),
+        ts,
+        ts
+      );
+      return repo.getStudioProject(id);
+    },
+
+    updateStudioProject(id, fields) {
+      const allowed = [
+        "title", "script", "look_id", "aspect", "voice", "caption_style", "music_tags",
+        "shots_json", "voice_url", "music_url", "video_url", "status", "meta_json",
+      ];
+      const sets = [];
+      const vals = [];
+      for (const key of allowed) {
+        if (fields[key] !== undefined) {
+          sets.push(`${key} = ?`);
+          const v =
+            (key === "shots_json" || key === "meta_json") && typeof fields[key] !== "string"
+              ? JSON.stringify(fields[key])
+              : fields[key];
+          vals.push(v);
+        }
+      }
+      if (sets.length === 0) return repo.getStudioProject(id);
+      sets.push("updated_date = ?");
+      vals.push(nowIso(), id);
+      db.prepare(`UPDATE studio_projects SET ${sets.join(", ")} WHERE id = ?`).run(...vals);
+      return repo.getStudioProject(id);
+    },
+
+    deleteStudioProject(id) {
+      db.prepare("DELETE FROM studio_projects WHERE id = ?").run(id);
+      return { deleted: true, id };
+    },
+
     // --------------------------------------------------------- CodeArtifact
     listCodeArtifacts({ limit = 30 } = {}) {
       return db
@@ -1181,7 +1272,7 @@ export function createDatabase(dbPath) {
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "2.5.0",
+        version: "2.6.0",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),
@@ -1191,6 +1282,7 @@ export function createDatabase(dbPath) {
         intelligence_artifacts: repo.listIntelligenceArtifacts({ limit: 500 }),
         media_assets: repo.listMediaAssets({ limit: 500 }),
         media_jobs: repo.listMediaJobs({ limit: 500 }),
+        studio_projects: repo.listStudioProjects({ limit: 500 }),
         code_artifacts: repo.listCodeArtifacts({ limit: 500 }),
         engagements: repo.listEngagements({ limit: 500 }),
         crystallized_skills: repo.listCrystallizedSkills(),
