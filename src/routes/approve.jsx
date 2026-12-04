@@ -38,26 +38,51 @@ function hasHumanVote(run) {
 
 export default function ApproveQueuePage() {
   const [runs, setRuns] = useState([]);
+  const [mediaJobs, setMediaJobs] = useState([]);
   const [ledgerByRun, setLedgerByRun] = useState({});
   const [filter, setFilter] = useState("pending");
   const [index, setIndex] = useState(0);
   const [rationale, setRationale] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(null);
+  const [decidingMediaId, setDecidingMediaId] = useState(null);
   const touchStartX = useRef(null);
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.listRuns({ limit: 30 });
-      const list = res.items || [];
-      setRuns(list);
+      const [res, mRes] = await Promise.all([
+        api.listRuns({ limit: 30 }),
+        api.listMediaJobs({ approval_status: "pending_approval", limit: 20 }),
+      ]);
+      setRuns(res.items || []);
+      setMediaJobs(mRes.items || []);
     } catch (err) {
       toast.error(err?.message || "Could not load approval queue");
     } finally {
       setLoading(false);
     }
   }, []);
+
+  async function handleMediaDecision(job, decision) {
+    setDecidingMediaId(job.id);
+    try {
+      await api.decideMediaJob(job.id, {
+        decision,
+        rationale: rationale.trim() || undefined,
+      });
+      setMediaJobs((prev) => prev.filter((j) => j.id !== job.id));
+      toast.success(
+        decision === "approved"
+          ? `Approved heavy media render: ${job.title}`
+          : `Rejected media render: ${job.title}`
+      );
+    } catch (err) {
+      toast.error(err?.message || "Could not update media approval");
+    } finally {
+      setDecidingMediaId(null);
+    }
+  }
 
   useEffect(() => {
     loadQueue();
@@ -174,6 +199,74 @@ export default function ApproveQueuePage() {
           ))}
         </div>
       </header>
+
+      {mediaJobs.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Media Studio Render Approvals (risk: approval)
+            </h2>
+            <Badge variant="outline" className="text-[10px] font-mono bg-review-bg text-review-fg">
+              {mediaJobs.length} pending
+            </Badge>
+          </div>
+          {mediaJobs.map((job) => {
+            const meta = safeJson(job.output_json, {});
+            return (
+              <Card key={job.id} className="border-review-border/40 bg-card">
+                <CardContent className="p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="outline" className="text-[10px] font-mono bg-review-bg text-review-fg">
+                          {job.job_type}
+                        </Badge>
+                        <span className="text-sm font-semibold text-foreground">{job.title}</span>
+                      </div>
+                      {meta?.render_command && (
+                        <p className="text-[10px] font-mono text-muted-foreground truncate max-w-md">
+                          {meta.render_command}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {job.preview_url && (
+                        <a
+                          href={job.preview_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-xs font-medium text-primary hover:underline"
+                        >
+                          Preview ↗
+                        </a>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={decidingMediaId === job.id}
+                        onClick={() => handleMediaDecision(job, "rejected")}
+                        className="text-xs border-review-border/50 text-review-fg"
+                      >
+                        Reject
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={decidingMediaId === job.id}
+                        onClick={() => handleMediaDecision(job, "approved")}
+                        className="text-xs bg-stage-border text-white hover:bg-stage-border/90"
+                      >
+                        Approve Render
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </section>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-16 text-muted-foreground">

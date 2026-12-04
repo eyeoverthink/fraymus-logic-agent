@@ -27,6 +27,19 @@ import {
   screenAndSealText,
   verifyStoredRunReceipt,
 } from "./sva.js";
+import {
+  analyzeGraphWithREA,
+  buildCantorArrangement,
+  composeHyperFramesPackage,
+  DEFAULT_CAST,
+  DEFAULT_ENHANCE_GRAPH,
+  DEFAULT_RULES,
+  detectMediaCapabilities,
+  FREE_NODE_REGISTRY,
+  HYPERFRAMES_PRESETS,
+  runStoryShortsPlanner,
+  runVisualDag,
+} from "./media/index.js";
 
 loadEnv();
 
@@ -47,6 +60,7 @@ const MIME_TYPES = {
   ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
+  ".ass": "text/plain; charset=utf-8",
 };
 
 function sendJson(res, status, data) {
@@ -143,6 +157,69 @@ const MediaGenerateSchema = z.object({
   skill_id: z.string().max(60).optional(),
   aspect_ratio: z.enum(["16:9", "9:16", "1:1"]).optional(),
   chain_run_id: z.string().max(120).optional(),
+  live_cascade: z.boolean().optional(),
+  strict: z.boolean().optional(),
+});
+
+const VisualDagRunSchema = z.object({
+  prompt: z.string().trim().min(4).max(1200),
+  aspect: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
+  live_cascade: z.boolean().optional(),
+  graph: z
+    .object({
+      id: z.string().optional(),
+      name: z.string().optional(),
+      nodes: z.array(z.object({ id: z.string(), type: z.string(), label: z.string().optional() })).min(1),
+      edges: z.array(z.object({ from: z.string().optional(), to: z.string().optional(), source: z.string().optional(), target: z.string().optional() })).default([]),
+    })
+    .optional(),
+});
+
+const ReaAnalyzeSchema = z.object({
+  goal: z.string().trim().max(600).optional(),
+  graph: z.object({
+    id: z.string().optional(),
+    name: z.string().optional(),
+    nodes: z.array(z.any()).min(1),
+    edges: z.array(z.any()).default([]),
+  }).optional(),
+});
+
+const ShortsPlanSchema = z.object({
+  title: z.string().trim().min(2).max(100).default("FRAYMUS Story Short"),
+  script: z.string().trim().min(20).max(4000),
+  aspect: z.enum(["9:16", "16:9", "1:1"]).default("9:16"),
+  target_shots: z.number().int().min(3).max(10).default(6),
+  style_lock: z.string().trim().max(400).optional(),
+  queue_render_approval: z.boolean().optional(),
+});
+
+const HyperFramesComposeSchema = z.object({
+  title: z.string().trim().min(2).max(100),
+  subtitle: z.string().trim().max(300).optional(),
+  preset: z.enum(["landscape", "portrait", "square", "4k-landscape", "4k-portrait"]).default("landscape"),
+  format: z.enum(["mp4", "webm", "gif"]).default("mp4"),
+  fps: z.number().int().min(1).max(60).default(30),
+  quality: z.enum(["draft", "looks", "delivery"]).default("looks"),
+  duration_sec: z.number().min(3).max(90).default(12),
+  beats: z
+    .array(z.object({ heading: z.string().min(1).max(80), body: z.string().min(1).max(240) }))
+    .optional(),
+  palette: z.array(z.string()).optional(),
+  custom_html: z.string().max(50000).optional(),
+});
+
+const CantorArrangeSchema = z.object({
+  brief: z.string().trim().min(6).max(800),
+  tempo_bpm: z.number().int().min(50).max(200).default(112),
+  musical_key: z.string().trim().max(30).default("D minor"),
+  mood: z.string().trim().max(60).default("cinematic-warm"),
+  voices: z.array(z.string().min(2).max(60)).min(1).max(8).optional(),
+});
+
+const MediaJobDecisionSchema = z.object({
+  decision: z.enum(["approved", "rejected"]),
+  rationale: z.string().trim().max(400).optional(),
 });
 
 const CodeGenerateSchema = z.object({
@@ -265,7 +342,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "2.2.0",
+          version: "2.3.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -561,7 +638,175 @@ export function createAppServer({
           return sendJson(res, 200, { items: db.listIntelligenceArtifacts({ stack_type, limit }) });
         }
 
-        // Media Forge
+        // Media Forge & Design Studio (v2.3.0)
+        if (method === "GET" && pathname === "/api/media/capabilities") {
+          return sendJson(res, 200, {
+            ...detectMediaCapabilities(),
+            node_registry: FREE_NODE_REGISTRY,
+            default_graph: DEFAULT_ENHANCE_GRAPH,
+            shorts_rules: DEFAULT_RULES,
+            default_cast: DEFAULT_CAST,
+            hyperframes_presets: HYPERFRAMES_PRESETS,
+          });
+        }
+        if (method === "GET" && pathname === "/api/media/jobs") {
+          const approval_status = urlObj.searchParams.get("approval_status") || undefined;
+          const job_type = urlObj.searchParams.get("job_type") || undefined;
+          const limit = Math.min(100, Number(urlObj.searchParams.get("limit")) || 40);
+          return sendJson(res, 200, {
+            items: db.listMediaJobs({ limit, approval_status, job_type }),
+          });
+        }
+        const mediaJobApproveMatch = pathname.match(/^\/api\/media\/jobs\/([^/]+)\/approve$/);
+        if (method === "POST" && mediaJobApproveMatch) {
+          const id = decodeURIComponent(mediaJobApproveMatch[1]);
+          const existing = db.getMediaJob(id);
+          if (!existing) return sendJson(res, 404, { error: "Media job not found" });
+          const body = MediaJobDecisionSchema.parse(await readJsonBody(req));
+          const updated = db.updateMediaJob(id, {
+            approval_status: body.decision,
+            rationale: body.rationale || "",
+          });
+          db.createBusEvent({
+            event_type: body.decision === "approved" ? "media.job.approved" : "media.job.rejected",
+            chain_run_id: "",
+            source_system: "jev_review",
+            severity: body.decision === "approved" ? "success" : "warning",
+            payload_summary: `Media job "${updated.title}" (${updated.job_type}) ${body.decision}${body.rationale ? `: ${body.rationale}` : ""}.`,
+          });
+          return sendJson(res, 200, { job: updated });
+        }
+        const mediaJobDelMatch = pathname.match(/^\/api\/media\/jobs\/([^/]+)$/);
+        if (method === "DELETE" && mediaJobDelMatch) {
+          return sendJson(res, 200, db.deleteMediaJob(decodeURIComponent(mediaJobDelMatch[1])));
+        }
+        if (method === "POST" && pathname === "/api/media/dag/run") {
+          const data = VisualDagRunSchema.parse(await readJsonBody(req));
+          const result = await runVisualDag({
+            graph: data.graph || DEFAULT_ENHANCE_GRAPH,
+            prompt: data.prompt,
+            aspect: data.aspect,
+            offlineOnly: data.live_cascade !== true,
+            db,
+            mediaDir,
+          });
+          const job = db.createMediaJob({
+            job_type: "visual_dag",
+            title: `DAG: ${data.prompt.slice(0, 56)}`,
+            risk_tier: "safe",
+            approval_status: "auto_approved",
+            input_json: data,
+            output_json: result,
+            before_url: result.before_url,
+            after_url: result.after_url,
+            preview_url: result.node_results.find((n) => n.output?.preview_url)?.output?.preview_url || "",
+          });
+          db.createBusEvent({
+            event_type: "forge.dag.completed",
+            chain_run_id: "",
+            source_system: "forge",
+            severity: "success",
+            payload_summary: `Lumen executed ${result.order.length}-node Visual DAG (${result.provider}) in ${result.duration_ms}ms.`,
+          });
+          return sendJson(res, 201, { job, result });
+        }
+        if (method === "POST" && pathname === "/api/media/rea/analyze") {
+          const data = ReaAnalyzeSchema.parse(await readJsonBody(req));
+          const analysis = await analyzeGraphWithREA({
+            graph: data.graph || DEFAULT_ENHANCE_GRAPH,
+            goal: data.goal || "",
+            db,
+          });
+          return sendJson(res, 200, analysis);
+        }
+        if (method === "POST" && pathname === "/api/media/shorts/plan") {
+          const data = ShortsPlanSchema.parse(await readJsonBody(req));
+          const result = runStoryShortsPlanner({
+            title: data.title,
+            script: data.script,
+            aspect: data.aspect,
+            targetShots: data.target_shots,
+            styleLock: data.style_lock,
+            mediaDir,
+          });
+          const riskTier = data.queue_render_approval ? "approval" : "safe";
+          const job = db.createMediaJob({
+            job_type: "shorts_plan",
+            title: result.title,
+            risk_tier: riskTier,
+            approval_status: riskTier === "approval" ? "pending_approval" : "auto_approved",
+            input_json: data,
+            output_json: result,
+            preview_url: result.plan.shots?.[0]?.image_url || "",
+          });
+          db.createBusEvent({
+            event_type: riskTier === "approval" ? "media.approval.requested" : "forge.shorts.planned",
+            chain_run_id: "",
+            source_system: "forge",
+            severity: riskTier === "approval" ? "warning" : "success",
+            payload_summary: `Story Shorts planned "${result.title}" (${result.plan.shots.length} shots, ${result.plan.total_duration_sec}s, word-exact=${result.plan_qa.exact_words_match}).`,
+          });
+          return sendJson(res, 201, { job, result });
+        }
+        if (method === "POST" && pathname === "/api/media/hyperframes/compose") {
+          const data = HyperFramesComposeSchema.parse(await readJsonBody(req));
+          const result = composeHyperFramesPackage({
+            title: data.title,
+            subtitle: data.subtitle,
+            preset: data.preset,
+            format: data.format,
+            fps: data.fps,
+            quality: data.quality,
+            durationSec: data.duration_sec,
+            beats: data.beats,
+            palette: data.palette,
+            customHtml: data.custom_html,
+            mediaDir,
+          });
+          const job = db.createMediaJob({
+            job_type: "hyperframes",
+            title: `HyperFrames: ${result.title}`,
+            risk_tier: "approval",
+            approval_status: "pending_approval",
+            input_json: { title: data.title, preset: data.preset, format: data.format, fps: data.fps, quality: data.quality },
+            output_json: { ...result, html: undefined },
+            preview_url: result.preview_url,
+          });
+          db.createBusEvent({
+            event_type: "media.approval.requested",
+            chain_run_id: "",
+            source_system: "forge",
+            severity: "warning",
+            payload_summary: `Video Director composed HyperFrames "${result.title}" (${result.preset}, ${result.format}) — queued for /approve.`,
+          });
+          return sendJson(res, 201, { job, result });
+        }
+        if (method === "POST" && pathname === "/api/media/cantor/arrange") {
+          const data = CantorArrangeSchema.parse(await readJsonBody(req));
+          const result = buildCantorArrangement({
+            brief: data.brief,
+            tempoBpm: data.tempo_bpm,
+            musicalKey: data.musical_key,
+            mood: data.mood,
+            voices: data.voices,
+          });
+          const job = db.createMediaJob({
+            job_type: "cantor_stem",
+            title: `Cantor: ${result.title}`,
+            risk_tier: "safe",
+            approval_status: "auto_approved",
+            input_json: data,
+            output_json: result,
+          });
+          db.createBusEvent({
+            event_type: "forge.cantor.arranged",
+            chain_run_id: "",
+            source_system: "forge",
+            severity: "success",
+            payload_summary: `Cantor arranged "${result.title}" (${result.tempo_bpm} BPM, ${result.key}, ${result.voices.length} stems).`,
+          });
+          return sendJson(res, 201, { job, result });
+        }
         if (method === "GET" && pathname === "/api/media") {
           return sendJson(res, 200, { items: db.listMediaAssets({ limit: 36 }) });
         }

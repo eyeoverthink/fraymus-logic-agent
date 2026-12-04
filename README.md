@@ -1,12 +1,34 @@
-# FRAYMUS Logic Agent (`v2.2.0`)
+# FRAYMUS Logic Agent (`v2.3.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**Run multi-model adversarial AI chains, catch contract conflicts from past memory, approve agent outputs in 1 tap on your phone, and verify every run with offline Ed25519 receipts — 100% self-hosted on local SQLite.**
+**Run multi-model adversarial AI chains, produce free-first visual DAGs, 18-rule Story Shorts & HyperFrames video, catch contract conflicts from past memory, approve agent & render outputs in 1 tap on your phone, and verify every run with offline Ed25519 receipts — 100% self-hosted on local SQLite.**
 
-Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **Ollama, OpenAI, Anthropic, Google Gemini, OpenRouter**, or any OpenAI-compatible server.
+Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **Ollama, OpenAI, Anthropic, Google Gemini, OpenRouter**, Hugging Face ZeroGPU, local **ComfyUI / A1111 / VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+
+---
+
+## Screenshots
+
+### 1. Chandra 4-Stage Logic Chain & Ed25519 Verification (`/`)
+![FRAYMUS Logic Chain Overview](docs/screenshots/01-logic-chain.png)
+
+### 2. Free-First 5-Node Visual DAG, REA Audit & Interactive `CompareSlider` (`/media`)
+![Visual DAG and CompareSlider](docs/screenshots/02-visual-dag-compareslider.png)
+
+### 3. 8-Stage Offline Story Shorts Factory — 18-Rule Rulebook & Quantitative QC (`/media`)
+![Story Shorts Factory](docs/screenshots/03-story-shorts-factory.png)
+
+### 4. HyperFrames Deterministic HTML Video Composer & Live Preview (`/media`)
+![HyperFrames Video Composer](docs/screenshots/04-hyperframes-video.png)
+
+### 5. Agent Fleet — 24 Chandra Slots + 5 Media & Design Studio Agents (`MD-01..MD-05`) (`/fleet`)
+![Media and Design Fleet Agents](docs/screenshots/05-media-design-fleet.png)
+
+### 6. 1-Tap Mobile JEV & Media Render Approval Queue (`/approve`)
+![Approval Queue with Media Render Gate](docs/screenshots/06-approval-queue.png)
 
 ---
 
@@ -22,7 +44,14 @@ flowchart LR
   C --> D[04 Integrator]
   D --> Ledger[(SQLite Accumulated Ledger\nComposite Dedup Index)]
   D --> JEV[3 Isolated JEV Reviewers\nCross-Model + SVA-JEV/1]
-  JEV --> Approve[1-Tap / Swipe Approve Queue\nPWA + Keyboard Shortcuts]
+
+  MediaStudio[Media & Design Studio\nMD-01..MD-05 · server/media/] --> FreeCascade[Free-First Image Cascade\nhfspace -> local -> pollinations -> SVG]
+  MediaStudio --> DAG[5-Node Visual DAG + REA\nCompareSlider QA]
+  MediaStudio --> Shorts[8-Stage Story Shorts\n18 Rules · ASS · lavfi SFX]
+  MediaStudio --> HF[HyperFrames Video\nHTML + GSAP · risk:approval]
+
+  JEV --> Approve[1-Tap / Swipe Approve Queue\nJEV Runs + Heavy Media Renders]
+  HF --> Approve
   Approve --> Receipt[Ed25519 SVA-ER/1 Receipt\n+ OPEG/1 S4_COMMIT]
   Receipt --> Stack[Chandra Intelligence Stack\nMemories · Fossils · Forged Tools]
   Receipt --> Bus[Live Bus chain.* -> Zero-Polling Webhooks & Workflows]
@@ -30,22 +59,54 @@ flowchart LR
 
 ---
 
-## Key Capabilities
+## Media & Design Studio (`v2.3.0`)
 
-- **Multi-Model Per-Slot Routing (`/fleet` + `/settings`)**: Store API keys for OpenAI, Anthropic, Gemini, OpenRouter, and Ollama simultaneously in the Provider Vault and assign any Fleet slot a `provider:model` hint (e.g., `anthropic:claude-sonnet-4-20250514`, `openai:gpt-4o-mini`, `gemini:gemini-2.5-flash`) for true open-source cross-model adversarial debate and independent review.
-- **Proactive Memory & Conflict Recall (`server/chain/memory.js`)**: Automatically retrieves relevant Memory Bridge rules and locked `never_drop` warnings before Stage 1 Architect and Stage 3 Critic execute (and during client Proposal drafting) so past commitments and operational constraints are proactively surfaced.
-- **1-Tap Mobile JEV Approval Queue + Voice + PWA (`/approve`)**: Installable PWA with a swipe-right/swipe-left approval queue (`A` approve, `D` dispute, `S` skip) showing JEV recommendations, recalled constraints, and locked warnings — re-signing the Ed25519 `SVA-ER/1` receipt on every decision — plus browser voice dictation on `/`.
-- **Zero-Polling External Webhook Ingress (`POST /api/webhooks/:eventType`)**: Trigger reactive `chain_event` workflows directly from external webhooks (GitHub, Stripe, email, calendar, Zapier) using `X-Webhook-Secret` with `{{payload}}` interpolation and zero polling tokens.
+Abstracted into a clean, vendor-free `server/media/` subsystem with **5 dedicated studio agents** seeded automatically alongside the 24 Chandra fleet slots:
+
+### Studio Agent Roster (`MD-01` – `MD-05`)
+
+| Slot | Agent | Role | Core Responsibility & Guardrails |
+| :--- | :--- | :--- | :--- |
+| **`MD-01`** | **Director** | Producer & Interviewer | Plans documentaries, shot lists, and production kits using the **free-first image cascade** (`hfspace → freestudio → local → pollinations → SVG`); never spends paid image credits unless explicitly opted in. |
+| **`MD-02`** | **Lumen** | Frame & Continuity Choreographer | Enforces character/lighting continuity and runs the 5-node nodular Visual DAG (`llama-brain → flux-schnell → remover-birefnet → upscaler-realesrgan → html-preview`) with before/after **`CompareSlider`** cutout QA. |
+| **`MD-03`** | **Video-Director** | Programmatic Video Maker | Authors single-file **HyperFrames** HTML + paused `window.__timelines["main"]` compositions with 1× deterministic self-repair, enforces the 18-rule Story Shorts Rulebook, and routes heavy Chrome+FFmpeg renders to `/approve`. |
+| **`MD-04`** | **Cantor** | Multi-Voice Stem Arranger | Composes structured section-by-section vocal & instrument blueprints (tempo, key, bars, voice parts, `-14 LUFS` vocal pocket) ready for music generators and local VoiceStudio MCP. |
+| **`MD-05`** | **REA-Workflow-Designer** | Realtime Editing Agent | Audits nodular visual DAG JSON graphs and emits `{ suggestion, codePatch, promptImprovement, nextNodeType }`, strictly preferring 100% free-registry nodes while treating the system prompt as the core IP moat. |
+
+### Six Reusable Media & Design Methods (`server/media/`)
+
+1. **Free-First Hardened Image Cascade (`server/media/imageCascade.js`)**:
+   - Strict cost-protection order: `hfspace` (ZeroGPU `FLUX.1-schnell`) → `freestudio` (local proxy) → `local` (`a1111` / `comfy` with built-in SDXL workflow / `ollama` / `openai`-compat) → `pollinations` (serialized queue + cache + 429 retry) → local deterministic SVG storyboard fallback.
+   - Paid providers (`openai`, `replicate`, `gemini`) are **strictly opt-in**.
+   - Hardened with DNS/IP SSRF blocking (`assertPublicImageUrl`), paid-host local guard (`assertNotPaidHost`), redirect caps (max 3), magic-byte image validation (`PNG/JPEG/WebP/GIF/SVG`), 25 MB limit, secret redaction, and `strict` mode (no silent placeholder on billable runs).
+2. **Topological Visual DAG + `CompareSlider` + REA (`server/media/visualDag.js`, `src/components/media/CompareSlider.jsx`)**:
+   - Cycle-checked Kahn topological executor over 5 free nodes (`llama-brain`, `flux-schnell`, `remover-birefnet`, `upscaler-realesrgan`, `html-preview`) paired with a pointer-captured before/after wipe slider and alpha checkerboard toggle.
+3. **8-Stage Offline Story Shorts Factory (`server/media/shortsFactory.js`)**:
+   - **18 codified production rules** across `character`, `scene`, `story`, `edit`, and `audio` + customizable **Cast Bible**.
+   - Zero-cost Script QA (`checkScript`: hook ≤3s, second-person `"you"`, 35–50s target) and **100% word-for-word immutable shot splitting** (`buildShotPlan` + `verifyShotPlan`).
+   - Quantitative frame QC (`checkFrameMetrics`: aspect ±0.02, channel stdev ≥12 rejecting flat backgrounds `[S1]`, warm light `R >= B` `[S2]`, clear lower-third `[S4]`).
+   - Burned-in lower-third `.ass` caption generation (`-0.08s` pre-word cut lead), license-free procedural FFmpeg `lavfi` SFX recipes (`bang`, `whoosh`, `beep`, `coin`, `hum`, `waves`, `crowd`, `room_tone`), EBU R128 `-14 LUFS` target, and a **Hybrid CPU / PC-GPU VoiceStudio Swap Manifest**.
+4. **HyperFrames Programmatic Video (`server/media/hyperframes.js`)**:
+   - Single-file declarative HTML (`data-composition-id`, `data-start`, `data-duration`, `data-width`, `data-height`, `.clip` tracks, paused `window.__timelines["main"]`) with live in-browser preview, deterministic 1× self-repair, and `npx hyperframes` CLI export.
+5. **Local Desktop Media MCP Bridges (`server/media/index.js`)**:
+   - Built-in capability & risk profiles for local **`voicestudio`** (AGPL-3.0 TTS / cloning + Whisper WER ≤0.25 gate) and **`photocraft`** (Apache-2.0 headless photo CLI), separating read-only `safeTools` from approval-gated mutating actions.
+6. **Tool Risk Tiering (`safe` vs `approval`)**:
+   - Lightweight generators run immediately (`risk: 'safe'`), while heavy batch renders (`hyperframes_render`, `shorts_make`, `run_visual_dag`) route straight into the **`/approve`** 1-tap queue.
+
+---
+
+## Core Logic Chain & Verification Capabilities
+
+- **Multi-Model Per-Slot Routing (`/fleet` + `/settings`)**: Store keys for OpenAI, Anthropic, Gemini, OpenRouter, and Ollama simultaneously in the Provider Vault and assign any Fleet slot a `provider:model` hint (e.g., `anthropic:claude-sonnet-4-20250514`, `openai:gpt-4o-mini`, `gemini:gemini-2.5-flash`) for true cross-model adversarial debate and independent review.
+- **Proactive Memory & Conflict Recall (`server/chain/memory.js`)**: Automatically retrieves relevant Memory Bridge rules and locked `never_drop` warnings before Stage 1 Architect, Stage 3 Critic, and client Proposal drafting so past commitments and constraints surface before execution.
+- **1-Tap Mobile JEV & Media Approval Queue + Voice + PWA (`/approve`)**: Installable PWA with swipe-right/left decisions (`A` approve, `D` dispute, `S` skip) for both JEV Logic Chains and pending `risk: approval` Media Studio renders, re-signing Ed25519 `SVA-ER/1` receipts immediately.
+- **Zero-Polling External Webhook Ingress (`POST /api/webhooks/:eventType`)**: Trigger reactive `chain_event` workflows directly from external webhooks using `X-Webhook-Secret` with `{{payload}}` interpolation.
 - **Cryptographic Verification via [`@eyeoverthink/sva-gate`](https://www.npmjs.com/package/@eyeoverthink/sva-gate)**:
-  - **Privacy Membrane & Sentinel**: Automatically seals PII & secrets before outbound LLM calls, audits for residual egress leaks, flags prompt-injection patterns, and unseals responses locally.
-  - **Ed25519 `SVA-ER/1` Execution Receipts & `OPEG/1` Gate**: Signs every chain run and its RFC 6962 Merkle event tree using a persistent local Ed25519 keypair, with one-click offline verification and downloadable receipt JSON.
+  - **Privacy Membrane & Sentinel**: Seals PII & secrets before outbound LLM calls, audits for residual egress leaks, flags prompt-injection patterns, and unseals responses locally.
+  - **Ed25519 `SVA-ER/1` Execution Receipts & `OPEG/1` Gate**: Signs every chain run and its RFC 6962 Merkle event tree using a persistent local Ed25519 keypair, with one-click offline verification.
   - **`SVA-JEV/1` Compliance & Factual Drift Scan**: Enforces author-excluded independent voting compliance and scans artifacts for factual term drift against the Accumulated Ledger.
   - **Zero-LLM Skill Crystallizer (`/skills`)**: Induces leave-one-out verified skill binders from examples and routes fresh prompts in `< 1 ms` at **0 LLM calls** while refusing near-miss traps.
-- **Fail-Closed Weighted JEV Consensus (`server/chain/consensus.js`)**: Empty vote panels fail closed, explicit reject votes veto promotion, and human reviewers can approve or dispute runs with immediate receipt re-minting.
-- **Evidence-Preserving SQLite Ledger (`server/db.js`, `server/chain/ledger.js`)**: Composite index on `(chain_run_id, dedup_key)` with strict `never_drop` Critic warning locks.
-- **Reactive Workflows & Live Bus (`/bus`)**: Active `chain_event` workflow nodes automatically react to matching `chain.*` bus emissions with cycle/depth guards.
-- **Media Forge (`/media`) & Code Forge (`/code`)**: Generates multi-file runnable code packs + tests and production media kits with locally stored hero frames (`data/media/`).
-- **Client Engagements Runbook (`/engagements`)**: Five-stage agency delivery tracker with offline local QR code generation and AI-drafted Prep Brief, Proposal, and Handoff sheets.
+- **Code Forge (`/code`) & Client Engagements Runbook (`/engagements`)**: Generates runnable multi-file code packs + tests and manages a 5-stage agency delivery runbook with offline QR codes and AI-drafted Prep Brief, Proposal, and Handoff sheets.
 
 ---
 
@@ -83,7 +144,28 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 ---
 
-## Provider Configuration
+## API Overview
+
+| Method & Route | Description |
+| :--- | :--- |
+| `GET /api/health` | Runtime health, version (`2.3.0`), active provider, and SVA-Gate `fx_id` |
+| `POST /api/runs/execute` | Execute a 2-pass, 4-stage Logic Chain with proactive memory recall & Ed25519 receipt |
+| `POST /api/runs/:id/vote` | Cast human JEV approval/dispute vote and re-sign `SVA-ER/1` |
+| `POST /api/webhooks/:eventType` | Zero-polling external webhook trigger (`X-Webhook-Secret`) |
+| `GET /api/media/capabilities` | Free-first cascade order, local binaries, tool risk tiers, MCP bridges, 18 Shorts rules |
+| `POST /api/media/generate` | Render a Hero Media Kit through the free-first image cascade |
+| `POST /api/media/dag/run` | Run Lumen's 5-node topological Visual DAG (returns before/after URLs for `CompareSlider`) |
+| `POST /api/media/rea/analyze` | Run REA graph audit (`suggestion`, `codePatch`, `promptImprovement`, `nextNodeType`) |
+| `POST /api/media/shorts/plan` | Run the 8-stage 18-rule Story Shorts planner, quantitative QC, ASS captions & GPU swap manifest |
+| `POST /api/media/hyperframes/compose` | Compose & self-repair HyperFrames HTML video and queue `risk: approval` render job |
+| `POST /api/media/cantor/arrange` | Generate Cantor multi-voice musical & vocal stem blueprint |
+| `POST /api/media/jobs/:id/approve` | Approve or reject a pending `risk: approval` Media Studio render job |
+| `POST /api/sva/membrane-test` | Live PII/secret sealing & unsealing tester |
+| `POST /api/crystallizer/induce` | Induce a leave-one-out verified zero-LLM skill router |
+
+---
+
+## Provider & Media Configuration
 
 Visit **Engine & Keys (`/settings`)** in the UI or configure `.env`:
 
@@ -91,28 +173,21 @@ Visit **Engine & Keys (`/settings`)** in the UI or configure `.env`:
 | :--- | :--- |
 | `PORT` / `API_PORT` | HTTP server port (default `3001`) |
 | `FRAYMUS_DB_PATH` | SQLite database path (default `./data/fraymus.db`) |
-| `FRAYMUS_ACCESS_KEY` | Optional shared key to protect a public VPS deployment (leave blank for open local studio mode) |
+| `FRAYMUS_ACCESS_KEY` | Optional shared key to protect a public VPS deployment (leave blank for local studio mode) |
 | `LLM_PROVIDER` | `local` (default offline), `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, or `custom` |
-| `LLM_BASE_URL` | Custom OpenAI-compatible base URL |
-| `LLM_API_KEY` | Provider API key (or set `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`) |
-| `LLM_MODEL` | Model identifier (e.g., `gpt-4o-mini`, `llama3.1`, `claude-sonnet-4-20250514`, `gemini-2.5-flash`) |
-
----
-
-## Local Data & Backups
-
-All runtime state is stored locally (and excluded from git):
-- `data/fraymus.db` — SQLite WAL database containing runs, ledger, fleet, workflows, bus events, stack artifacts, engagements, receipts, crystallized skills, and settings.
-- `data/media/` — Locally rendered Media Forge frames (`.svg` / `.png`).
-- Full JSON workspace backup available anytime via `GET /api/export` or the **Export** button on `/settings`.
+| `FRAYMUS_LIVE_FREE_IMAGES` | Set `1` to enable live remote free-tier image cascade (`hfspace → pollinations`) by default |
+| `IMAGE_PROVIDERS` | Optional comma-separated provider override (paid `openai`/`replicate`/`gemini` are opt-in only) |
+| `FREESTUDIO_IMAGE_URL` | Optional local FreeStudio image proxy URL (guarded by `assertNotPaidHost`) |
+| `LOCAL_IMAGE_URL` / `LOCAL_IMAGE_KIND` | Local `a1111`, `comfy`, `openai`, `ollama`, or `json` image backend |
+| `VOICESTUDIO_URL` / `PHOTOCRAFT_BIN` | Local desktop MCP bridge endpoints for neural TTS and headless photo editing |
 
 ---
 
 ## Tests & Lint
 
 ```bash
-npm test         # runs server/chain/engine.test.js via node --test
-npm run lint     # runs ESLint
+npm test         # runs all 12 unit tests (chain, SVA-Gate, & media/design studio) via node --test
+npm run lint     # runs ESLint (0 warnings/errors)
 npm run build    # verifies production Vite bundle
 ```
 

@@ -1,6 +1,5 @@
-import fs from "node:fs";
-import path from "node:path";
 import { MEMBRANE_NOTE, restoreSealedValue, screenAndSealText } from "./sva.js";
+import { runFreeFirstImageCascade } from "./media/imageCascade.js";
 
 const PROVIDER_DEFAULTS = {
   openai: {
@@ -322,59 +321,6 @@ export async function invokeStructuredLLM({
   }
 }
 
-function escapeXml(str) {
-  return String(str || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function createStoryboardSvg({ title, logline, palette = [], aspect = "16:9", motif = "" }) {
-  const dims =
-    aspect === "9:16"
-      ? { w: 720, h: 1280 }
-      : aspect === "1:1"
-      ? { w: 960, h: 960 }
-      : { w: 1280, h: 720 };
-  const c1 = palette[0] && /^#[0-9a-f]{3,8}$/i.test(palette[0]) ? palette[0] : "#181825";
-  const c2 = palette[1] && /^#[0-9a-f]{3,8}$/i.test(palette[1]) ? palette[1] : "#4f46e5";
-  const c3 = palette[2] && /^#[0-9a-f]{3,8}$/i.test(palette[2]) ? palette[2] : "#10b981";
-  const safeTitle = escapeXml(String(title || "FRAYMUS Media Frame").slice(0, 56));
-  const safeSub = escapeXml(String(logline || motif || "Local Storyboard Keyframe").slice(0, 96));
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dims.w} ${dims.h}" width="${dims.w}" height="${dims.h}">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="${c1}" />
-      <stop offset="60%" stop-color="${c2}" stop-opacity="0.88" />
-      <stop offset="100%" stop-color="#0b1020" />
-    </linearGradient>
-    <radialGradient id="glow" cx="72%" cy="28%" r="55%">
-      <stop offset="0%" stop-color="${c3}" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="${c3}" stop-opacity="0" />
-    </radialGradient>
-  </defs>
-  <rect width="100%" height="100%" fill="url(#bg)" />
-  <rect width="100%" height="100%" fill="url(#glow)" />
-  <g stroke="rgba(255,255,255,0.12)" stroke-width="1" fill="none">
-    <line x1="${Math.round(dims.w / 3)}" y1="0" x2="${Math.round(dims.w / 3)}" y2="${dims.h}" />
-    <line x1="${Math.round((dims.w * 2) / 3)}" y1="0" x2="${Math.round((dims.w * 2) / 3)}" y2="${dims.h}" />
-    <line x1="0" y1="${Math.round(dims.h / 3)}" x2="${dims.w}" y2="${Math.round(dims.h / 3)}" />
-    <line x1="0" y1="${Math.round((dims.h * 2) / 3)}" x2="${dims.w}" y2="${Math.round((dims.h * 2) / 3)}" />
-    <rect x="44" y="44" width="${dims.w - 88}" height="${dims.h - 88}" rx="18" />
-  </g>
-  <text x="72" y="102" fill="rgba(255,255,255,0.72)" font-family="monospace" font-size="18" letter-spacing="3">FRAYMUS MEDIA FORGE · ${escapeXml(aspect)} KEYFRAME</text>
-  <text x="72" y="${dims.h - 148}" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-weight="700" font-size="42">${safeTitle}</text>
-  <text x="72" y="${dims.h - 98}" fill="rgba(255,255,255,0.82)" font-family="system-ui, -apple-system, sans-serif" font-size="22">${safeSub}</text>
-  <g transform="translate(72, ${dims.h - 72})">
-    ${[c1, c2, c3]
-      .map((hex, i) => `<rect x="${i * 42}" y="0" width="32" height="14" rx="7" fill="${hex}" stroke="rgba(255,255,255,0.5)" />`)
-      .join("")}
-  </g>
-</svg>`;
-}
-
 export async function generateHeroMediaFile({
   config,
   mediaDir,
@@ -382,60 +328,27 @@ export async function generateHeroMediaFile({
   prompt,
   aspect = "16:9",
   blueprint = {},
+  strict = false,
+  offlineOnly = false,
 }) {
-  fs.mkdirSync(mediaDir, { recursive: true });
-
-  // Attempt OpenAI-compatible image generation when configured
-  if (config.isExternal && config.imageModel && config.provider === "openai" && config.apiKey) {
-    try {
-      const size = aspect === "9:16" ? "1024x1536" : aspect === "1:1" ? "1024x1024" : "1536x1024";
-      const res = await fetch(`${config.baseUrl}/images/generations`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${config.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: config.imageModel,
-          prompt: `${prompt}\nComposition: ${aspect}. Cinematic production still, no text overlays, no watermarks.`,
-          size,
-          n: 1,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const item = data?.data?.[0];
-        if (item?.b64_json) {
-          const filename = `${assetId}.png`;
-          fs.writeFileSync(path.join(mediaDir, filename), Buffer.from(item.b64_json, "base64"));
-          return { image_url: `/api/media-files/${filename}`, status: "rendered" };
-        }
-        if (item?.url) {
-          const imgRes = await fetch(item.url);
-          if (imgRes.ok) {
-            const buf = Buffer.from(await imgRes.arrayBuffer());
-            const filename = `${assetId}.png`;
-            fs.writeFileSync(path.join(mediaDir, filename), buf);
-            return { image_url: `/api/media-files/${filename}`, status: "rendered" };
-          }
-        }
-      }
-    } catch {
-      // Fall back to local SVG keyframe poster
-    }
-  }
-
-  // Always emit a crisp local SVG storyboard frame so assets render offline with zero external URL decay
-  const filename = `${assetId}.svg`;
-  const svg = createStoryboardSvg({
-    title: blueprint.title,
-    logline: blueprint.logline,
-    palette: blueprint.style_bible?.palette || [],
+  // Free-first multi-provider image cascade (hfspace -> freestudio -> local -> pollinations -> opt-in paid -> local SVG)
+  const allowPaid = Boolean(
+    config?.isExternal &&
+      config?.provider === "openai" &&
+      config?.apiKey &&
+      (process.env.IMAGE_PROVIDERS || "").toLowerCase().includes("openai")
+  );
+  return await runFreeFirstImageCascade({
+    prompt,
     aspect,
-    motif: blueprint.style_bible?.motif || "",
+    strict,
+    allowPaid,
+    offlineOnly: offlineOnly || (!config?.isExternal && process.env.FRAYMUS_LIVE_FREE_IMAGES !== "1"),
+    config,
+    mediaDir,
+    assetId,
+    blueprint,
   });
-  fs.writeFileSync(path.join(mediaDir, filename), svg, "utf8");
-  return { image_url: `/api/media-files/${filename}`, status: "rendered" };
 }
 
 export async function testProviderConnection(config) {

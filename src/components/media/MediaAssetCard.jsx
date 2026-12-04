@@ -74,6 +74,11 @@ export default function MediaAssetCard({ asset, onDelete }) {
             <Badge variant="outline" className="text-[10px] font-mono">
               {shots.length} shots
             </Badge>
+            {blueprint?.render_meta?.provider && (
+              <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
+                {blueprint.render_meta.provider}
+              </Badge>
+            )}
           </div>
         </div>
 

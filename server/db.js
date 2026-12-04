@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { CHANDRA_FLEET_SEEDS, STARTER_WORKFLOWS } from "../src/lib/fleetSeeds.js";
+import { CHANDRA_FLEET_SEEDS, MEDIA_DESIGN_AGENT_SEEDS, STARTER_WORKFLOWS } from "../src/lib/fleetSeeds.js";
 import { SAMPLE_CHAIN_RUN } from "../src/lib/sampleChainData.js";
 import { crystallizeSkill, evaluateSvaJevCompliance, mintRunSvaReceipt, scanArtifactFactualDrift } from "./sva.js";
 
@@ -217,6 +217,25 @@ export function createDatabase(dbPath) {
       value TEXT NOT NULL,
       updated_date TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS media_jobs (
+      id TEXT PRIMARY KEY,
+      job_type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      risk_tier TEXT DEFAULT 'safe',
+      approval_status TEXT DEFAULT 'auto_approved',
+      input_json TEXT DEFAULT '{}',
+      output_json TEXT DEFAULT '{}',
+      before_url TEXT DEFAULT '',
+      after_url TEXT DEFAULT '',
+      preview_url TEXT DEFAULT '',
+      rationale TEXT DEFAULT '',
+      created_date TEXT NOT NULL,
+      updated_date TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_media_jobs_created
+      ON media_jobs (created_date DESC);
   `);
 
   // Safe migrations for existing SQLite databases created prior to SVA-Gate integration
@@ -703,6 +722,83 @@ export function createDatabase(dbPath) {
       return { deleted: true, id };
     },
 
+    // --------------------------------------------------------- MediaJob (Studio DAG, Shorts, HyperFrames, Cantor)
+    listMediaJobs({ limit = 40, approval_status, job_type } = {}) {
+      const clauses = [];
+      const vals = [];
+      if (approval_status) {
+        clauses.push("approval_status = ?");
+        vals.push(approval_status);
+      }
+      if (job_type) {
+        clauses.push("job_type = ?");
+        vals.push(job_type);
+      }
+      const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+      vals.push(limit);
+      return db
+        .prepare(`SELECT * FROM media_jobs ${where} ORDER BY created_date DESC LIMIT ?`)
+        .all(...vals);
+    },
+
+    getMediaJob(id) {
+      return db.prepare("SELECT * FROM media_jobs WHERE id = ?").get(id) || null;
+    },
+
+    createMediaJob(data) {
+      const id = data.id || newId("mjob");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO media_jobs (
+          id, job_type, title, risk_tier, approval_status, input_json, output_json,
+          before_url, after_url, preview_url, rationale, created_date, updated_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.job_type,
+        data.title,
+        data.risk_tier || "safe",
+        data.approval_status || (data.risk_tier === "approval" ? "pending_approval" : "auto_approved"),
+        typeof data.input_json === "string" ? data.input_json : JSON.stringify(data.input_json || {}),
+        typeof data.output_json === "string" ? data.output_json : JSON.stringify(data.output_json || {}),
+        data.before_url || "",
+        data.after_url || "",
+        data.preview_url || "",
+        data.rationale || "",
+        ts,
+        ts
+      );
+      return repo.getMediaJob(id);
+    },
+
+    updateMediaJob(id, fields) {
+      const allowed = [
+        "title", "approval_status", "output_json", "before_url", "after_url", "preview_url", "rationale",
+      ];
+      const sets = [];
+      const vals = [];
+      for (const key of allowed) {
+        if (fields[key] !== undefined) {
+          sets.push(`${key} = ?`);
+          vals.push(
+            key === "output_json" && typeof fields[key] !== "string"
+              ? JSON.stringify(fields[key])
+              : fields[key]
+          );
+        }
+      }
+      if (sets.length === 0) return repo.getMediaJob(id);
+      sets.push("updated_date = ?");
+      vals.push(nowIso(), id);
+      db.prepare(`UPDATE media_jobs SET ${sets.join(", ")} WHERE id = ?`).run(...vals);
+      return repo.getMediaJob(id);
+    },
+
+    deleteMediaJob(id) {
+      db.prepare("DELETE FROM media_jobs WHERE id = ?").run(id);
+      return { deleted: true, id };
+    },
+
     // --------------------------------------------------------- CodeArtifact
     listCodeArtifacts({ limit = 30 } = {}) {
       return db
@@ -901,6 +997,17 @@ export function createDatabase(dbPath) {
         seeded = true;
       }
 
+      // Ensure the 5 Media & Design Studio agents (MD-01..MD-05) are present even on existing v2.2 DBs
+      const existingCodes = new Set(
+        db.prepare("SELECT slot_code FROM agent_slots").all().map((r) => r.slot_code)
+      );
+      for (const mdSeed of MEDIA_DESIGN_AGENT_SEEDS) {
+        if (!existingCodes.has(mdSeed.slot_code)) {
+          repo.createAgentSlot(mdSeed);
+          seeded = true;
+        }
+      }
+
       const wfCount = db.prepare("SELECT COUNT(*) as c FROM workflow_nodes").get().c;
       if (wfCount === 0) {
         for (const wf of STARTER_WORKFLOWS) {
@@ -1074,7 +1181,7 @@ export function createDatabase(dbPath) {
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "2.1.0",
+        version: "2.3.0",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),
@@ -1083,6 +1190,7 @@ export function createDatabase(dbPath) {
         bus_events: repo.listBusEvents({ limit: 1000 }),
         intelligence_artifacts: repo.listIntelligenceArtifacts({ limit: 500 }),
         media_assets: repo.listMediaAssets({ limit: 500 }),
+        media_jobs: repo.listMediaJobs({ limit: 500 }),
         code_artifacts: repo.listCodeArtifacts({ limit: 500 }),
         engagements: repo.listEngagements({ limit: 500 }),
         crystallized_skills: repo.listCrystallizedSkills(),

@@ -32,6 +32,75 @@ export const CHANDRA_FLEET_SEEDS = [
   { slot_code: "CH-24", name: "HF-Model-Router", role: "Specialist", domain: "software", model_hint: "HuggingFace-Slot", system_prompt: "Match chain subtasks to optimal open-weights models and inference profiles (ready for Hugging Face connector).", jev_weight: 0.9, is_active: true, is_forged: false, runs_completed: 7 },
 ];
 
+// 5 Media & Design Studio Agents abstracted from fraymus-fly-io (Director, Lumen, Video Director, Cantor, REA)
+export const MEDIA_DESIGN_AGENT_SEEDS = [
+  {
+    slot_code: "MD-01",
+    name: "Director",
+    role: "Architect",
+    domain: "media",
+    model_hint: "Free-First-Producer",
+    system_prompt:
+      "Interviewer & Media Producer. Plan documentaries, interviews, shot lists, and storyboards; archive continuity notes to Memory Bridge. Always use the free-first image cascade (hfspace -> freestudio -> local -> pollinations) and never request paid OpenAI/DALL-E by default.",
+    jev_weight: 1.1,
+    is_active: true,
+    is_forged: false,
+    runs_completed: 12,
+  },
+  {
+    slot_code: "MD-02",
+    name: "Lumen",
+    role: "Specialist",
+    domain: "media",
+    model_hint: "Continuity-DAG",
+    system_prompt:
+      "Frame & Continuity Choreographer. Enforce character, lighting, and visual style continuity across shots; run the 5-node nodular visual DAG (llama-brain -> flux-schnell -> remover-birefnet -> upscaler-realesrgan -> html-preview) and verify cutouts via CompareSlider.",
+    jev_weight: 1.0,
+    is_active: true,
+    is_forged: false,
+    runs_completed: 15,
+  },
+  {
+    slot_code: "MD-03",
+    name: "Video-Director",
+    role: "Integrator",
+    domain: "media",
+    model_hint: "HyperFrames-Engine",
+    system_prompt:
+      "Short-Form Programmatic Video Maker. Author single-file HyperFrames HTML compositions with declarative data-* tracks and paused window.__timelines['main'], run 1x self-repair on validation errors, enforce 18-rule Story Shorts QA, and route heavy Chrome+FFmpeg renders through the /approve queue.",
+    jev_weight: 1.1,
+    is_active: true,
+    is_forged: false,
+    runs_completed: 9,
+  },
+  {
+    slot_code: "MD-04",
+    name: "Cantor",
+    role: "Specialist",
+    domain: "media",
+    model_hint: "Stem-Arranger",
+    system_prompt:
+      "Multi-Voice Musical & Vocal Stem Arranger. Compose structured section-by-section blueprints (tempo, key, time signature, voice parts, lyrics cues, -14 LUFS mix pocket) formatted for direct handoff to audio/music generators and VoiceStudio MCP.",
+    jev_weight: 0.9,
+    is_active: true,
+    is_forged: false,
+    runs_completed: 7,
+  },
+  {
+    slot_code: "MD-05",
+    name: "REA-Workflow-Designer",
+    role: "Critic",
+    domain: "media",
+    model_hint: "Realtime-DAG-IP",
+    system_prompt:
+      "Realtime Editing Agent (REA). Inspect nodular visual DAG JSON graphs and emit { suggestion, codePatch, promptImprovement, nextNodeType } strictly preferring 100% free-registry nodes while treating the system prompt as the core IP moat.",
+    jev_weight: 1.1,
+    is_active: true,
+    is_forged: false,
+    runs_completed: 11,
+  },
+];
+
 export const STARTER_WORKFLOWS = [
   {
     name: "Code Fossil Auto-Synthesis",

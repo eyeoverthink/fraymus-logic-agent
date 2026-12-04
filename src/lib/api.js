@@ -115,10 +115,20 @@ export const api = {
   // Intelligence Stack
   listStack: (query = {}) => request("/api/stack", { query }),
 
-  // Media Forge
+  // Media Forge & Design Studio (v2.3.0)
   listMedia: () => request("/api/media"),
   generateMedia: (payload) => request("/api/media/generate", { method: "POST", body: payload }),
   deleteMedia: (id) => request(`/api/media/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  getMediaCapabilities: () => request("/api/media/capabilities"),
+  listMediaJobs: (query = {}) => request("/api/media/jobs", { query }),
+  decideMediaJob: (id, payload) =>
+    request(`/api/media/jobs/${encodeURIComponent(id)}/approve`, { method: "POST", body: payload }),
+  deleteMediaJob: (id) => request(`/api/media/jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runVisualDag: (payload) => request("/api/media/dag/run", { method: "POST", body: payload }),
+  analyzeGraphREA: (payload) => request("/api/media/rea/analyze", { method: "POST", body: payload }),
+  planStoryShort: (payload) => request("/api/media/shorts/plan", { method: "POST", body: payload }),
+  composeHyperFrames: (payload) => request("/api/media/hyperframes/compose", { method: "POST", body: payload }),
+  arrangeCantorStems: (payload) => request("/api/media/cantor/arrange", { method: "POST", body: payload }),
 
   // Code Forge
   listCode: () => request("/api/code"),

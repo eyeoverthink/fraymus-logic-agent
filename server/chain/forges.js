@@ -142,14 +142,20 @@ Rules: 6-8 numbered shots, verbatim style block across shot prompts, hero_prompt
 
   const assetId = newId("med");
   const heroPrompt = String(result.hero_prompt || result.shots?.[0]?.prompt || data.brief);
-  const { image_url, status } = await generateHeroMediaFile({
+  const rendered = await generateHeroMediaFile({
     config,
     mediaDir,
     assetId,
     prompt: heroPrompt,
     aspect,
     blueprint: result,
+    strict: Boolean(data.strict),
+    offlineOnly: data.live_cascade === true ? false : undefined,
   });
+  result.render_meta = {
+    provider: rendered.provider || "local-svg-storyboard",
+    cost_tier: rendered.cost_tier || "free-local",
+  };
 
   const asset = db.createMediaAsset({
     id: assetId,
@@ -159,10 +165,10 @@ Rules: 6-8 numbered shots, verbatim style block across shot prompts, hero_prompt
     skill_name: skill.name,
     aspect_ratio: aspect,
     hero_prompt: heroPrompt,
-    image_url,
+    image_url: rendered.image_url,
     blueprint_json: JSON.stringify(result),
     chain_run_id: data.chain_run_id || "",
-    status,
+    status: rendered.status,
   });
 
   db.createBusEvent({
