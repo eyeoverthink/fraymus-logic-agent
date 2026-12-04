@@ -39,6 +39,7 @@ const MIME_TYPES = {
   ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -246,6 +247,7 @@ export function createAppServer({
   mediaDir = path.join(ROOT_DIR, "data", "media"),
   distDir = path.join(ROOT_DIR, "dist"),
 } = {}) {
+  const resolvedDistDir = path.resolve(distDir);
   const db = createDatabase(dbPath);
   db.seedWorkspaceIfEmpty();
 
@@ -619,16 +621,16 @@ export function createAppServer({
       }
 
       // ------------------------------------------------- Static SPA (Production)
-      if (fs.existsSync(distDir)) {
+      if (fs.existsSync(resolvedDistDir)) {
         const cleanPath = pathname === "/" ? "/index.html" : pathname;
-        const candidate = path.resolve(distDir, `.${cleanPath}`);
-        if (candidate.startsWith(distDir) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        const candidate = path.resolve(resolvedDistDir, `.${cleanPath}`);
+        if (candidate.startsWith(resolvedDistDir) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
           const ext = path.extname(candidate).toLowerCase();
           res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
           fs.createReadStream(candidate).pipe(res);
           return;
         }
-        const indexHtml = path.join(distDir, "index.html");
+        const indexHtml = path.join(resolvedDistDir, "index.html");
         if (fs.existsSync(indexHtml)) {
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
           fs.createReadStream(indexHtml).pipe(res);
