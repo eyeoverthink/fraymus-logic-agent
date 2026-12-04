@@ -1,0 +1,138 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 224 28% 10%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 28% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 28% 10%;
+    --primary: 245 44% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 16% 94%;
+    --secondary-foreground: 224 24% 18%;
+    --muted: 220 14% 94%;
+    --muted-foreground: 220 10% 44%;
+    --accent: 245 60% 96%;
+    --accent-foreground: 245 45% 37%;
+    --destructive: 15 68% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 89%;
+    --input: 220 13% 87%;
+    --ring: 245 44% 50%;
+    --chart-1: 245 44% 50%;
+    --chart-2: 164 76% 25%;
+    --chart-3: 33 85% 28%;
+    --chart-4: 15 68% 36%;
+    --chart-5: 210 75% 37%;
+    --radius: 0.625rem;
+    --font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* FRAYMUS / Chandra Architectural System Tokens */
+    --engine-bg: 245 88% 96%;
+    --engine-border: 245 44% 50%;
+    --engine-fg: 246 45% 37%;
+
+    --stage-bg: 159 56% 92%;
+    --stage-border: 164 76% 25%;
+    --stage-fg: 168 82% 17%;
+
+    --ledger-bg: 38 77% 92%;
+    --ledger-border: 33 85% 28%;
+    --ledger-fg: 32 89% 21%;
+
+    --review-bg: 15 67% 94%;
+    --review-border: 15 68% 36%;
+    --review-fg: 15 71% 26%;
+
+    --system-bg: 209 72% 94%;
+    --system-border: 210 75% 37%;
+    --system-fg: 210 82% 27%;
+
+    --stack-bg: 86 50% 91%;
+    --stack-border: 92 73% 25%;
+    --stack-fg: 94 78% 18%;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 224 20% 24%;
+    --sidebar-primary: 245 44% 50%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 245 60% 96%;
+    --sidebar-accent-foreground: 245 45% 37%;
+    --sidebar-border: 220 13% 90%;
+    --sidebar-ring: 245 44% 50%;
+  }
+
+  .dark {
+    --background: 226 24% 7%;
+    --foreground: 220 15% 95%;
+    --card: 226 22% 10%;
+    --card-foreground: 220 15% 95%;
+    --popover: 226 22% 10%;
+    --popover-foreground: 220 15% 95%;
+    --primary: 245 65% 66%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 225 18% 16%;
+    --secondary-foreground: 220 15% 92%;
+    --muted: 225 18% 16%;
+    --muted-foreground: 220 10% 62%;
+    --accent: 245 35% 18%;
+    --accent-foreground: 245 80% 82%;
+    --destructive: 15 70% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 225 16% 18%;
+    --input: 225 16% 20%;
+    --ring: 245 65% 66%;
+
+    --engine-bg: 245 35% 16%;
+    --engine-border: 245 55% 62%;
+    --engine-fg: 245 85% 86%;
+
+    --stage-bg: 164 42% 14%;
+    --stage-border: 164 60% 45%;
+    --stage-fg: 159 68% 82%;
+
+    --ledger-bg: 33 45% 15%;
+    --ledger-border: 36 72% 52%;
+    --ledger-fg: 38 85% 82%;
+
+    --review-bg: 15 45% 15%;
+    --review-border: 15 70% 56%;
+    --review-fg: 15 80% 84%;
+
+    --system-bg: 210 45% 15%;
+    --system-border: 210 72% 56%;
+    --system-fg: 209 85% 84%;
+
+    --stack-bg: 92 38% 14%;
+    --stack-border: 92 58% 48%;
+    --stack-fg: 86 68% 82%;
+
+    --sidebar-background: 226 24% 9%;
+    --sidebar-foreground: 220 15% 88%;
+    --sidebar-primary: 245 65% 66%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 245 35% 18%;
+    --sidebar-accent-foreground: 245 85% 86%;
+    --sidebar-border: 225 16% 17%;
+    --sidebar-ring: 245 65% 66%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+  }
+}

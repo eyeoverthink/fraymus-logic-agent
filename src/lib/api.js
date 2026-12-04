@@ -1,0 +1,124 @@
+// Standalone FRAYMUS API Client (zero third-party platform SDKs)
+
+const ACCESS_KEY_STORAGE = "fraymus_access_key";
+
+export function getStoredAccessKey() {
+  try {
+    return localStorage.getItem(ACCESS_KEY_STORAGE) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setStoredAccessKey(key) {
+  try {
+    if (key) localStorage.setItem(ACCESS_KEY_STORAGE, key);
+    else localStorage.removeItem(ACCESS_KEY_STORAGE);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+async function request(path, { method = "GET", body, query } = {}) {
+  let url = path;
+  if (query) {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+    }
+    const qs = params.toString();
+    if (qs) url += `?${qs}`;
+  }
+
+  const headers = {};
+  const accessKey = getStoredAccessKey();
+  if (accessKey) headers["X-Fraymus-Key"] = accessKey;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = Array.isArray(data?.details) ? ` (${data.details.join("; ")})` : "";
+    const err = new Error((data?.error || `Request failed (${res.status})`) + detail);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  // Health & Settings
+  health: () => request("/api/health"),
+  getSettings: () => request("/api/settings"),
+  updateSettings: (patch) => request("/api/settings", { method: "PUT", body: patch }),
+  testProvider: () => request("/api/settings/test", { method: "POST" }),
+  exportWorkspace: () => request("/api/export"),
+
+  // Chain Runs
+  listRuns: (query = {}) => request("/api/runs", { query }),
+  executeChain: (payload) => request("/api/runs/execute", { method: "POST", body: payload }),
+  castJevVote: (runId, payload) =>
+    request(`/api/runs/${encodeURIComponent(runId)}/vote`, { method: "POST", body: payload }),
+  forgeFromRun: (runId, target) =>
+    request(`/api/runs/${encodeURIComponent(runId)}/forge`, { method: "POST", body: { target } }),
+  verifyRunReceipt: (runId) =>
+    request(`/api/runs/${encodeURIComponent(runId)}/verify-receipt`, { method: "POST" }),
+
+  // SVA-Gate Membrane & Skill Crystallizer
+  testMembrane: (text) => request("/api/sva/membrane-test", { method: "POST", body: { text } }),
+  listCrystallizedSkills: () => request("/api/crystallizer"),
+  induceCrystallizedSkill: (payload) =>
+    request("/api/crystallizer/induce", { method: "POST", body: payload }),
+  routeCrystallizedSkill: (id, task) =>
+    request(`/api/crystallizer/${encodeURIComponent(id)}/route`, { method: "POST", body: { task } }),
+  deleteCrystallizedSkill: (id) =>
+    request(`/api/crystallizer/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  // Ledger
+  listLedger: (query = {}) => request("/api/ledger", { query }),
+  promoteLedger: (id) => request(`/api/ledger/${encodeURIComponent(id)}/promote`, { method: "POST" }),
+
+  // Fleet
+  listFleet: (query = {}) => request("/api/fleet", { query }),
+  createAgent: (payload) => request("/api/fleet", { method: "POST", body: payload }),
+  updateAgent: (id, patch) =>
+    request(`/api/fleet/${encodeURIComponent(id)}`, { method: "PATCH", body: patch }),
+  deleteAgent: (id) => request(`/api/fleet/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  // Workflows & Live Bus
+  listWorkflows: () => request("/api/workflows"),
+  createWorkflow: (payload) => request("/api/workflows", { method: "POST", body: payload }),
+  updateWorkflow: (id, patch) =>
+    request(`/api/workflows/${encodeURIComponent(id)}`, { method: "PATCH", body: patch }),
+  deleteWorkflow: (id) => request(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runWorkflow: (id) => request(`/api/workflows/${encodeURIComponent(id)}/run`, { method: "POST" }),
+  listBusEvents: (query = {}) => request("/api/bus", { query }),
+
+  // Intelligence Stack
+  listStack: (query = {}) => request("/api/stack", { query }),
+
+  // Media Forge
+  listMedia: () => request("/api/media"),
+  generateMedia: (payload) => request("/api/media/generate", { method: "POST", body: payload }),
+  deleteMedia: (id) => request(`/api/media/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  // Code Forge
+  listCode: () => request("/api/code"),
+  generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
+  deleteCode: (id) => request(`/api/code/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  // Engagements
+  listEngagements: () => request("/api/engagements"),
+  createEngagement: (payload) => request("/api/engagements", { method: "POST", body: payload }),
+  updateEngagement: (id, patch) =>
+    request(`/api/engagements/${encodeURIComponent(id)}`, { method: "PATCH", body: patch }),
+  deleteEngagement: (id) =>
+    request(`/api/engagements/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  draftEngagementDocs: (id) =>
+    request(`/api/engagements/${encodeURIComponent(id)}/draft`, { method: "POST" }),
+};

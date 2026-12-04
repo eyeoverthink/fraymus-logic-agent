@@ -1,0 +1,1094 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { CHANDRA_FLEET_SEEDS, STARTER_WORKFLOWS } from "../src/lib/fleetSeeds.js";
+import { SAMPLE_CHAIN_RUN } from "../src/lib/sampleChainData.js";
+import { crystallizeSkill, evaluateSvaJevCompliance, mintRunSvaReceipt, scanArtifactFactualDrift } from "./sva.js";
+
+export function newId(prefix = "id") {
+  return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+
+export function nowIso() {
+  return new Date().toISOString();
+}
+
+function toBool(v) {
+  return Boolean(v);
+}
+
+function fromBool(v) {
+  return v ? 1 : 0;
+}
+
+export function createDatabase(dbPath) {
+  const resolved = dbPath === ":memory:" ? ":memory:" : path.resolve(dbPath);
+  if (resolved !== ":memory:") {
+    fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  }
+
+  const db = new DatabaseSync(resolved);
+  if (resolved !== ":memory:") {
+    db.exec("PRAGMA journal_mode = WAL;");
+  }
+  db.exec("PRAGMA foreign_keys = ON;");
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS chain_runs (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      prompt TEXT NOT NULL,
+      task_mode TEXT NOT NULL,
+      status TEXT NOT NULL,
+      current_pass INTEGER DEFAULT 2,
+      jev_score REAL DEFAULT 0,
+      jev_status TEXT DEFAULT 'pending',
+      jev_threshold REAL DEFAULT 0.8,
+      stages_json TEXT DEFAULT '[]',
+      review_votes_json TEXT DEFAULT '[]',
+      final_artifact TEXT DEFAULT '',
+      workflow_id TEXT DEFAULT '',
+      skills_json TEXT DEFAULT '[]',
+      media_kit_json TEXT DEFAULT '',
+      code_pack_json TEXT DEFAULT '',
+      protocol_json TEXT DEFAULT '',
+      receipt_json TEXT DEFAULT '',
+      opeg_json TEXT DEFAULT '',
+      sva_meta_json TEXT DEFAULT '',
+      provider_mode TEXT DEFAULT 'local',
+      duration_ms INTEGER DEFAULT 0,
+      created_date TEXT NOT NULL,
+      updated_date TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS crystallized_skills (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      description TEXT DEFAULT '',
+      domain TEXT DEFAULT 'agentic',
+      params_schema_json TEXT DEFAULT '{}',
+      pos_json TEXT DEFAULT '[]',
+      neg_json TEXT DEFAULT '[]',
+      spec_json TEXT DEFAULT '{}',
+      loo_passed INTEGER DEFAULT 0,
+      loo_total INTEGER DEFAULT 0,
+      hits INTEGER DEFAULT 0,
+      refusals INTEGER DEFAULT 0,
+      created_date TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS ledger_entries (
+      id TEXT PRIMARY KEY,
+      chain_run_id TEXT NOT NULL,
+      chain_title TEXT DEFAULT '',
+      entry_type TEXT NOT NULL,
+      source_stage TEXT NOT NULL,
+      pass_number INTEGER DEFAULT 2,
+      content TEXT NOT NULL,
+      provenance TEXT DEFAULT '',
+      dedup_key TEXT NOT NULL,
+      never_drop INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'active',
+      created_date TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ledger_run_dedup
+      ON ledger_entries (chain_run_id, dedup_key);
+    CREATE INDEX IF NOT EXISTS idx_ledger_created
+      ON ledger_entries (created_date DESC);
+
+    CREATE TABLE IF NOT EXISTS agent_slots (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      slot_code TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL,
+      domain TEXT NOT NULL,
+      model_hint TEXT DEFAULT '',
+      system_prompt TEXT DEFAULT '',
+      jev_weight REAL DEFAULT 1.0,
+      is_active INTEGER DEFAULT 1,
+      is_forged INTEGER DEFAULT 0,
+      runs_completed INTEGER DEFAULT 0,
+      created_date TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS workflow_nodes (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      trigger_type TEXT NOT NULL,
+      trigger_event TEXT DEFAULT '',
+      task_mode TEXT NOT NULL,
+      prompt_template TEXT NOT NULL,
+      auto_promote_memory INTEGER DEFAULT 0,
+      auto_verify_fossil INTEGER DEFAULT 1,
+      jev_threshold REAL DEFAULT 0.85,
+      status TEXT DEFAULT 'active',
+      last_run_at TEXT DEFAULT '',
+      run_count INTEGER DEFAULT 0,
+      created_date TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS bus_events (
+      id TEXT PRIMARY KEY,
+      event_type TEXT NOT NULL,
+      chain_run_id TEXT DEFAULT '',
+      source_system TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      payload_summary TEXT NOT NULL,
+      created_date TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_bus_created
+      ON bus_events (created_date DESC);
+
+    CREATE TABLE IF NOT EXISTS intelligence_artifacts (
+      id TEXT PRIMARY KEY,
+      stack_type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      summary TEXT DEFAULT '',
+      content TEXT NOT NULL,
+      domain TEXT NOT NULL,
+      source_run_id TEXT DEFAULT '',
+      source_ledger_id TEXT DEFAULT '',
+      jev_score REAL DEFAULT 0,
+      provenance TEXT DEFAULT '',
+      verified INTEGER DEFAULT 1,
+      created_date TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS media_assets (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      brief TEXT NOT NULL,
+      skill_id TEXT DEFAULT '',
+      skill_name TEXT DEFAULT '',
+      aspect_ratio TEXT DEFAULT '16:9',
+      hero_prompt TEXT DEFAULT '',
+      image_url TEXT DEFAULT '',
+      blueprint_json TEXT DEFAULT '',
+      chain_run_id TEXT DEFAULT '',
+      status TEXT DEFAULT 'rendered',
+      created_date TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS code_artifacts (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      brief TEXT NOT NULL,
+      language TEXT NOT NULL,
+      skill_id TEXT DEFAULT '',
+      skill_name TEXT DEFAULT '',
+      architecture TEXT DEFAULT '',
+      entry_file TEXT DEFAULT '',
+      files_json TEXT DEFAULT '[]',
+      tests_json TEXT DEFAULT '[]',
+      risks_json TEXT DEFAULT '[]',
+      integration_notes TEXT DEFAULT '',
+      chain_run_id TEXT DEFAULT '',
+      status TEXT DEFAULT 'generated',
+      created_date TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS engagements (
+      id TEXT PRIMARY KEY,
+      customer_name TEXT NOT NULL,
+      slug TEXT NOT NULL,
+      contact TEXT DEFAULT '',
+      website_url TEXT DEFAULT '',
+      path TEXT DEFAULT 'built_for_you',
+      deliverable_type TEXT DEFAULT 'app',
+      device TEXT DEFAULT 'phone',
+      stage TEXT DEFAULT 'intake',
+      ownership TEXT DEFAULT 'undecided',
+      live_url TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      checklist_json TEXT DEFAULT '{}',
+      brief_md TEXT DEFAULT '',
+      proposal_md TEXT DEFAULT '',
+      handoff_md TEXT DEFAULT '',
+      created_date TEXT NOT NULL,
+      updated_date TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_date TEXT NOT NULL
+    );
+  `);
+
+  // Safe migrations for existing SQLite databases created prior to SVA-Gate integration
+  const existingRunCols = new Set(
+    db.prepare("PRAGMA table_info(chain_runs)").all().map((c) => c.name)
+  );
+  for (const col of ["receipt_json", "opeg_json", "sva_meta_json"]) {
+    if (!existingRunCols.has(col)) {
+      db.exec(`ALTER TABLE chain_runs ADD COLUMN ${col} TEXT DEFAULT '';`);
+    }
+  }
+
+  function hydrateAgent(row) {
+    if (!row) return null;
+    return {
+      ...row,
+      is_active: toBool(row.is_active),
+      is_forged: toBool(row.is_forged),
+    };
+  }
+
+  function hydrateLedger(row) {
+    if (!row) return null;
+    return { ...row, never_drop: toBool(row.never_drop) };
+  }
+
+  function hydrateWorkflow(row) {
+    if (!row) return null;
+    return {
+      ...row,
+      auto_promote_memory: toBool(row.auto_promote_memory),
+      auto_verify_fossil: toBool(row.auto_verify_fossil),
+    };
+  }
+
+  function hydrateArtifact(row) {
+    if (!row) return null;
+    return { ...row, verified: toBool(row.verified) };
+  }
+
+  const repo = {
+    raw: db,
+
+    // --------------------------------------------------------- ChainRun
+    listChainRuns({ limit = 20, status } = {}) {
+      if (status) {
+        return db
+          .prepare("SELECT * FROM chain_runs WHERE status = ? ORDER BY created_date DESC LIMIT ?")
+          .all(status, limit);
+      }
+      return db
+        .prepare("SELECT * FROM chain_runs ORDER BY created_date DESC LIMIT ?")
+        .all(limit);
+    },
+
+    getChainRun(id) {
+      return db.prepare("SELECT * FROM chain_runs WHERE id = ?").get(id) || null;
+    },
+
+    createChainRun(data) {
+      const id = data.id || newId("run");
+      const ts = data.created_date || nowIso();
+      db.prepare(`
+        INSERT INTO chain_runs (
+          id, title, prompt, task_mode, status, current_pass, jev_score, jev_status, jev_threshold,
+          stages_json, review_votes_json, final_artifact, workflow_id, skills_json,
+          media_kit_json, code_pack_json, protocol_json, receipt_json, opeg_json, sva_meta_json,
+          provider_mode, duration_ms, created_date, updated_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.title,
+        data.prompt,
+        data.task_mode || "software",
+        data.status || "verified",
+        data.current_pass ?? 2,
+        data.jev_score ?? 0,
+        data.jev_status || "pending",
+        data.jev_threshold ?? 0.8,
+        data.stages_json || "[]",
+        data.review_votes_json || "[]",
+        data.final_artifact || "",
+        data.workflow_id || "",
+        data.skills_json || "[]",
+        data.media_kit_json || "",
+        data.code_pack_json || "",
+        data.protocol_json || "",
+        data.receipt_json || "",
+        data.opeg_json || "",
+        data.sva_meta_json || "",
+        data.provider_mode || "local",
+        data.duration_ms ?? 0,
+        ts,
+        ts
+      );
+      return repo.getChainRun(id);
+    },
+
+    updateChainRun(id, fields) {
+      const allowed = [
+        "title", "status", "current_pass", "jev_score", "jev_status", "jev_threshold",
+        "stages_json", "review_votes_json", "final_artifact", "skills_json",
+        "media_kit_json", "code_pack_json", "protocol_json",
+        "receipt_json", "opeg_json", "sva_meta_json",
+      ];
+      const sets = [];
+      const vals = [];
+      for (const key of allowed) {
+        if (fields[key] !== undefined) {
+          sets.push(`${key} = ?`);
+          vals.push(fields[key]);
+        }
+      }
+      if (sets.length === 0) return repo.getChainRun(id);
+      sets.push("updated_date = ?");
+      vals.push(nowIso(), id);
+      db.prepare(`UPDATE chain_runs SET ${sets.join(", ")} WHERE id = ?`).run(...vals);
+      return repo.getChainRun(id);
+    },
+
+    // --------------------------------------------------------- LedgerEntry
+    listLedgerEntries({ chain_run_id, entry_type, never_drop, limit = 50 } = {}) {
+      const clauses = [];
+      const vals = [];
+      if (chain_run_id) {
+        clauses.push("chain_run_id = ?");
+        vals.push(chain_run_id);
+      }
+      if (entry_type && entry_type !== "all") {
+        clauses.push("entry_type = ?");
+        vals.push(entry_type);
+      }
+      if (never_drop === true || never_drop === "true") {
+        clauses.push("never_drop = 1");
+      }
+      const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+      vals.push(limit);
+      return db
+        .prepare(`SELECT * FROM ledger_entries ${where} ORDER BY created_date DESC LIMIT ?`)
+        .all(...vals)
+        .map(hydrateLedger);
+    },
+
+    getLedgerEntry(id) {
+      return hydrateLedger(db.prepare("SELECT * FROM ledger_entries WHERE id = ?").get(id));
+    },
+
+    bulkCreateLedgerEntries(entries) {
+      const stmt = db.prepare(`
+        INSERT INTO ledger_entries (
+          id, chain_run_id, chain_title, entry_type, source_stage, pass_number,
+          content, provenance, dedup_key, never_drop, status, created_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      const created = [];
+      const baseTs = Date.now();
+      entries.forEach((e, idx) => {
+        const id = e.id || newId("led");
+        const ts = new Date(baseTs + idx).toISOString();
+        stmt.run(
+          id,
+          e.chain_run_id,
+          e.chain_title || "",
+          e.entry_type || "claim",
+          e.source_stage || "Architect",
+          e.pass_number ?? 2,
+          e.content || "",
+          e.provenance || "",
+          e.dedup_key || "entry",
+          fromBool(e.never_drop),
+          e.status || "active",
+          ts
+        );
+        created.push(repo.getLedgerEntry(id));
+      });
+      return created;
+    },
+
+    updateLedgerEntry(id, fields) {
+      const sets = [];
+      const vals = [];
+      if (fields.status !== undefined) {
+        sets.push("status = ?");
+        vals.push(fields.status);
+      }
+      if (fields.content !== undefined) {
+        sets.push("content = ?");
+        vals.push(fields.content);
+      }
+      if (sets.length === 0) return repo.getLedgerEntry(id);
+      vals.push(id);
+      db.prepare(`UPDATE ledger_entries SET ${sets.join(", ")} WHERE id = ?`).run(...vals);
+      return repo.getLedgerEntry(id);
+    },
+
+    // --------------------------------------------------------- AgentSlot
+    listAgentSlots({ role, domain, activeOnly } = {}) {
+      const clauses = [];
+      const vals = [];
+      if (role && role !== "All") {
+        clauses.push("role = ?");
+        vals.push(role);
+      }
+      if (domain) {
+        clauses.push("domain = ?");
+        vals.push(domain);
+      }
+      if (activeOnly) {
+        clauses.push("is_active = 1");
+      }
+      const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+      return db
+        .prepare(`SELECT * FROM agent_slots ${where} ORDER BY slot_code ASC`)
+        .all(...vals)
+        .map(hydrateAgent);
+    },
+
+    getAgentSlot(id) {
+      return hydrateAgent(db.prepare("SELECT * FROM agent_slots WHERE id = ?").get(id));
+    },
+
+    nextSlotCode(prefix = "CH") {
+      const rows = db.prepare("SELECT slot_code FROM agent_slots").all();
+      const pattern = new RegExp(`^${prefix}-(\\d+)$`);
+      let maxNum = 0;
+      for (const r of rows) {
+        const m = pattern.exec(r.slot_code);
+        if (m) maxNum = Math.max(maxNum, Number(m[1]));
+      }
+      return `${prefix}-${String(maxNum + 1).padStart(2, "0")}`;
+    },
+
+    createAgentSlot(data) {
+      const id = data.id || newId("agt");
+      const slotCode = data.slot_code || repo.nextSlotCode(data.is_forged ? "FG" : "CH");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO agent_slots (
+          id, name, slot_code, role, domain, model_hint, system_prompt,
+          jev_weight, is_active, is_forged, runs_completed, created_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.name,
+        slotCode,
+        data.role,
+        data.domain || "core",
+        data.model_hint || "",
+        data.system_prompt || "",
+        Number(data.jev_weight ?? 1.0),
+        fromBool(data.is_active ?? true),
+        fromBool(data.is_forged ?? false),
+        Number(data.runs_completed ?? 0),
+        ts
+      );
+      return repo.getAgentSlot(id);
+    },
+
+    updateAgentSlot(id, fields) {
+      const allowed = [
+        "name", "role", "domain", "model_hint", "system_prompt", "jev_weight",
+        "is_active", "runs_completed",
+      ];
+      const sets = [];
+      const vals = [];
+      for (const key of allowed) {
+        if (fields[key] !== undefined) {
+          sets.push(`${key} = ?`);
+          vals.push(key === "is_active" ? fromBool(fields[key]) : fields[key]);
+        }
+      }
+      if (sets.length === 0) return repo.getAgentSlot(id);
+      vals.push(id);
+      db.prepare(`UPDATE agent_slots SET ${sets.join(", ")} WHERE id = ?`).run(...vals);
+      return repo.getAgentSlot(id);
+    },
+
+    deleteAgentSlot(id) {
+      db.prepare("DELETE FROM agent_slots WHERE id = ?").run(id);
+      return { deleted: true, id };
+    },
+
+    incrementAgentRuns(ids) {
+      const stmt = db.prepare("UPDATE agent_slots SET runs_completed = runs_completed + 1 WHERE id = ?");
+      for (const id of ids) {
+        if (id) stmt.run(id);
+      }
+    },
+
+    // --------------------------------------------------------- WorkflowNode
+    listWorkflowNodes({ status, trigger_type } = {}) {
+      const clauses = [];
+      const vals = [];
+      if (status) {
+        clauses.push("status = ?");
+        vals.push(status);
+      }
+      if (trigger_type) {
+        clauses.push("trigger_type = ?");
+        vals.push(trigger_type);
+      }
+      const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+      return db
+        .prepare(`SELECT * FROM workflow_nodes ${where} ORDER BY created_date DESC`)
+        .all(...vals)
+        .map(hydrateWorkflow);
+    },
+
+    getWorkflowNode(id) {
+      return hydrateWorkflow(db.prepare("SELECT * FROM workflow_nodes WHERE id = ?").get(id));
+    },
+
+    createWorkflowNode(data) {
+      const id = data.id || newId("wf");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO workflow_nodes (
+          id, name, description, trigger_type, trigger_event, task_mode, prompt_template,
+          auto_promote_memory, auto_verify_fossil, jev_threshold, status, last_run_at, run_count, created_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.name,
+        data.description || "",
+        data.trigger_type || "manual",
+        data.trigger_event || "",
+        data.task_mode || "software",
+        data.prompt_template,
+        fromBool(data.auto_promote_memory ?? false),
+        fromBool(data.auto_verify_fossil ?? true),
+        Number(data.jev_threshold ?? 0.85),
+        data.status || "active",
+        data.last_run_at || "",
+        Number(data.run_count ?? 0),
+        ts
+      );
+      return repo.getWorkflowNode(id);
+    },
+
+    updateWorkflowNode(id, fields) {
+      const allowed = [
+        "name", "description", "trigger_type", "trigger_event", "task_mode", "prompt_template",
+        "auto_promote_memory", "auto_verify_fossil", "jev_threshold", "status", "last_run_at", "run_count",
+      ];
+      const sets = [];
+      const vals = [];
+      for (const key of allowed) {
+        if (fields[key] !== undefined) {
+          sets.push(`${key} = ?`);
+          const v =
+            key === "auto_promote_memory" || key === "auto_verify_fossil"
+              ? fromBool(fields[key])
+              : fields[key];
+          vals.push(v);
+        }
+      }
+      if (sets.length === 0) return repo.getWorkflowNode(id);
+      vals.push(id);
+      db.prepare(`UPDATE workflow_nodes SET ${sets.join(", ")} WHERE id = ?`).run(...vals);
+      return repo.getWorkflowNode(id);
+    },
+
+    deleteWorkflowNode(id) {
+      db.prepare("DELETE FROM workflow_nodes WHERE id = ?").run(id);
+      return { deleted: true, id };
+    },
+
+    // --------------------------------------------------------- BusEvent
+    listBusEvents({ limit = 50, chain_run_id } = {}) {
+      if (chain_run_id) {
+        return db
+          .prepare("SELECT * FROM bus_events WHERE chain_run_id = ? ORDER BY created_date DESC LIMIT ?")
+          .all(chain_run_id, limit);
+      }
+      return db
+        .prepare("SELECT * FROM bus_events ORDER BY created_date DESC LIMIT ?")
+        .all(limit);
+    },
+
+    createBusEvent(data) {
+      const id = data.id || newId("evt");
+      const ts = data.created_date || nowIso();
+      db.prepare(`
+        INSERT INTO bus_events (id, event_type, chain_run_id, source_system, severity, payload_summary, created_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.event_type,
+        data.chain_run_id || "",
+        data.source_system || "chain_engine",
+        data.severity || "info",
+        data.payload_summary || "",
+        ts
+      );
+      return db.prepare("SELECT * FROM bus_events WHERE id = ?").get(id);
+    },
+
+    bulkCreateBusEvents(events) {
+      const baseTs = Date.now();
+      return events.map((ev, idx) =>
+        repo.createBusEvent({ ...ev, created_date: new Date(baseTs + idx).toISOString() })
+      );
+    },
+
+    // --------------------------------------------------------- IntelligenceArtifact
+    listIntelligenceArtifacts({ stack_type, source_run_id, limit = 60 } = {}) {
+      const clauses = [];
+      const vals = [];
+      if (stack_type) {
+        clauses.push("stack_type = ?");
+        vals.push(stack_type);
+      }
+      if (source_run_id) {
+        clauses.push("source_run_id = ?");
+        vals.push(source_run_id);
+      }
+      const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+      vals.push(limit);
+      return db
+        .prepare(`SELECT * FROM intelligence_artifacts ${where} ORDER BY created_date DESC LIMIT ?`)
+        .all(...vals)
+        .map(hydrateArtifact);
+    },
+
+    createIntelligenceArtifact(data) {
+      const id = data.id || newId("art");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO intelligence_artifacts (
+          id, stack_type, title, summary, content, domain, source_run_id,
+          source_ledger_id, jev_score, provenance, verified, created_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.stack_type,
+        data.title,
+        data.summary || "",
+        data.content,
+        data.domain || "core",
+        data.source_run_id || "",
+        data.source_ledger_id || "",
+        Number(data.jev_score ?? 0),
+        data.provenance || "",
+        fromBool(data.verified ?? true),
+        ts
+      );
+      return hydrateArtifact(db.prepare("SELECT * FROM intelligence_artifacts WHERE id = ?").get(id));
+    },
+
+    // --------------------------------------------------------- MediaAsset
+    listMediaAssets({ limit = 30 } = {}) {
+      return db
+        .prepare("SELECT * FROM media_assets ORDER BY created_date DESC LIMIT ?")
+        .all(limit);
+    },
+
+    createMediaAsset(data) {
+      const id = data.id || newId("med");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO media_assets (
+          id, title, brief, skill_id, skill_name, aspect_ratio, hero_prompt,
+          image_url, blueprint_json, chain_run_id, status, created_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.title,
+        data.brief,
+        data.skill_id || "",
+        data.skill_name || "",
+        data.aspect_ratio || "16:9",
+        data.hero_prompt || "",
+        data.image_url || "",
+        data.blueprint_json || "",
+        data.chain_run_id || "",
+        data.status || "rendered",
+        ts
+      );
+      return db.prepare("SELECT * FROM media_assets WHERE id = ?").get(id);
+    },
+
+    deleteMediaAsset(id) {
+      db.prepare("DELETE FROM media_assets WHERE id = ?").run(id);
+      return { deleted: true, id };
+    },
+
+    // --------------------------------------------------------- CodeArtifact
+    listCodeArtifacts({ limit = 30 } = {}) {
+      return db
+        .prepare("SELECT * FROM code_artifacts ORDER BY created_date DESC LIMIT ?")
+        .all(limit);
+    },
+
+    createCodeArtifact(data) {
+      const id = data.id || newId("cod");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO code_artifacts (
+          id, title, brief, language, skill_id, skill_name, architecture,
+          entry_file, files_json, tests_json, risks_json, integration_notes,
+          chain_run_id, status, created_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.title,
+        data.brief,
+        data.language || "typescript",
+        data.skill_id || "",
+        data.skill_name || "",
+        data.architecture || "",
+        data.entry_file || "",
+        data.files_json || "[]",
+        data.tests_json || "[]",
+        data.risks_json || "[]",
+        data.integration_notes || "",
+        data.chain_run_id || "",
+        data.status || "generated",
+        ts
+      );
+      return db.prepare("SELECT * FROM code_artifacts WHERE id = ?").get(id);
+    },
+
+    deleteCodeArtifact(id) {
+      db.prepare("DELETE FROM code_artifacts WHERE id = ?").run(id);
+      return { deleted: true, id };
+    },
+
+    // --------------------------------------------------------- Engagement
+    listEngagements({ limit = 60 } = {}) {
+      return db
+        .prepare("SELECT * FROM engagements ORDER BY created_date DESC LIMIT ?")
+        .all(limit);
+    },
+
+    getEngagement(id) {
+      return db.prepare("SELECT * FROM engagements WHERE id = ?").get(id) || null;
+    },
+
+    createEngagement(data) {
+      const id = data.id || newId("eng");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO engagements (
+          id, customer_name, slug, contact, website_url, path, deliverable_type,
+          device, stage, ownership, live_url, notes, checklist_json,
+          brief_md, proposal_md, handoff_md, created_date, updated_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.customer_name,
+        data.slug,
+        data.contact || "",
+        data.website_url || "",
+        data.path || "built_for_you",
+        data.deliverable_type || "app",
+        data.device || "phone",
+        data.stage || "intake",
+        data.ownership || "undecided",
+        data.live_url || "",
+        data.notes || "",
+        data.checklist_json || "{}",
+        data.brief_md || "",
+        data.proposal_md || "",
+        data.handoff_md || "",
+        ts,
+        ts
+      );
+      return repo.getEngagement(id);
+    },
+
+    updateEngagement(id, fields) {
+      const allowed = [
+        "customer_name", "slug", "contact", "website_url", "path", "deliverable_type",
+        "device", "stage", "ownership", "live_url", "notes", "checklist_json",
+        "brief_md", "proposal_md", "handoff_md",
+      ];
+      const sets = [];
+      const vals = [];
+      for (const key of allowed) {
+        if (fields[key] !== undefined) {
+          sets.push(`${key} = ?`);
+          vals.push(fields[key]);
+        }
+      }
+      if (sets.length === 0) return repo.getEngagement(id);
+      sets.push("updated_date = ?");
+      vals.push(nowIso(), id);
+      db.prepare(`UPDATE engagements SET ${sets.join(", ")} WHERE id = ?`).run(...vals);
+      return repo.getEngagement(id);
+    },
+
+    deleteEngagement(id) {
+      db.prepare("DELETE FROM engagements WHERE id = ?").run(id);
+      return { deleted: true, id };
+    },
+
+    // --------------------------------------------------------- Crystallized Skills
+    listCrystallizedSkills() {
+      return db
+        .prepare("SELECT * FROM crystallized_skills ORDER BY created_date DESC")
+        .all();
+    },
+
+    getCrystallizedSkill(id) {
+      return db.prepare("SELECT * FROM crystallized_skills WHERE id = ?").get(id) || null;
+    },
+
+    createCrystallizedSkill(data) {
+      const id = data.id || newId("csk");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO crystallized_skills (
+          id, name, description, domain, params_schema_json, pos_json, neg_json,
+          spec_json, loo_passed, loo_total, hits, refusals, created_date
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.name,
+        data.description || "",
+        data.domain || "agentic",
+        data.params_schema_json || "{}",
+        data.pos_json || "[]",
+        data.neg_json || "[]",
+        data.spec_json || "{}",
+        Number(data.loo_passed ?? 0),
+        Number(data.loo_total ?? 0),
+        Number(data.hits ?? 0),
+        Number(data.refusals ?? 0),
+        ts
+      );
+      return repo.getCrystallizedSkill(id);
+    },
+
+    recordCrystallizedSkillStat(id, matched) {
+      const col = matched ? "hits" : "refusals";
+      db.prepare(`UPDATE crystallized_skills SET ${col} = ${col} + 1 WHERE id = ?`).run(id);
+      return repo.getCrystallizedSkill(id);
+    },
+
+    deleteCrystallizedSkill(id) {
+      db.prepare("DELETE FROM crystallized_skills WHERE id = ?").run(id);
+      return { deleted: true, id };
+    },
+
+    // --------------------------------------------------------- Settings
+    getSettings() {
+      const rows = db.prepare("SELECT key, value FROM app_settings").all();
+      const out = {};
+      for (const r of rows) {
+        try {
+          out[r.key] = JSON.parse(r.value);
+        } catch {
+          out[r.key] = r.value;
+        }
+      }
+      return out;
+    },
+
+    setSettings(patch) {
+      const stmt = db.prepare(`
+        INSERT INTO app_settings (key, value, updated_date)
+        VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_date = excluded.updated_date
+      `);
+      const ts = nowIso();
+      for (const [k, v] of Object.entries(patch)) {
+        if (v === undefined) continue;
+        stmt.run(k, JSON.stringify(v), ts);
+      }
+      return repo.getSettings();
+    },
+
+    // --------------------------------------------------------- Seed & Export
+    seedWorkspaceIfEmpty() {
+      let seeded = false;
+
+      const agentCount = db.prepare("SELECT COUNT(*) as c FROM agent_slots").get().c;
+      if (agentCount === 0) {
+        for (const seed of CHANDRA_FLEET_SEEDS) {
+          repo.createAgentSlot(seed);
+        }
+        seeded = true;
+      }
+
+      const wfCount = db.prepare("SELECT COUNT(*) as c FROM workflow_nodes").get().c;
+      if (wfCount === 0) {
+        for (const wf of STARTER_WORKFLOWS) {
+          repo.createWorkflowNode(wf);
+        }
+        seeded = true;
+      }
+
+      const runCount = db.prepare("SELECT COUNT(*) as c FROM chain_runs").get().c;
+      if (runCount === 0) {
+        const createdRun = repo.createChainRun({
+          title: SAMPLE_CHAIN_RUN.title,
+          prompt: SAMPLE_CHAIN_RUN.prompt,
+          task_mode: SAMPLE_CHAIN_RUN.task_mode,
+          status: SAMPLE_CHAIN_RUN.status,
+          current_pass: 2,
+          jev_score: SAMPLE_CHAIN_RUN.jev_score,
+          jev_status: SAMPLE_CHAIN_RUN.jev_status,
+          jev_threshold: 0.8,
+          stages_json: JSON.stringify(SAMPLE_CHAIN_RUN.stages),
+          review_votes_json: JSON.stringify(SAMPLE_CHAIN_RUN.review_votes),
+          skills_json: JSON.stringify(SAMPLE_CHAIN_RUN.skills || []),
+          code_pack_json: JSON.stringify(SAMPLE_CHAIN_RUN.code_pack || null),
+          protocol_json: JSON.stringify(SAMPLE_CHAIN_RUN.protocol || null),
+          provider_mode: "seed",
+          duration_ms: 3410,
+          final_artifact: `export interface ChainEventEnvelope {\n  runId: string;\n  sequence: number;\n  type: \`chain.\${string}\`;\n  dedupKey: string;\n  neverDrop?: boolean;\n  provenance: string;\n}\n\nexport async function publishWithLedger(event: ChainEventEnvelope) {\n  // Idempotent append keyed by (runId, dedupKey)\n  return { committed: true, sequence: event.sequence };\n}`,
+        });
+
+        const seededLedger = repo.bulkCreateLedgerEntries(
+          SAMPLE_CHAIN_RUN.ledger_entries.map((e) => ({
+            chain_run_id: createdRun.id,
+            chain_title: createdRun.title,
+            entry_type: e.entry_type,
+            source_stage: e.source_stage,
+            pass_number: e.pass_number,
+            content: e.content,
+            provenance: e.provenance,
+            dedup_key: e.dedup_key,
+            never_drop: e.never_drop,
+            status: e.status,
+          }))
+        );
+
+        // Mint real Ed25519 SVA-ER/1 execution receipt on seeded run via @eyeoverthink/sva-gate
+        const minted = mintRunSvaReceipt(repo, {
+          run: createdRun,
+          stages: SAMPLE_CHAIN_RUN.stages,
+          ledgerEntries: seededLedger,
+          reviewVotes: SAMPLE_CHAIN_RUN.review_votes,
+        });
+        const jevCompliance = evaluateSvaJevCompliance({
+          author: "Chandra-Integ-12",
+          votes: SAMPLE_CHAIN_RUN.review_votes,
+          jevStatus: createdRun.jev_status,
+        });
+        const factualDrift = scanArtifactFactualDrift(seededLedger, createdRun.final_artifact);
+        repo.updateChainRun(createdRun.id, {
+          receipt_json: JSON.stringify(minted.receipt),
+          opeg_json: JSON.stringify(minted.opegEnvelope),
+          sva_meta_json: JSON.stringify({
+            fxId: minted.fxId,
+            publicKeyHex: minted.publicKeyHex,
+            receiptOutcome: minted.verification.outcome,
+            opegGate: minted.opegGate.gate,
+            jevCompliance,
+            factualDrift,
+          }),
+        });
+
+        repo.createIntelligenceArtifact({
+          stack_type: "memory",
+          title: "Idempotent Chain Replay Rule",
+          summary: "Promoted from Architect Pass 1 · Monotonic sequence log pattern",
+          content:
+            "Every Chandra live bus event must carry a monotonic sequence keyed by chain_run_id and an idempotency token (run_id, pass, stage) so Pass 2 refinements never emit duplicate commits.",
+          domain: "software",
+          source_run_id: createdRun.id,
+          jev_score: 0.94,
+          provenance: "Architect · Pass 1 · #a94f1c",
+          verified: true,
+        });
+
+        repo.createIntelligenceArtifact({
+          stack_type: "fossil",
+          title: "EventBusLedgerBridge.ts (Proven Code Fossil)",
+          summary: "Verified by 3/3 JEV reviewers (94% agreement)",
+          content: `export interface ChainEventEnvelope {\n  runId: string;\n  sequence: number;\n  type: \`chain.\${string}\`;\n  dedupKey: string;\n  neverDrop?: boolean;\n  provenance: string;\n}`,
+          domain: "software",
+          source_run_id: createdRun.id,
+          jev_score: 0.94,
+          provenance: "Chandra-Integ-12 · Pass 2 · JEV 94%",
+          verified: true,
+        });
+
+        repo.bulkCreateBusEvents([
+          {
+            event_type: "chain.started",
+            chain_run_id: createdRun.id,
+            source_system: "chain_engine",
+            severity: "info",
+            payload_summary: `Started 2-pass software chain "${createdRun.title}".`,
+          },
+          {
+            event_type: "chain.warning.locked",
+            chain_run_id: createdRun.id,
+            source_system: "ledger",
+            severity: "warning",
+            payload_summary: "Locked never-drop Critic warning W-02 (composite provenance index).",
+          },
+          {
+            event_type: "chain.review.voted",
+            chain_run_id: createdRun.id,
+            source_system: "jev_review",
+            severity: "success",
+            payload_summary: "JEV consensus approved at 94% across 3 independent reviewers.",
+          },
+          {
+            event_type: "chain.fossil.verified",
+            chain_run_id: createdRun.id,
+            source_system: "verifier",
+            severity: "success",
+            payload_summary: "Verifier Loop locked EventBusLedgerBridge.ts into Chandra stack.",
+          },
+        ]);
+        seeded = true;
+      }
+
+      const cskCount = db.prepare("SELECT COUNT(*) as c FROM crystallized_skills").get().c;
+      if (cskCount === 0) {
+        const starterPos = [
+          { task: "A $200 coat is 10% off and then 10% off again. What is the final price?", input: { price: 200, discount1: 0.1, discount2: 0.1 } },
+          { task: "A $100 jacket is 20% off and then 25% off again. What is the final price?", input: { price: 100, discount1: 0.2, discount2: 0.25 } },
+          { task: "A $80 pair of boots is 15% off and then 10% off again. What is the final price?", input: { price: 80, discount1: 0.15, discount2: 0.1 } },
+        ];
+        const starterNeg = [
+          { task: "A $100 jacket is 20% off and then 8% sales tax is added. What is the total?" },
+          { task: "A $50 dinner has 15% off and an 18% tip. What do you pay?" },
+        ];
+        const starterSchema = {
+          price: { type: "number", description: "Original dollar price" },
+          discount1: { type: "number", description: "First discount as decimal fraction" },
+          discount2: { type: "number", description: "Second discount as decimal fraction" },
+        };
+        const induced = crystallizeSkill({
+          name: "stacked-discount-router",
+          description: "Zero-LLM deterministic extractor for stacked percentage discounts (refuses sales tax & tip traps).",
+          pos: starterPos,
+          neg: starterNeg,
+          paramsSchema: starterSchema,
+        });
+        if (induced.ok) {
+          repo.createCrystallizedSkill({
+            name: "stacked-discount-router",
+            description: "Zero-LLM deterministic extractor for stacked percentage discounts (refuses sales tax & tip traps).",
+            domain: "agentic",
+            params_schema_json: JSON.stringify(starterSchema),
+            pos_json: JSON.stringify(starterPos),
+            neg_json: JSON.stringify(starterNeg),
+            spec_json: JSON.stringify(induced.spec),
+            loo_passed: induced.leaveOneOut.passed,
+            loo_total: induced.leaveOneOut.total,
+          });
+          seeded = true;
+        }
+      }
+
+      return { seeded };
+    },
+
+    exportWorkspace() {
+      return {
+        exported_at: nowIso(),
+        version: "2.1.0",
+        powered_by: "@eyeoverthink/sva-gate",
+        chain_runs: repo.listChainRuns({ limit: 500 }),
+        ledger_entries: repo.listLedgerEntries({ limit: 2000 }),
+        agent_slots: repo.listAgentSlots(),
+        workflow_nodes: repo.listWorkflowNodes(),
+        bus_events: repo.listBusEvents({ limit: 1000 }),
+        intelligence_artifacts: repo.listIntelligenceArtifacts({ limit: 500 }),
+        media_assets: repo.listMediaAssets({ limit: 500 }),
+        code_artifacts: repo.listCodeArtifacts({ limit: 500 }),
+        engagements: repo.listEngagements({ limit: 500 }),
+        crystallized_skills: repo.listCrystallizedSkills(),
+      };
+    },
+  };
+
+  return repo;
+}

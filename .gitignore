@@ -1,0 +1,23 @@
+# env
+.env
+.env.*
+!.env.example
+
+# runtime data
+data/
+
+# logs
+*.log
+npm-debug.log*
+
+# dependencies & build
+node_modules
+dist
+*.local
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?
