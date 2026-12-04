@@ -144,7 +144,7 @@ function SidebarContent({ pathname, health, onNavigate }) {
             FRAYMUS
           </div>
           <div className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate">
-            Standalone v3.2
+            Standalone v3.3
           </div>
         </div>
       </div>

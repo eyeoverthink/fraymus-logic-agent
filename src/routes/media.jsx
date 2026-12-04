@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  BookOpen,
   Box,
   CheckCircle2,
   Clapperboard,
@@ -35,6 +36,7 @@ import ForgeArenaAndDnaPanel from "@/components/media/ForgeArenaAndDnaPanel";
 import HypitReaShapedPanel from "@/components/media/HypitReaShapedPanel";
 import BroadcastBandGlyphPanel from "@/components/media/BroadcastBandGlyphPanel";
 import BlenderPrevizPanel from "@/components/media/BlenderPrevizPanel";
+import WorldBiblePanel from "@/components/media/WorldBiblePanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -347,7 +349,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v3.2
+              FORGE Pro Studio · v3.3
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -405,6 +407,9 @@ export default function MediaForgePage() {
           <TabsTrigger value="blender" className="text-xs gap-1.5">
             <Box className="w-3.5 h-3.5" /> Blender 3D Previz &amp; 10-Block
           </TabsTrigger>
+          <TabsTrigger value="worldbible" className="text-xs gap-1.5">
+            <BookOpen className="w-3.5 h-3.5" /> Cast &amp; World Bible
+          </TabsTrigger>
           <TabsTrigger value="kits" className="text-xs gap-1.5">
             <Wand2 className="w-3.5 h-3.5" /> Media Kits
           </TabsTrigger>
@@ -430,6 +435,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: BLENDER 5.3 3D PREVIZ & 10-BLOCK DIRECTOR */}
         <TabsContent value="blender" className="space-y-5">
           <BlenderPrevizPanel capabilities={capabilities} />
+        </TabsContent>
+
+        {/* ================================================= TAB: CAST & WORLD REFERENCE BIBLE */}
+        <TabsContent value="worldbible" className="space-y-5">
+          <WorldBiblePanel capabilities={capabilities} />
         </TabsContent>
 
         {/* ================================================= TAB: FORGE PITCH ARENA & CREATOR DNA */}

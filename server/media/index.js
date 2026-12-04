@@ -19,6 +19,7 @@ export * from "./glyphsmith.js";
 export * from "./fraymusBand.js";
 export * from "./avatarEngine.js";
 export * from "./blenderStudio.js";
+export * from "./referenceSheets.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

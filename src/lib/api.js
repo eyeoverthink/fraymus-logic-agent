@@ -191,6 +191,12 @@ export const api = {
   convertBlenderToLiveAction: (payload) => request("/api/media/blender/live-action", { method: "POST", body: payload }),
   compileDirectorPrompt: (payload) => request("/api/media/director/prompt", { method: "POST", body: payload }),
 
+  // Cast & World Reference Bible Sheets (v3.3.0)
+  listWorldSheets: () => request("/api/media/sheets"),
+  generateCharacterSheet: (payload) => request("/api/media/sheets/character", { method: "POST", body: payload }),
+  generateLocationSheet: (payload) => request("/api/media/sheets/location", { method: "POST", body: payload }),
+  deleteWorldSheet: (id) => request(`/api/media/sheets/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

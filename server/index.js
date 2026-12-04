@@ -52,18 +52,23 @@ import {
   DEFAULT_ENHANCE_GRAPH,
   DEFAULT_RULES,
   deleteDigitalTwin,
+  deleteWorldBibleSheet,
   detectMediaCapabilities,
   draftStudioProjectCore,
   exportShapedAlphaVideo,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
   generateAvatarPortrait,
+  generateCharacterSheetCore,
+  generateLocationSheetCore,
   getCreatorDna,
   hydrateProject,
   HYPERFRAMES_PRESETS,
   ingestCustomAvatarVoice,
   listDigitalTwins,
+  listWorldBibleSheets,
   LIVE_ACTION_LOOKS,
+  LOCATION_SHEET_PRESETS,
   MOTION_MODES,
   probeBlender,
   probeComfyUI,
@@ -84,6 +89,7 @@ import {
   saveCreatorDna,
   saveDigitalTwin,
   SHAPED_MASK_PRESETS,
+  SHEET_STYLE_PRESETS,
   stampProvenanceGlyph,
   stylizeFaceToDigitalTwin,
   subscribeProjectProgress,
@@ -400,7 +406,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.2.0",
+          version: "3.3.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -733,6 +739,8 @@ export function createAppServer({
             blender_scenes: BLENDER_SCENE_PRESETS,
             blender_cameras: BLENDER_CAMERA_RIGS,
             live_action_looks: LIVE_ACTION_LOOKS,
+            sheet_styles: SHEET_STYLE_PRESETS,
+            location_presets: LOCATION_SHEET_PRESETS,
             voice_presets: VOICE_PRESETS,
             motion_modes: MOTION_MODES,
             look_presets: CINEMA_LOOK_PRESETS,
@@ -1024,6 +1032,41 @@ export function createAppServer({
             target_model: body?.target_model || "local-wan22",
           });
           return sendJson(res, 200, compiled);
+        }
+
+        // Cast & World Reference Bible Sheets (v3.3.0 — 3-Panel 18% Gray Character + 4-Panel 16:9 Location)
+        if (method === "GET" && pathname === "/api/media/sheets") {
+          return sendJson(res, 200, {
+            items: listWorldBibleSheets(db, mediaDir),
+            styles: SHEET_STYLE_PRESETS,
+            location_presets: LOCATION_SHEET_PRESETS,
+          });
+        }
+        if (method === "POST" && pathname === "/api/media/sheets/character") {
+          const body = await readJsonBody(req);
+          const result = await generateCharacterSheetCore(db, mediaDir, {
+            name: body?.name || "Vaughn Scott",
+            description: body?.description || "",
+            style_id: body?.style_id || "photoreal-50mm",
+            twin_id: body?.twin_id || "",
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, result);
+        }
+        if (method === "POST" && pathname === "/api/media/sheets/location") {
+          const body = await readJsonBody(req);
+          const result = await generateLocationSheetCore(db, mediaDir, {
+            name: body?.name || "",
+            preset_id: body?.preset_id || "tungsten-broadcast-studio",
+            description: body?.description || "",
+            style_id: body?.style_id || "photoreal-50mm",
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, result);
+        }
+        const sheetDelMatch = pathname.match(/^\/api\/media\/sheets\/([^/]+)$/);
+        if (method === "DELETE" && sheetDelMatch) {
+          return sendJson(res, 200, deleteWorldBibleSheet(db, mediaDir, decodeURIComponent(sheetDelMatch[1])));
         }
 
         // Pro Studio Interactive Projects + Live SSE Progress Stream
