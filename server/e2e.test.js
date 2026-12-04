@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.1.0");
+    assert.equal(health.data.version, "3.2.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.1.0");
+    assert.equal(exp.data.version, "3.2.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -460,6 +460,37 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(customVoiceRes.data.engine, "real-voice-acoustic-viseme");
     assert.ok(customVoiceRes.data.audio_url.startsWith("/api/media-files/avatar_myvoice_"));
     assert.ok(customVoiceRes.data.viseme_count > 10);
+
+    // v3.2.0: Blender 5.3 Previz Capabilities, bpy Script Compiler & 10-Block Director Prompt Compiler
+    assert.ok(Array.isArray(caps.data.blender_scenes) && caps.data.blender_scenes.length === 5);
+    assert.ok(Array.isArray(caps.data.blender_cameras) && caps.data.blender_cameras.length === 7);
+    assert.ok(Array.isArray(caps.data.live_action_looks) && caps.data.live_action_looks.length === 4);
+
+    const blenderScript = await apiJson(srv.baseUrl, "/api/media/blender/previz", {
+      method: "POST",
+      body: { scene_id: "neon-alley-chase", camera_rig: "orbit-dolly", lens_mm: 35, duration_sec: 3, offline_only: true },
+    });
+    assert.equal(blenderScript.status, 201);
+    assert.ok(blenderScript.data.script_text.includes("BLENDER_EEVEE"));
+    assert.ok(blenderScript.data.script_text.includes("neon-alley-chase"));
+    assert.ok(blenderScript.data.script_url.startsWith("/api/media-files/blender_previz_"));
+
+    const dirPrompt = await apiJson(srv.baseUrl, "/api/media/director/prompt", {
+      method: "POST",
+      body: {
+        concept: "Sovereign AI director walks through neon studio",
+        scene_id: "neon-alley-chase",
+        camera_rig: "handheld-walkthrough",
+        lens_mm: 35,
+        duration_sec: 12,
+        target_model: "local-wan22",
+      },
+    });
+    assert.equal(dirPrompt.status, 200);
+    assert.equal(dirPrompt.data.block_count, 10);
+    assert.ok(dirPrompt.data.compiled_prompt.includes("[GOAL]"));
+    assert.ok(dirPrompt.data.compiled_prompt.includes("[CAMERA - FOLLOW @Video 1 EXACTLY - HIGHEST PRIORITY]"));
+    assert.ok(dirPrompt.data.compiled_prompt.includes("[EXCLUSIONS & MAINTAIN CONSISTENCY]"));
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

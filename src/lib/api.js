@@ -186,6 +186,11 @@ export const api = {
   uploadCustomAvatarVoice: (payload) => request("/api/media/avatar/voice-upload", { method: "POST", body: payload }),
   renderWan22TalkingTwin: (payload) => request("/api/media/avatar/twin-video", { method: "POST", body: payload }),
 
+  // Blender 5.3 Headless 3D Previz, Live-Action RTX & 10-Block Director Compiler (v3.2.0)
+  renderBlenderPreviz: (payload) => request("/api/media/blender/previz", { method: "POST", body: payload }),
+  convertBlenderToLiveAction: (payload) => request("/api/media/blender/live-action", { method: "POST", body: payload }),
+  compileDirectorPrompt: (payload) => request("/api/media/director/prompt", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

@@ -39,11 +39,15 @@ import {
   AVATAR_STAGES,
   BACKDROP_PRESETS,
   BAND_LESSONS,
+  BLENDER_CAMERA_RIGS,
+  BLENDER_SCENE_PRESETS,
   buildCantorArrangement,
   CAMERA_MOTIONS,
   CAPTION_STYLES,
   CINEMA_LOOK_PRESETS,
+  compileTenBlockDirectorPrompt,
   composeHyperFramesPackage,
+  convertBlenderToLiveActionCore,
   DEFAULT_CAST,
   DEFAULT_ENHANCE_GRAPH,
   DEFAULT_RULES,
@@ -59,13 +63,16 @@ import {
   HYPERFRAMES_PRESETS,
   ingestCustomAvatarVoice,
   listDigitalTwins,
+  LIVE_ACTION_LOOKS,
   MOTION_MODES,
+  probeBlender,
   probeComfyUI,
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
   renderAllStudioShotsCore,
   renderAvatarBroadcastMp4,
+  renderBlenderPrevizCore,
   renderStudioShotCore,
   renderWan22TalkingTwinMp4,
   replaceTwinStudioBackdrop,
@@ -393,7 +400,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.1.0",
+          version: "3.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -715,12 +722,17 @@ export function createAppServer({
           return sendJson(res, 200, { items: db.listIntelligenceArtifacts({ stack_type, limit }) });
         }
 
-        // Media Forge & Pro Interactive Studio (v2.9.0)
+        // Media Forge & Pro Interactive Studio (v3.2.0)
         if (method === "GET" && pathname === "/api/media/capabilities") {
           const comfy = await probeComfyUI();
+          const blender = probeBlender();
           return sendJson(res, 200, {
             ...detectMediaCapabilities(),
             comfy_gpu: comfy,
+            blender,
+            blender_scenes: BLENDER_SCENE_PRESETS,
+            blender_cameras: BLENDER_CAMERA_RIGS,
+            live_action_looks: LIVE_ACTION_LOOKS,
             voice_presets: VOICE_PRESETS,
             motion_modes: MOTION_MODES,
             look_presets: CINEMA_LOOK_PRESETS,
@@ -965,6 +977,53 @@ export function createAppServer({
             filename: body?.filename || "voice.webm",
           });
           return sendJson(res, 201, voice);
+        }
+
+        // Blender 5.3 Headless 3D Camera Previz + Blender-to-RTX Live-Action + 10-Block Director Compiler (v3.2.0)
+        if (method === "POST" && pathname === "/api/media/blender/previz") {
+          const body = await readJsonBody(req);
+          const result = renderBlenderPrevizCore(db, mediaDir, {
+            scene_id: body?.scene_id || "podcast-studio",
+            camera_rig: body?.camera_rig || "handheld-walkthrough",
+            lens_mm: body?.lens_mm,
+            aspect: body?.aspect || "16:9",
+            duration_sec: body?.duration_sec || 3,
+            fps: body?.fps || 24,
+            handheld_shake: body?.handheld_shake ?? 0.35,
+            custom_bpy: body?.custom_bpy || "",
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, result);
+        }
+        if (method === "POST" && pathname === "/api/media/blender/live-action") {
+          const body = await readJsonBody(req);
+          const result = await convertBlenderToLiveActionCore(db, mediaDir, {
+            keyframe_url: body?.keyframe_url || "",
+            scene_id: body?.scene_id || "podcast-studio",
+            look_id: body?.look_id || "cinema-35mm",
+            prompt: body?.prompt || "",
+            motion_prompt: body?.motion_prompt || "",
+            denoise: body?.denoise,
+            animate_wan22: Boolean(body?.animate_wan22),
+            aspect: body?.aspect || "16:9",
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, result);
+        }
+        if (method === "POST" && pathname === "/api/media/director/prompt") {
+          const body = await readJsonBody(req);
+          const compiled = await compileTenBlockDirectorPrompt(db, {
+            concept: body?.concept || "",
+            scene_id: body?.scene_id || "podcast-studio",
+            camera_rig: body?.camera_rig || "handheld-walkthrough",
+            lens_mm: body?.lens_mm || 35,
+            duration_sec: body?.duration_sec || 12,
+            cast_mapping: body?.cast_mapping || "",
+            dialogue: body?.dialogue || "",
+            audio_mode: body?.audio_mode || "diegetic-only",
+            target_model: body?.target_model || "local-wan22",
+          });
+          return sendJson(res, 200, compiled);
         }
 
         // Pro Studio Interactive Projects + Live SSE Progress Stream

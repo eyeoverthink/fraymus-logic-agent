@@ -1,12 +1,25 @@
-# FRAYMUS Logic Agent (`v3.1.0`)
+# FRAYMUS Logic Agent (`v3.2.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**100% sovereign local AI creative & engineering workstation: Real-Face Digital Twin Talking-Head System (upload your actual face photo -> 100% Face-Locked RTX Studio Backdrop Swap via `SetLatentNoiseMask` + `ImageCompositeMasked`, Live Mic / Audio Real-Voice Acoustic Formant Viseme Extraction, live 60FPS photo-mesh jaw/lip-sync with interactive landmark calibration, 1-click RTX `img2img` face-to-avatar conversion via SDXL 1.0 / Animagine XL 4.0, true local RTX `Wan 2.2 TI2V 5B` neural talking-head MP4 generation, and Real-Face Digital Twin Picture-in-Picture compositing over multi-shot Pro Video Studio cinema films mastered to `-14 LUFS`), Fraymus-Band listening-clock groove engine, GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
+**100% sovereign local AI creative & engineering workstation: Blender 5.3 Headless 3D Camera & Low-Poly Previz Studio (5 color-coded blocking scenes + custom Claude/Copilot `bpy` scripts, 7 cinema camera rigs `24–85mm` with organic handheld human inertia, 1-click Blender-to-RTX Live-Action `SDXL`/`Animagine XL` + `Wan 2.2 TI2V 5B` 24fps animation, and 10-Block Structured Director Prompt Compiler), Real-Face Digital Twin Talking-Head System (100% Face-Locked RTX Studio Backdrop Swap, Real-Voice Mic Acoustic Formant Lip-Sync, 60FPS photo-mesh jaw/lip-sync + landmark calibration, RTX `img2img` face-to-avatar conversion, RTX `Wan 2.2` neural talking-head MP4, and Real-Face Digital Twin PiP in Pro Video Studio mastered to `-14 LUFS`), Fraymus-Band listening-clock groove engine, GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
 
-Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Blender 5.3, local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+
+---
+
+## Blender 5.3 3D Camera Previz × RTX Live-Action × 10-Block Director (`v3.2.0`)
+
+### 1. Blender 5.3 Low-Poly Color-Coded Blockout → 1:1 Photoreal RTX Live-Action Cinema (`$0.00/sec`)
+![Blender 5.3 to RTX Live-Action Before and After](docs/screenshots/33-blender53-to-rtx-live-action.png)
+
+### 2. Blender 5.3 Headless 3D Camera Previz Studio (`24–85mm`, Handheld Human Inertia, `.blend` + `.py` + Keyframes)
+![Blender 5.3 Previz Studio UI](docs/screenshots/34-blender53-previz-studio-ui.png)
+
+### 3. Blender-to-RTX Live-Action Pipeline & 10-Block Structured Director Prompt Compiler (`Wan 2.2 · Claude · Gemini Veo`)
+![10-Block Structured Director Prompt Compiler](docs/screenshots/35-ten-block-director-compiler.png)
 
 ---
 
@@ -257,7 +270,10 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`3.1.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`3.2.0`), active provider, and SVA-Gate `fx_id` |
+| `POST /api/media/blender/previz` | Render headless Blender 5.3 color-coded low-poly 3D Previz MP4 + 3 hero keyframes + `.blend`/`.py` |
+| `POST /api/media/blender/live-action` | Convert Blender 3D keyframe -> photoreal RTX `SDXL`/`Animagine XL` live-action still (+ optional `Wan 2.2` 24fps video) |
+| `POST /api/media/director/prompt` | Compile Dan Kieft's 10-Block Structured Director Prompt (`[GOAL]..[MAINTAIN CONSISTENCY]`) |
 | `POST /api/media/avatar/backdrop` | 100% Face-Locked RTX SDXL background-only inpainting (`podcast-studio`, `cyber-command`, `architectural-loft`, `obsidian-keylight`) |
 | `POST /api/media/avatar/voice-upload` | Ingest live mic recording or uploaded WAV/MP3 and extract 20Hz acoustic formant visemes from your real voice |
 | `GET/POST /api/media/avatar/twins` | List or upload/save real-face Digital Twins with calibrated mouth/eye landmarks |
