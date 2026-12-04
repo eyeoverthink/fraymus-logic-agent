@@ -1,0 +1,268 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { createAppServer } from "./index.js";
+
+async function startEphemeralServer() {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fraymus-e2e-"));
+  const dbPath = path.join(tmpDir, "fraymus.db");
+  const mediaDir = path.join(tmpDir, "media");
+  const { server, db } = createAppServer({ dbPath, mediaDir });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+  return {
+    baseUrl,
+    mediaDir,
+    db,
+    close: async () => {
+      await new Promise((resolve) => server.close(resolve));
+      try {
+        db.raw.close();
+      } catch {
+        // ignore
+      }
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    },
+  };
+}
+
+async function apiJson(baseUrl, route, { method = "GET", body, headers = {} } = {}) {
+  const res = await fetch(`${baseUrl}${route}`, {
+    method,
+    headers: {
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...headers,
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  return { status: res.status, data };
+}
+
+test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks & Crystallizer", async () => {
+  const srv = await startEphemeralServer();
+  try {
+    // 1. Health check
+    const health = await apiJson(srv.baseUrl, "/api/health");
+    assert.equal(health.status, 200);
+    assert.equal(health.data.ok, true);
+    assert.equal(health.data.version, "2.3.0");
+    assert.ok(health.data.fx_id);
+
+    // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
+    const fleet = await apiJson(srv.baseUrl, "/api/fleet");
+    assert.equal(fleet.status, 200);
+    assert.equal(fleet.data.items.length, 29);
+    const mdAgents = fleet.data.items.filter((a) => a.slot_code.startsWith("MD-"));
+    assert.equal(mdAgents.length, 5);
+
+    // 3. Privacy Membrane live test
+    const mem = await apiJson(srv.baseUrl, "/api/sva/membrane-test", {
+      method: "POST",
+      body: { text: "Email founder@fraymus.local with key sk-proj-99998888777766665555" },
+    });
+    assert.equal(mem.status, 200);
+    assert.equal(mem.data.stats.auditClean, true);
+    assert.ok(mem.data.stats.sealedCount >= 2);
+    assert.ok(!mem.data.sealed_text.includes("founder@fraymus.local"));
+    assert.ok(mem.data.restored_text.includes("founder@fraymus.local"));
+
+    // 4. Execute Logic Chain + verify Ed25519 receipt + cast human JEV vote
+    const run = await apiJson(srv.baseUrl, "/api/runs/execute", {
+      method: "POST",
+      body: {
+        prompt: "Architect a resilient webhook dispatcher with SQLite idempotency keys and zero-drop warnings",
+        task_mode: "software",
+      },
+    });
+    assert.equal(run.status, 200);
+    assert.equal(run.data.stages.length, 4);
+    assert.equal(run.data.sva.opegGate, "pass");
+
+    const verify = await apiJson(srv.baseUrl, `/api/runs/${run.data.run.id}/verify-receipt`, {
+      method: "POST",
+    });
+    assert.equal(verify.status, 200);
+    assert.equal(verify.data.ok, true);
+    assert.equal(verify.data.receiptCheck.outcome, "verified");
+
+    const vote = await apiJson(srv.baseUrl, `/api/runs/${run.data.run.id}/vote`, {
+      method: "POST",
+      body: { verdict: "approve", rationale: "Verified in E2E suite" },
+    });
+    assert.equal(vote.status, 200);
+    assert.equal(vote.data.run.jev_status, "approved");
+
+    // 5. Webhook ingress rejects bad secret and dispatches on valid secret
+    const badWh = await apiJson(srv.baseUrl, "/api/webhooks/e2e.deploy", {
+      method: "POST",
+      headers: { "X-Webhook-Secret": "wrong-secret" },
+      body: { summary: "Deploy v2.3" },
+    });
+    assert.equal(badWh.status, 401);
+
+    const settings = await apiJson(srv.baseUrl, "/api/settings");
+    const secret = settings.data.webhook_secret;
+    const okWh = await apiJson(srv.baseUrl, "/api/webhooks/e2e.deploy", {
+      method: "POST",
+      headers: { "X-Webhook-Secret": secret },
+      body: { summary: "Deploy v2.3 release" },
+    });
+    assert.equal(okWh.status, 200);
+    assert.equal(okWh.data.ok, true);
+
+    // 6. Zero-LLM Skill Crystallizer HTTP route
+    const cskList = await apiJson(srv.baseUrl, "/api/crystallizer");
+    assert.equal(cskList.status, 200);
+    assert.ok(cskList.data.items.length >= 1);
+    const skillId = cskList.data.items[0].id;
+    const routed = await apiJson(srv.baseUrl, `/api/crystallizer/${skillId}/route`, {
+      method: "POST",
+      body: { task: "A $120 coat is 10% off and then 15% off again. What is the final price?" },
+    });
+    assert.equal(routed.status, 200);
+    assert.equal(routed.data.matched, true);
+  } finally {
+    await srv.close();
+  }
+});
+
+test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shorts, HyperFrames, Cantor, Approvals)", async () => {
+  const srv = await startEphemeralServer();
+  try {
+    // 1. Capabilities
+    const caps = await apiJson(srv.baseUrl, "/api/media/capabilities");
+    assert.equal(caps.status, 200);
+    assert.equal(caps.data.shorts_rules.length, 18);
+    assert.equal(Object.keys(caps.data.node_registry).length, 5);
+    assert.ok(caps.data.mcp_bridges.some((b) => b.id === "voicestudio"));
+    assert.ok(caps.data.mcp_bridges.some((b) => b.id === "photocraft"));
+
+    // 2. Hero Media Kit generation + served static file verification
+    const kit = await apiJson(srv.baseUrl, "/api/media/generate", {
+      method: "POST",
+      body: {
+        brief: "A 30-second cinematic reveal of a matte-black local AI workstation on warm walnut desk",
+        aspect_ratio: "16:9",
+      },
+    });
+    assert.equal(kit.status, 201);
+    assert.ok(kit.data.asset.image_url.startsWith("/api/media-files/"));
+    const kitImgRes = await fetch(`${srv.baseUrl}${kit.data.asset.image_url}`);
+    assert.equal(kitImgRes.status, 200);
+    const kitImgBody = await kitImgRes.text();
+    assert.ok(kitImgBody.includes("<svg"));
+
+    // 3. 5-Node Visual DAG + CompareSlider URLs + REA Graph Audit
+    const dag = await apiJson(srv.baseUrl, "/api/media/dag/run", {
+      method: "POST",
+      body: {
+        prompt: "Minimal matte-black espresso studio on walnut counter with warm rim light",
+        aspect: "16:9",
+      },
+    });
+    assert.equal(dag.status, 201);
+    assert.equal(dag.data.result.node_results.length, 5);
+    const beforeRes = await fetch(`${srv.baseUrl}${dag.data.result.before_url}`);
+    const afterRes = await fetch(`${srv.baseUrl}${dag.data.result.after_url}`);
+    assert.equal(beforeRes.status, 200);
+    assert.equal(afterRes.status, 200);
+
+    const rea = await apiJson(srv.baseUrl, "/api/media/rea/analyze", {
+      method: "POST",
+      body: { goal: "Preserve warm practical light and alpha cutout edges" },
+    });
+    assert.equal(rea.status, 200);
+    assert.equal(rea.data.freeRegistryCompliant, true);
+    assert.ok(rea.data.codePatch.length > 10);
+
+    // 4. Story Shorts 18-Rule Planner + storyboard SVG + ASS download
+    const shorts = await apiJson(srv.baseUrl, "/api/media/shorts/plan", {
+      method: "POST",
+      body: {
+        title: "Local Studio Proof",
+        script:
+          "Stop renting cloud apps for your creative brain every month. Right now your prompts, storyboards, and edits are scattered across five subscriptions that lock your work behind API bills. With FRAYMUS Media Studio you run a free-first image cascade, lock your cast and warm lighting across every frame, and verify every cut mathematically before you spend a single dime on disk.",
+        aspect: "9:16",
+        target_shots: 6,
+      },
+    });
+    assert.equal(shorts.status, 201);
+    assert.equal(shorts.data.result.plan_qa.exact_words_match, true);
+    assert.equal(shorts.data.result.plan.shots.length, 6);
+    const assRes = await fetch(`${srv.baseUrl}${shorts.data.result.ass_url}`);
+    assert.equal(assRes.status, 200);
+    assert.ok((await assRes.text()).includes("Style: LowerThird"));
+    const shot1Res = await fetch(`${srv.baseUrl}${shorts.data.result.plan.shots[0].image_url}`);
+    assert.equal(shot1Res.status, 200);
+
+    // 5. HyperFrames Composition -> Approval Queue -> Approve decision
+    const hf = await apiJson(srv.baseUrl, "/api/media/hyperframes/compose", {
+      method: "POST",
+      body: {
+        title: "E2E Launch Proof",
+        subtitle: "Frame-accurate HTML + Timeline video",
+        preset: "landscape",
+        format: "mp4",
+        fps: 30,
+        quality: "looks",
+        duration_sec: 12,
+      },
+    });
+    assert.equal(hf.status, 201);
+    assert.equal(hf.data.result.validation.valid, true);
+    assert.equal(hf.data.job.approval_status, "pending_approval");
+    const hfHtmlRes = await fetch(`${srv.baseUrl}${hf.data.result.preview_url}`);
+    assert.equal(hfHtmlRes.status, 200);
+    assert.ok((await hfHtmlRes.text()).includes('window.__timelines["main"]'));
+
+    const pendingJobs = await apiJson(srv.baseUrl, "/api/media/jobs?approval_status=pending_approval");
+    assert.equal(pendingJobs.status, 200);
+    assert.ok(pendingJobs.data.items.some((j) => j.id === hf.data.job.id));
+
+    const approvedJob = await apiJson(srv.baseUrl, `/api/media/jobs/${hf.data.job.id}/approve`, {
+      method: "POST",
+      body: { decision: "approved", rationale: "Approved in E2E suite" },
+    });
+    assert.equal(approvedJob.status, 200);
+    assert.equal(approvedJob.data.job.approval_status, "approved");
+
+    // 6. Cantor Multi-Voice Stem Arrangement
+    const cantor = await apiJson(srv.baseUrl, "/api/media/cantor/arrange", {
+      method: "POST",
+      body: {
+        brief: "Warm cinematic launch theme with alto lead and crisp percussion",
+        tempo_bpm: 114,
+        musical_key: "D minor",
+      },
+    });
+    assert.equal(cantor.status, 201);
+    assert.equal(cantor.data.result.sections.length, 4);
+
+    // 7. Code Forge, Engagements & Full Workspace Export
+    const code = await apiJson(srv.baseUrl, "/api/code/generate", {
+      method: "POST",
+      body: { brief: "Deterministic retry queue with jitter", language: "typescript" },
+    });
+    assert.equal(code.status, 201);
+
+    const eng = await apiJson(srv.baseUrl, "/api/engagements", {
+      method: "POST",
+      body: { customer_name: "Proof Coffee", slug: "proof-coffee", deliverable_type: "media" },
+    });
+    assert.equal(eng.status, 201);
+    const draft = await apiJson(srv.baseUrl, `/api/engagements/${eng.data.id}/draft`, { method: "POST" });
+    assert.equal(draft.status, 200);
+    assert.ok(draft.data.proposal_md.includes("Pricing shared in person"));
+
+    const exp = await apiJson(srv.baseUrl, "/api/export");
+    assert.equal(exp.status, 200);
+    assert.equal(exp.data.version, "2.3.0");
+    assert.ok(exp.data.media_jobs.length >= 4);
+  } finally {
+    await srv.close();
+  }
+});

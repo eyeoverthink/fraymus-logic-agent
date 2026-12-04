@@ -17,7 +17,8 @@
     "start": "node server/index.js",
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
-    "test": "node --test server/**/*.test.js"
+    "test": "node --test server/**/*.test.js",
+    "proofs": "node scripts/generate-media-proofs.mjs"
   },
   "dependencies": {
     "@eyeoverthink/sva-gate": "^1.0.0",
