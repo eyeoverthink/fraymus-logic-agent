@@ -60,6 +60,7 @@ import {
   DEFAULT_ENHANCE_GRAPH,
   DEFAULT_RULES,
   deleteAutonomousFilmRun,
+  deleteAudioMaster,
   deleteCinemaSequence,
   deleteDigitalTwin,
   deletePartsBuild,
@@ -74,9 +75,11 @@ import {
   generateAceStepMusic,
   generateAvatarPortrait,
   generateCharacterSheetCore,
+  generateFoleyPreviewCore,
   generateLocationSheetCore,
   generateMultiAngleCoverageCore,
   generateOrthoFlatSheetCore,
+  getAudioMasteringContext,
   getAutonomousFilmContext,
   getCinemaStudioContext,
   getCreatorDna,
@@ -93,6 +96,7 @@ import {
   listWorldBibleSheets,
   LIVE_ACTION_LOOKS,
   LOCATION_SHEET_PRESETS,
+  masterMultiTrackAudioCore,
   MOTION_MODES,
   probeBlender,
   probeComfyUI,
@@ -453,7 +457,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "4.1.0",
+          version: "4.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1413,6 +1417,27 @@ export function createAppServer({
         if (method === "DELETE" && premiereDelMatch) {
           const slug = decodeURIComponent(premiereDelMatch[1]);
           return sendJson(res, 200, deletePremierePortal(db, slug));
+        }
+
+        // FRAYMUS v4.2.0 — Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio
+        if (method === "GET" && pathname === "/api/media/audio-master/context") {
+          const out = await getAudioMasteringContext(db, mediaDir);
+          return sendJson(res, 200, out);
+        }
+        if (method === "POST" && pathname === "/api/media/audio-master/foley") {
+          const body = await readJsonBody(req);
+          const out = generateFoleyPreviewCore(mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        if (method === "POST" && pathname === "/api/media/audio-master/mix") {
+          const body = await readJsonBody(req);
+          const out = await masterMultiTrackAudioCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const audioMasterDelMatch = pathname.match(/^\/api\/media\/audio-master\/([^/]+)$/);
+        if (method === "DELETE" && audioMasterDelMatch) {
+          const id = decodeURIComponent(audioMasterDelMatch[1]);
+          return sendJson(res, 200, deleteAudioMaster(db, id));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

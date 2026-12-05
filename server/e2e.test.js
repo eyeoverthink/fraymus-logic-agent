@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "4.1.0");
+    assert.equal(health.data.version, "4.2.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "4.1.0");
+    assert.equal(exp.data.version, "4.2.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -884,6 +884,55 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(dirDel.status, 200);
     assert.equal(dirDel.data.deleted, true);
+
+    // v4.2.0: Multi-Track Broadcast Audio Mastering, Sidechain Ducking, Procedural Foley & Video Re-Mux
+    const amCtx = await apiJson(srv.baseUrl, "/api/media/audio-master/context");
+    assert.equal(amCtx.status, 200);
+    assert.ok(amCtx.data.foley_presets.length >= 5);
+    assert.equal(amCtx.data.loudness_presets.length, 4);
+    assert.equal(amCtx.data.ducking_profiles.length, 3);
+
+    const foleyRes = await apiJson(srv.baseUrl, "/api/media/audio-master/foley", {
+      method: "POST",
+      body: { preset_id: "jet-turbine-spool", duration_sec: 3 },
+    });
+    assert.equal(foleyRes.status, 201);
+    assert.ok(foleyRes.data.audio_url.endsWith(".wav"));
+    assert.equal(foleyRes.data.peaks.length, 64);
+
+    const mixRes = await apiJson(srv.baseUrl, "/api/media/audio-master/mix", {
+      method: "POST",
+      body: {
+        title: "E2E 3-Track Sidechain Broadcast Master",
+        source_video_url: brollRes.data.broll.video_url,
+        dialogue_mode: "neural-tts",
+        dialogue_script: "Sovereign multi-track audio mastering verified locally.",
+        music_mode: "fraymus-band",
+        band_lesson: "on-top",
+        ducking_enabled: true,
+        ducking_profile: "broadcast",
+        foley_preset: "jet-turbine-spool",
+        loudness_preset: "youtube-14lufs",
+        offline_only: true,
+      },
+    });
+    assert.equal(mixRes.status, 201);
+    assert.equal(mixRes.data.master.sidechain_ducking, true);
+    assert.ok(mixRes.data.master.mastered_audio_url.endsWith(".mp3"));
+    assert.ok(mixRes.data.master.remuxed_video_url.endsWith(".mp4"));
+    assert.equal(mixRes.data.master.tracks.master.peaks.length, 72);
+    assert.ok(mixRes.data.master.fx_id);
+
+    const remuxCheck = await fetch(`${srv.baseUrl}${mixRes.data.master.remuxed_video_url}`);
+    assert.equal(remuxCheck.status, 200);
+    const remuxBytes = await remuxCheck.arrayBuffer();
+    assert.ok(remuxBytes.byteLength > 1000);
+
+    const amDel = await apiJson(srv.baseUrl, `/api/media/audio-master/${mixRes.data.master.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(amDel.status, 200);
+    assert.equal(amDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

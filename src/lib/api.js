@@ -266,6 +266,13 @@ export const api = {
   deletePremierePortal: (slug) =>
     request(`/api/media/premieres/${encodeURIComponent(slug)}`, { method: "DELETE" }),
 
+  // FRAYMUS v4.2.0 — Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio
+  getAudioMasterContext: () => request("/api/media/audio-master/context"),
+  generateFoleyPreview: (payload) => request("/api/media/audio-master/foley", { method: "POST", body: payload }),
+  masterMultiTrackAudio: (payload) => request("/api/media/audio-master/mix", { method: "POST", body: payload }),
+  deleteAudioMaster: (id) =>
+    request(`/api/media/audio-master/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

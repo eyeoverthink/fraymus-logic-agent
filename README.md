@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v4.1.0`)
+# FRAYMUS Logic Agent (`v4.2.0`)
 
-[![Release: v4.1.0](https://img.shields.io/badge/release-v4.1.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v4.2.0](https://img.shields.io/badge/release-v4.2.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -11,10 +11,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v4.1.0` Different
+## What Makes FRAYMUS `v4.2.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio (`v4.2.0`)** | 3-channel local DAW mastering console combining **CH 1 Dialogue/VO** (`edge-tts-neural` + 85Hz HPF + 3.2kHz EQ + compressor), **CH 2 Music Bed** (`Fraymus-Band` / `ACE-Step 1.5` / Vault audio) with real FFmpeg **`sidechaincompress` auto-ducking** (`Light -4 dB` / `Broadcast -9 dB` / `Cinema -14 dB`), and **CH 3 Procedural 44.1kHz Stereo Foley SFX** (`Turbofan Jet Spool`, `Cinema Riser & Boom`, `Studio Room Tone`, `Kinetic Whoosh`, `Neo-Noir Rain`), rendered with **EBU R128 loudness normalization (`-14 / -16 / -23 / -10 LUFS`)**, **4-lane real PCM SVG waveform analysis**, **GlyphSmith Ed25519 stamping**, and 1-click **MP4 video re-mux**! |
 | **Sovereign Premiere Delivery Portal, Rich `/approve` Video Review & 1-Click `.zip` Release Kit (`v4.1.0`)** | Reviewing a queued production in **`/approve`** renders a playable `16:9` master video preview and **1-click Approve-to-Publish**: hashes all deliverables (`SHA-256`), signs the manifest with **Ed25519 + GlyphSmith**, builds a pure-Node.js **Release Kit `.zip`** (`16:9`/`9:16`/`1:1` MP4s + Thumbnail + `.glb`/`.blend` + Three.js HTML + Captions + Verify Manifest), launches a zero-login **Client Screening Room (`/premiere/:slug`)** with live **Offline SHA-256/Ed25519 Verification** & **Client Sign-Off**, logs an Engagement handoff, and streams live **SSE 6-stage telemetry** during builds! |
 | **Sovereign Autonomous 6-Stage Film Director Agent (`v4.0.0`)** | Give **one creative brief** and select one of 3 autonomous pipelines (**3D Hardware Launch Commercial**, **Cast-Locked Cinema Short Film**, or **Multi-Character Cartoon Episode**): automatically executes **Brief/Bible Lock → Zero-LLM Arithmetic Audit / Style DNA → Headless Blender 5.3 `.glb` / RTX GPU → Master MP4 (`-14 LUFS`) → `16:9` / `9:16` / `1:1` Social Multi-Export Pack + `1280×720` Thumb → GlyphSmith Ed25519 Premiere Dossier & 1-Tap `/approve` Governance Gate** in a single click (`27.1s` verified live!). |
 | **1-Click Social Multi-Export, 4-Angle Coverage, 7-Element B-Roll & 3D→Cinema Film Bridge (`v3.9.0`)** | Exports any mastered MP4 into **`16:9` YouTube + `9:16` Shorts/Reels (cinema-safe blurred pillars or center-crop) + `1:1` LinkedIn/X + `1280×720` Thumbnail + GlyphSmith Ed25519-sealed platform captions** in 1 click; generates matched **4-Angle Camera Coverage Sheets (`1536×864`)**; builds **7-Element UGC Product B-Roll**; and **films any `Blender-by-Parts` `.blend` hero 3D model** with Cinema Camera Rigs or recorded Phone-Cam tracks! |
@@ -35,11 +36,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ```mermaid
 flowchart LR
-  subgraph Cinema["Sovereign Autonomous Film Director & Premiere Delivery Pipeline (v3.0 - v4.1)"]
+  subgraph Cinema["Sovereign Autonomous Film Director, Audio Mastering & Premiere Delivery (v3.0 - v4.2)"]
     Director["Autonomous Film Director Agent (v4.0 - v4.1)\n1 Brief -> Live SSE 6 Stages -> /approve -> /premiere/:slug + .zip Kit"] --> Parts
     Director --> StyleDNA
     Director --> Seq
-    StyleDNA["Master Style DNA & Showrunner\nMulti-Voice Episodes · 3s Tail Continuity · Green-Screen Twin"] --> Master["Director's Cut / Premiere Screening Room\n16:9 · 9:16 · 1:1 · .zip Kit · SHA-256 + Ed25519 · Client Sign-Off"]
+    StyleDNA["Master Style DNA & Showrunner\nMulti-Voice Episodes · 3s Tail Continuity · Green-Screen Twin"] --> Master["Broadcast Master & Premiere Screening Room\n3-Track Sidechain DAW · Foley · -14 LUFS · .zip Kit · Ed25519"]
     Parts["Blender-by-Parts Studio\n4-View Ortho -> parts.json -> 0-Token Math Audit"] --> Blender["Headless Blender 5.3\nMulti-Section .glb + Low-Poly Previz + Cinema Rigs"]
     Blender --> ThreeJS["Live Three.js WebGL Showcase\nMetal · Section · Blueprint · Part · Explode · HTML"]
     Bible["Cast & World Bible\n18% Gray 3-Panel + 4-Panel 16:9"] --> Seq["Director's NLE Cinema Sequencer\nReorder · Edit · 480p Draft · 10-Block Prompts"]
@@ -63,7 +64,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Sovereign Premiere Delivery Portal, Offline SHA-256/Ed25519 Audit & `.zip` Release Kit (`v4.1.0`)
+### 1. Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio (`v4.2.0`)
+
+#### 4-Lane Real PCM Waveform DAW Console (`edge-tts-neural` Dialogue + `118 BPM` Fraymus-Band + Procedural Turbofan Spool Foley + FFmpeg `sidechaincompress` Ducking + `-13.3 LUFS / -1.5 dBTP` Re-Muxed MP4)
+![Multi-Track Broadcast Audio Mastering & Sidechain Ducking Studio v4.2.0](docs/screenshots/53-multitrack-audio-mastering-sidechain-v42.png)
+
+---
+
+### 2. Sovereign Premiere Delivery Portal, Offline SHA-256/Ed25519 Audit & `.zip` Release Kit (`v4.1.0`)
 
 #### Zero-Login Client Screening Room (`/premiere/:slug` — `8/8` Files SHA-256 Verified · `Ed25519` + `GlyphSmith` Valid · `4.26 MB` `.zip` Kit · Live `APPROVED FOR LAUNCH` Sign-Off)
 ![Sovereign Premiere Screening Room v4.1.0](docs/screenshots/51-sovereign-premiere-screening-room-v41.png)
@@ -220,7 +228,11 @@ node scripts/dev.js
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`4.1.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`4.2.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/media/audio-master/context` | Load Foley SFX presets, EBU R128 loudness profiles, sidechain profiles, Band lessons, voices, vault videos/audio & saved masters |
+| `POST /api/media/audio-master/foley` | Synthesize a standalone 44.1kHz stereo procedural Foley SFX WAV preview + 64-bar PCM waveform peaks |
+| `POST /api/media/audio-master/mix` | Mix 3-track Dialogue + Music (`sidechaincompress` ducked) + Foley → EBU R128 MP3, 4-lane PCM waveforms & MP4 re-mux |
+| `DELETE /api/media/audio-master/:id` | Delete a saved Broadcast Audio Master session |
 | `GET /premiere/:slug` | Standalone zero-login **Client Premiere Screening Room** (16:9 / 9:16 / 1:1 Theater, Three.js 3D link, `.zip` Kit, SHA-256 Audit & Sign-Off) |
 | `GET /api/media/premieres` | List all published Sovereign Premiere Portals, `.zip` Release Kits, and live client sign-off statuses |
 | `POST /api/media/premieres/publish` | Hash deliverables (`SHA-256`), sign Ed25519 + GlyphSmith manifest, bundle pure-Node `.zip` Release Kit, and publish `/premiere/:slug` |
