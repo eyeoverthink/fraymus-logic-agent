@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.9.0");
+    assert.equal(health.data.version, "4.0.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.9.0");
+    assert.equal(exp.data.version, "4.0.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -802,6 +802,33 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(filmRes.status, 201);
     assert.ok(filmRes.data.script_url.endsWith(".py"));
+
+    // v4.0.0: Sovereign Autonomous 6-Stage Film Director Agent (Brief -> Master -> Social Pack -> /approve)
+    const dirList = await apiJson(srv.baseUrl, "/api/media/director-agent/runs");
+    assert.equal(dirList.status, 200);
+    assert.equal(dirList.data.modes.length, 3);
+
+    const dirRun = await apiJson(srv.baseUrl, "/api/media/director-agent/run", {
+      method: "POST",
+      body: {
+        production_mode: "product-3d-launch",
+        title: "E2E Autonomous Turbofan Premiere",
+        require_approval: true,
+        offline_only: true,
+      },
+    });
+    assert.equal(dirRun.status, 201);
+    assert.equal(dirRun.data.run.stages.length, 6);
+    assert.ok(dirRun.data.run.social_pack.youtube_16x9_url.startsWith("/api/media-files/social_16x9_youtube_"));
+    assert.ok(dirRun.data.run.social_pack.shorts_9x16_url.startsWith("/api/media-files/social_9x16_reels_"));
+    assert.ok(dirRun.data.run.approval_job_id);
+    assert.ok(dirRun.data.run.dossier_url.endsWith("_premiere_dossier.json"));
+
+    const dirDel = await apiJson(srv.baseUrl, `/api/media/director-agent/runs/${dirRun.data.run.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(dirDel.status, 200);
+    assert.equal(dirDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

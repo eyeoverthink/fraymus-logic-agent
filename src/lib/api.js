@@ -250,6 +250,12 @@ export const api = {
   filmPartsBuildInBlender: (buildId, payload = {}) =>
     request(`/api/media/parts/builds/${encodeURIComponent(buildId)}/film`, { method: "POST", body: payload }),
 
+  // FRAYMUS v4.0.0 — Sovereign Autonomous Film Director Agent
+  listAutonomousFilmRuns: () => request("/api/media/director-agent/runs"),
+  runAutonomousFilmAgent: (payload) => request("/api/media/director-agent/run", { method: "POST", body: payload }),
+  deleteAutonomousFilmRun: (id) =>
+    request(`/api/media/director-agent/runs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

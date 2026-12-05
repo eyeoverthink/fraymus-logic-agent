@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v3.9.0`)
+# FRAYMUS Logic Agent (`v4.0.0`)
 
-[![Release: v3.9.0](https://img.shields.io/badge/release-v3.9.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v4.0.0](https://img.shields.io/badge/release-v4.0.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -11,10 +11,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v3.9.0` Different
+## What Makes FRAYMUS `v4.0.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Sovereign Autonomous 6-Stage Film Director Agent (`v4.0.0`)** | Give **one creative brief** and select one of 3 autonomous pipelines (**3D Hardware Launch Commercial**, **Cast-Locked Cinema Short Film**, or **Multi-Character Cartoon Episode**): automatically executes **Brief/Bible Lock → Zero-LLM Arithmetic Audit / Style DNA → Headless Blender 5.3 `.glb` / RTX GPU → Master MP4 (`-14 LUFS`) → `16:9` / `9:16` / `1:1` Social Multi-Export Pack + `1280×720` Thumb → GlyphSmith Ed25519 Premiere Dossier & 1-Tap `/approve` Governance Gate** in a single click (`27.1s` verified live!). |
 | **1-Click Social Multi-Export, 4-Angle Coverage, 7-Element B-Roll & 3D→Cinema Film Bridge (`v3.9.0`)** | Exports any mastered MP4 into **`16:9` YouTube + `9:16` Shorts/Reels (cinema-safe blurred pillars or center-crop) + `1:1` LinkedIn/X + `1280×720` Thumbnail + GlyphSmith Ed25519-sealed platform captions** in 1 click; generates matched **4-Angle Camera Coverage Sheets (`1536×864`)**; builds **7-Element UGC Product B-Roll**; and **films any `Blender-by-Parts` `.blend` hero 3D model** with Cinema Camera Rigs or recorded Phone-Cam tracks! |
 | **Sovereign Showrunner, Master Style DNA, Green-Screen Video Avatar & Beat-Sync Finish (`v3.8.0`)** | Synthesizes reusable source-free **Master Style DNA** Bibles (`2D Broadcast Sitcom`, `Vice Sunset Trailer`, `90s OVA Anime`, `Pixar 3D`, `A24 35mm`), produces **Multi-Character Voice-Locked Episodes** (`SPEAKER: line` + Robot DSP + `silenceremove` + auto **3s Tail Continuity MP4**), keys your **Pure `#00FF00` Green-Screen Real-Face Digital Twin (`chromakey + despill`)** over *any* moving MP4 backdrop, and adds **Beat-Sync Cuts**, **`480p Draft`**, and **5 Anti-AI Broadcast Finish Filters** to Cinema Sequencer. |
 | **Sovereign `Blender-by-Parts` × Interactive Three.js Web Showcase (`v3.7.0`)** | Abstracts Chase AI's (`@Chase-H-AI`) 6-step 3D engineering pipeline 100% locally: **4-View Orthographic Flat Sheet (RTX SDXL)** → **Metric `parts.json`** → **Zero-LLM Arithmetic Inspector (`<2ms`, catches envelope breaches & floating parts)** → **Headless Blender 5.3 Multi-Section Builder (Hero Metal + By-Section Pass + WebGL `.glb` + `.blend` + 360° Turntable)** → **Isolated Blind Judge ("3 Tells")** → **Live Interactive Three.js Viewer** (`Metal` / `By Section` / `Blueprint` / `By Part` + `Explode` & `Throttle` sliders + 1-click Standalone HTML Web Exporter). |
@@ -33,8 +34,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ```mermaid
 flowchart LR
-  subgraph Cinema["Sovereign Local 3D Engineering, Showrunner & Filmmaking Pipeline (v3.0 - v3.8)"]
-    StyleDNA["Master Style DNA & Showrunner\nMulti-Voice Episodes · 3s Tail Continuity · Green-Screen Twin"] --> Master["Director's Cut / Episode Master\n2.39:1 Scope · Beat-Sync · Broadcast Finish · -14 LUFS · Ed25519"]
+  subgraph Cinema["Sovereign Autonomous Film Director & Local 3D/Cinema Pipeline (v3.0 - v4.0)"]
+    Director["Autonomous Film Director Agent (v4.0)\n1 Brief -> 6 Stages -> Social Release Kit + /approve"] --> Parts
+    Director --> StyleDNA
+    Director --> Seq
+    StyleDNA["Master Style DNA & Showrunner\nMulti-Voice Episodes · 3s Tail Continuity · Green-Screen Twin"] --> Master["Director's Cut / Episode / Social Pack\n16:9 · 9:16 · 1:1 · -14 LUFS · GlyphSmith Ed25519"]
     Parts["Blender-by-Parts Studio\n4-View Ortho -> parts.json -> 0-Token Math Audit"] --> Blender["Headless Blender 5.3\nMulti-Section .glb + Low-Poly Previz + Cinema Rigs"]
     Blender --> ThreeJS["Live Three.js WebGL Showcase\nMetal · Section · Blueprint · Part · Explode · HTML"]
     Bible["Cast & World Bible\n18% Gray 3-Panel + 4-Panel 16:9"] --> Seq["Director's NLE Cinema Sequencer\nReorder · Edit · 480p Draft · 10-Block Prompts"]
@@ -58,7 +62,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. 1-Click Social Multi-Export Pack, 4-Angle Camera Coverage & 3D→Cinema Filming (`v3.9.0`)
+### 1. Sovereign Autonomous 6-Stage Film Director Agent (`v4.0.0`)
+
+#### 1-Brief → 6-Stage Live Run (`27.1s` on Local Blender 5.3 + FFmpeg: `137-Part .glb`/Three.js + 48-Frame Cinema Orbit + `16:9`/`9:16`/`1:1` Social Pack + GlyphSmith Ed25519 + `/approve` Gate)
+![Sovereign Autonomous 6-Stage Film Director Agent v4.0.0](docs/screenshots/50-autonomous-film-director-v4.png)
+
+---
+
+### 2. 1-Click Social Multi-Export Pack, 4-Angle Camera Coverage & 3D→Cinema Filming (`v3.9.0`)
 
 #### 1-Click Social Multi-Export Pack (`16:9` YouTube · `9:16` Shorts/Reels · `1:1` LinkedIn/X · `1280×720` Thumb · GlyphSmith Ed25519 Captions)
 ![1-Click Social Multi-Export Pack Studio](docs/screenshots/48-social-multi-export-pack-studio.png)
@@ -198,7 +209,11 @@ node scripts/dev.js
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`3.9.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`4.0.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/media/director-agent/runs` | Load Autonomous Film Director modes, local Blender/ComfyUI hardware status, presets, and saved Premiere runs |
+| `POST /api/media/director-agent/run` | Execute 1-click 6-stage Autonomous Production (`product-3d-launch`, `cinema-film`, `cartoon-episode`) → Master + Social Pack + Dossier + `/approve` |
+| `GET /api/media/director-agent/runs/:id/events` | Live SSE progress stream for 6-stage Autonomous Film Director orchestration |
+| `DELETE /api/media/director-agent/runs/:id` | Delete a saved Autonomous Film Director Premiere run |
 | `GET /api/media/distribution/context` | Load saved 4-Angle Coverage Sheets, Product B-Roll clips, Social Export Packs, 3D builds & MP4s |
 | `POST /api/media/social/export-pack` | 1-Click multi-format export (`16:9` + `9:16` + `1:1` + `1280×720` Thumb + GlyphSmith Ed25519 sealed captions) |
 | `POST /api/media/coverage/generate` | Render matched 4-Angle Camera Coverage Sheet (`1536×864` 2×2 + 4 individual angles) on local RTX SDXL |

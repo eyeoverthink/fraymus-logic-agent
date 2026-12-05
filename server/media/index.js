@@ -25,6 +25,7 @@ export * from "./cinemaSequencer.js";
 export * from "./blenderByParts.js";
 export * from "./showrunnerStudio.js";
 export * from "./socialCoverageStudio.js";
+export * from "./autonomousFilmAgent.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

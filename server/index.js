@@ -58,6 +58,7 @@ import {
   DEFAULT_CAST,
   DEFAULT_ENHANCE_GRAPH,
   DEFAULT_RULES,
+  deleteAutonomousFilmRun,
   deleteCinemaSequence,
   deleteDigitalTwin,
   deletePartsBuild,
@@ -74,6 +75,7 @@ import {
   generateLocationSheetCore,
   generateMultiAngleCoverageCore,
   generateOrthoFlatSheetCore,
+  getAutonomousFilmContext,
   getCinemaStudioContext,
   getCreatorDna,
   getDistributionContext,
@@ -104,6 +106,7 @@ import {
   renderWan22TalkingTwinMp4,
   replaceTwinStudioBackdrop,
   resetPhoneCamPose,
+  runAutonomousFilmAgentCore,
   runBlindJudgeAuditCore,
   runForgePitchArena,
   runFraymusBandSession,
@@ -117,6 +120,7 @@ import {
   SHEET_STYLE_PRESETS,
   stampProvenanceGlyph,
   stylizeFaceToDigitalTwin,
+  subscribeAutonomousFilmEvents,
   subscribeCinemaEvents,
   subscribePhoneCamEvents,
   subscribeProjectProgress,
@@ -441,7 +445,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.9.0",
+          version: "4.0.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1323,6 +1327,43 @@ export function createAppServer({
           const body = await readJsonBody(req);
           const out = filmPartsBuildInBlenderCore(db, mediaDir, { ...(body || {}), build_id: id });
           return sendJson(res, 201, out);
+        }
+
+        // FRAYMUS v4.0.0 — Sovereign Autonomous Film Director Agent (Brief -> Master -> Social Release Kit)
+        if (method === "GET" && pathname === "/api/media/director-agent/runs") {
+          const out = await getAutonomousFilmContext(db);
+          return sendJson(res, 200, out);
+        }
+        if (method === "POST" && pathname === "/api/media/director-agent/run") {
+          const body = await readJsonBody(req);
+          const out = await runAutonomousFilmAgentCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const afilmEventsMatch = pathname.match(/^\/api\/media\/director-agent\/runs\/([^/]+)\/events$/);
+        if (method === "GET" && afilmEventsMatch) {
+          const runId = decodeURIComponent(afilmEventsMatch[1]);
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          });
+          res.write(`data: ${JSON.stringify({ stage: "connected", run_id: runId })}\n\n`);
+          const unsub = subscribeAutonomousFilmEvents(runId, (evt) => {
+            try { res.write(`data: ${JSON.stringify(evt)}\n\n`); } catch { /* ignore */ }
+          });
+          const keepAlive = setInterval(() => {
+            try { res.write(": ping\n\n"); } catch { /* ignore */ }
+          }, 15_000);
+          req.on("close", () => {
+            clearInterval(keepAlive);
+            unsub();
+          });
+          return;
+        }
+        const afilmDeleteMatch = pathname.match(/^\/api\/media\/director-agent\/runs\/([^/]+)$/);
+        if (method === "DELETE" && afilmDeleteMatch) {
+          const runId = decodeURIComponent(afilmDeleteMatch[1]);
+          return sendJson(res, 200, deleteAutonomousFilmRun(db, runId));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

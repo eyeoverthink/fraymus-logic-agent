@@ -15,6 +15,7 @@ import {
   Music2,
   Play,
   Radio,
+  Rocket,
   ScanSearch,
   Share2,
   ShieldCheck,
@@ -44,6 +45,7 @@ import CinemaSequencerPanel from "@/components/media/CinemaSequencerPanel";
 import BlenderByPartsPanel from "@/components/media/BlenderByPartsPanel";
 import ShowrunnerStudioPanel from "@/components/media/ShowrunnerStudioPanel";
 import SocialCoveragePanel from "@/components/media/SocialCoveragePanel";
+import AutonomousFilmAgentPanel from "@/components/media/AutonomousFilmAgentPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -356,7 +358,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v3.9
+              FORGE Pro Studio · v4.0
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -399,6 +401,9 @@ export default function MediaForgePage() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
+          <TabsTrigger value="director-agent" className="text-xs gap-1.5 font-semibold">
+            <Rocket className="w-3.5 h-3.5 text-amber-500" /> Autonomous Director (v4.0)
+          </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
           </TabsTrigger>
@@ -445,6 +450,11 @@ export default function MediaForgePage() {
             <Music2 className="w-3.5 h-3.5" /> Cantor &amp; MCP Bridges
           </TabsTrigger>
         </TabsList>
+
+        {/* ================================================= TAB: AUTONOMOUS FILM DIRECTOR AGENT (v4.0.0) */}
+        <TabsContent value="director-agent" className="space-y-5">
+          <AutonomousFilmAgentPanel />
+        </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}
         <TabsContent value="studio" className="space-y-5">
