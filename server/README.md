@@ -28,6 +28,7 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.0
 
 | Module | Milestone | Responsibility |
 | :--- | :--- | :--- |
+| `pixelExplainerStudio.js` | `v5.1.0` | 4-stage 8-bit Retro Game Edutainment Wizard (10-Idea Matrix, Accuracy Guardrails, 2s Beat Sheets, RTX SDXL Nearest-Neighbor 8-Bit Quantizer, `ffmpeg -sseof -0.1` Last-Frame Chaining, pure-Node NES Chiptune WAV & `.zip` Kit) |
 | `viralClipExtractor.js` | `v5.0.0` | Local Ollama hook scorer + FFmpeg `9:16` vertical auto-reframe (`blurred-pillars` / `center-crop`) + Hook Banner ASS + YouTube `CHAPTERS.txt` + `.zip` Drop Pack |
 | `globalDubbingStudio.js` | `v4.7` / `v4.9` | 7-language local Ollama translator + native `edge-tts` voices + Unicode/CJK/Devanagari captions + sidechain `-14 LUFS` mastering + per-language Dual-State RTX Neural Twin lip-sync re-timing + Global `.zip` |
 | `premierePortal.js` | `v4.1` / `v4.8` | Pure-Node PKZIP builder, WebVTT `.vtt` converter, Ed25519 + SHA-256 manifest signer/verifier, and standalone Multilingual `/premiere/:slug` Screening Room HTML |

@@ -9,6 +9,7 @@ import {
   Cuboid,
   Film,
   Flame,
+  Gamepad2,
   GitBranch,
   Globe,
   Layers,
@@ -52,6 +53,7 @@ import AudioMasteringPanel from "@/components/media/AudioMasteringPanel";
 import VirtualSwitcherPanel from "@/components/media/VirtualSwitcherPanel";
 import GlobalDubbingPanel from "@/components/media/GlobalDubbingPanel";
 import ViralClipExtractorPanel from "@/components/media/ViralClipExtractorPanel";
+import PixelExplainerPanel from "@/components/media/PixelExplainerPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -364,7 +366,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v5.0
+              FORGE Pro Studio · v5.1
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -421,6 +423,9 @@ export default function MediaForgePage() {
           </TabsTrigger>
           <TabsTrigger value="viral-clips" className="text-xs gap-1.5 font-semibold">
             <Scissors className="w-3.5 h-3.5 text-violet-500" /> Viral Clips &amp; Chapters (v5.0)
+          </TabsTrigger>
+          <TabsTrigger value="pixel-explainer" className="text-xs gap-1.5 font-semibold">
+            <Gamepad2 className="w-3.5 h-3.5 text-lime-500" /> 8-Bit Retro Explainer (v5.1)
           </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
@@ -492,6 +497,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: 1-CLICK VIRAL CLIP EXTRACTOR & CHAPTERS (v5.0.0) */}
         <TabsContent value="viral-clips" className="space-y-5">
           <ViralClipExtractorPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: 8-BIT RETRO GAME EDUTAINMENT & LAST-FRAME CHAIN (v5.1.0) */}
+        <TabsContent value="pixel-explainer" className="space-y-5">
+          <PixelExplainerPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

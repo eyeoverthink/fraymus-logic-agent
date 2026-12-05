@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v5.0.0`) — Documentation Hub
+# FRAYMUS Logic Agent (`v5.1.0`) — Documentation Hub
 
-Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.0.0`)** — a 100% sovereign local AI filmmaking, digital-twin avatar, multi-language broadcast, and cryptographic multi-agent engineering workstation.
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.1.0`)** — a 100% sovereign local AI filmmaking, digital-twin avatar, multi-language broadcast, 8-bit retro edutainment, and cryptographic multi-agent engineering workstation.
 
 ---
 
@@ -21,10 +21,11 @@ Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.0
 
 Every major release from `v1.0.0` through `v5.0.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
 
-### Flagship `v4.4.0` → `v5.0.0` Global Broadcast & Neural Twin Proofs
+### Flagship `v4.4.0` → `v5.1.0` Global Broadcast, 8-Bit Last-Frame Chain & Neural Twin Proofs
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v5.1.0`** | **8-Bit Retro Game Edutainment Studio & Last-Frame Chain** (RTX SDXL Nearest-Neighbor 8-Bit Anchor + `ffmpeg -sseof -0.1` Saved End-Frame Chain + NES Chiptune + `-14.4 LUFS` + `11.50 MB` `.zip` in `39.6s`) | ![v5.1.0 8-Bit Explainer](screenshots/64-pixel-explainer-lastframe-chain-v51.png) |
 | **`v5.0.0`** | **Viral Clip Extractor & Chapter Splitter** (`3× 9:16` Blurred-Pillar Clips · `96/93/91` Hook Scores · `-14.1 LUFS` · `CHAPTERS.txt` · `6.52 MB` `.zip` in `6.8s`) | ![v5.0.0 Viral Clips](screenshots/63-viral-clip-extractor-chapters-v50.png) |
 | **`v4.9.0`** | **Neural Twin Multi-Language Lip-Sync Re-Timing** (`⚡⚡ Dual RTX` Talking + Idle/Blink + Gold Halo re-timed per language in ES & JP · `19.4s`) | ![v4.9.0 Neural Twin Lip-Sync](screenshots/62-neural-twin-multilang-lipsync-v49.png) |
 | **`v4.8.0`** | **Multilingual Premiere Screening Room (`/premiere/:slug`)** (`ES / FR / JP / Original` switcher · `CC ON · WebVTT` · `10/10` SHA-256 + Ed25519 verified · `38.86 MB` `.zip`) | ![v4.8.0 Multilingual Premiere](screenshots/61-multilingual-premiere-screening-room-v48.png) |

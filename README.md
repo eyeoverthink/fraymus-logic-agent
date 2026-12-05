@@ -1,11 +1,11 @@
-# FRAYMUS Logic Agent (`v5.0.0`)
+# FRAYMUS Logic Agent (`v5.1.0`)
 
-[![Release: v5.0.0](https://img.shields.io/badge/release-v5.0.0-8b5cf6.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v5.1.0](https://img.shields.io/badge/release-v5.1.0-84cc16.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 63 Live Verified](https://img.shields.io/badge/live%20proofs-63%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 64 Live Verified](https://img.shields.io/badge/live%20proofs-64%20screenshots-f59e0b.svg)](docs/README.md)
 
 **A 100% sovereign local AI filmmaking, neural digital-twin avatar, multi-language global dubbing, viral short-form clipping, and cryptographic multi-agent engineering workstation.**  
 Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
@@ -25,10 +25,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v5.0.0` Different
+## What Makes FRAYMUS `v5.1.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine (`v5.1.0`)** | 4-Stage State-Machine Wizard: pick from a **10-Idea Fact-Grounded Science & Tech Matrix** (with explicit **Accuracy Guardrails** & cited sources + local Ollama custom-niche generator), lock duration (`10s / 20s / 30s` → `1–3` chained scenes), aspect (`9:16` / `16:9`) & 4 Retro Game Palettes, compile **4-Beat Micro-Story Arcs + Modular 6-Block Anchor Prompts + Time-Sliced 2-Second Video Beat Sheets with Consistency Locks**, and render locally via **RTX SDXL → Nearest-Neighbor 8-Bit Pixel Quantizer + True `ffmpeg -sseof -0.1` Last-Frame Extraction & Chaining (`Anchor → Clip 1 → Saved End-Frame #1 → Clip 2..N`) + Pure-Node NES Square-Wave Chiptune WAV + Retro Game HUD & CRT Reveal + `-14 LUFS` + GlyphSmith Ed25519 + `.zip` Kit** (`39.6s` live on RTX 5070)! |
 | **1-Click Viral Clip Extractor, `9:16` Auto-Reframe & YouTube Chapter Splitter (`v5.0.0`)** | Analyzes any mastered video + transcript via local **Ollama** (with deterministic offline retention-hook scoring fallback), extracts the **Top 2–3 highest-retention clips (`80–99/100` Hook Scores)**, reframes `16:9` → `720×1280` vertical **`9:16`** using **Cinema-Safe Blurred Pillars** or **Smart Center-Crop**, burns high-contrast **Hook Banners + kinetic captions**, masters audio to **`-14 LUFS` EBU R128**, generates copyable YouTube **`CHAPTERS.txt`**, seals with **GlyphSmith Ed25519**, and packages everything into a 1-click **Viral Drop Pack `.zip`** (`6.8s` for 3 clips live)! |
 | **Neural Twin Multi-Language Lip-Sync Re-Timing (`v4.9.0`)** | Automatically re-drives your cached **Speech-Reactive Dual-State RTX `Wan 2.2 TI2V 5B` Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo)** onto **each dubbed language's exact `edge-tts` WordBoundary speech spans (`between(t,s,e)`)** — so your stylized digital twin talks in sync in Spanish, French, Japanese, German, Portuguese, Italian, and Hindi with zero extra GPU wait (`19.4s` for 2 languages live)! |
 | **Multilingual Sovereign Premiere Screening Rooms (`/premiere/:slug` Language Switcher + WebVTT CC, `v4.8.0`)** | 1-Click publishes any Global Auto-Dubbing Pack straight into a zero-login **Multilingual Client Screening Room (`/premiere/:slug`)** with an interactive **In-Player Language Switcher (`ES / FR / JP / DE / BR / IT / IN / Original`)** preserving playback time mid-sentence, auto-generated **WebVTT (`.vtt`) + `.srt` captions** with live **`CC ON/OFF` toggle**, localized transcript & downloads, and **offline `10/10` SHA-256 + Ed25519 + GlyphSmith verification**! |
@@ -80,7 +81,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. 1-Click Viral Clip Extractor, `9:16` Auto-Reframe & YouTube Chapter Splitter (`v5.0.0`)
+### 1. 8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine (`v5.1.0`)
+
+#### Live RTX 5070 SDXL Nearest-Neighbor 8-Bit Anchor + `ffmpeg -sseof -0.1` Last-Frame Chain (`39.6s` · `2 Chained Scenes` · `NES Chiptune` · `-14.4 LUFS` · `11.50 MB` `.zip` Kit)
+![8-Bit Retro Game Edutainment Studio and Last-Frame Chaining v5.1.0](docs/screenshots/64-pixel-explainer-lastframe-chain-v51.png)
+
+---
+
+### 2. 1-Click Viral Clip Extractor, `9:16` Auto-Reframe & YouTube Chapter Splitter (`v5.0.0`)
 
 #### Viral Drop Theater (`6.8s` Local Render · `3× 720×1280` `9:16` Blurred-Pillar Clips · `96/93/91` Hook Scores · `-14.1/-13.9/-14.4 LUFS` · `CHAPTERS.txt` · `6.52 MB` `.zip`)
 ![1-Click Viral Clip Extractor and Chapter Splitter v5.0.0](docs/screenshots/63-viral-clip-extractor-chapters-v50.png)
@@ -252,7 +260,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`5.0.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`5.1.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST/DELETE /api/media/pixel-explainer/*` | **v5.1** 8-Bit Retro Game Edutainment Wizard (10-Idea Matrix, 2s Beat Sheets, RTX Nearest-Neighbor Anchor, `ffmpeg -sseof -0.1` Last-Frame Chain, NES Chiptune & `.zip`) |
 | `GET/POST/DELETE /api/media/clips/*` | **v5.0** Viral Clip Extractor (`9:16` Blurred Pillars / Center-Crop, Hook AI, `CHAPTERS.txt` & `.zip`) |
 | `GET/POST/DELETE /api/media/dubbing/*` | **v4.7–v4.9** 7-Language Auto-Dubbing (Ollama + `edge-tts` + per-language Dual-State RTX Neural Twin lip-sync + `.zip`) |
 | `GET /premiere/:slug` · `POST /api/media/premieres/publish` · `/verify` · `/feedback` | **v4.1 / v4.8** Zero-login Multilingual Screening Rooms, WebVTT CC, `.zip` Release Kit & offline SHA-256/Ed25519 verification |
@@ -281,8 +290,9 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v5.0.0`)
+## Release History (`v1.0.0` → `v5.1.0`)
 
+- **`v5.1.0`**: 8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine (4-Stage Fact-Grounded Wizard, Accuracy Guardrails, 2s Beat-Sheet Prompts, RTX SDXL Nearest-Neighbor 8-Bit Quantizer, `ffmpeg -sseof -0.1` Saved End-Frame Chaining, Pure-Node NES Chiptune WAV & `.zip` Kit)
 - **`v5.0.0`**: 1-Click Viral Clip Extractor (`9:16` Blurred Pillars / Center-Crop), YouTube `CHAPTERS.txt` Splitter, Viral Drop Pack `.zip` & Extensive GitHub Documentation Suite
 - **`v4.9.0`**: Neural Twin Multi-Language Lip-Sync Re-Timing (`Talking` + `Idle/Blink` + Gold Halo synced per language)
 - **`v4.8.0`**: Multilingual Sovereign Premiere Screening Rooms (`/premiere/:slug` Language Switcher + WebVTT `CC ON/OFF`)

@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v5.0.0`) — Technical Architecture
+# FRAYMUS Logic Agent (`v5.1.0`) — Technical Architecture
 
 This document details the engineering patterns, storage schema, FFmpeg filtergraph invariants, local GPU/LLM orchestration, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v5.0.0`)**.
 
@@ -40,6 +40,10 @@ Media pipelines in `server/media/` enforce strict FFmpeg invariants verified acr
 5. **9:16 Vertical Auto-Reframe (`v5.0.0`)**:
    - **Cinema-Safe Blurred Pillars**: `[0:v]split=2[bg][fg]` → `720×1280` Gaussian-blurred dark background (`boxblur=20:5,eq=brightness=-0.12`) with the full uncropped `16:9` master centered on top, preserving corner Digital Twins and widescreen composition.
    - **Smart Center-Crop**: Full-bleed `scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280`.
+6. **Nearest-Neighbor 8-Bit Quantization & True Last-Frame Chaining (`v5.1.0`)**:
+   - Downsamples RTX SDXL output to 1/4 resolution with `flags=area`, then upscales back to `720×1280` / `1280×720` with `flags=neighbor` so authentic 8-bit pixels remain razor-sharp with zero bilinear blur.
+   - Extracts each rendered scene's exact final decoded frame via `ffmpeg -sseof -0.1 -i sceneN.mp4 -frames:v 1 sceneN_endframe.png` and passes it directly as Scene `N+1`'s starting anchor frame for seamless multi-scene chaining (`10s → 20s → 30s`).
+   - Synthesizes a 44.1kHz stereo NES-style pulse-wave / triangle-bass / LFSR-noise Chiptune WAV in pure Node.js PCM.
 
 ---
 

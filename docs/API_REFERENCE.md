@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v5.0.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v5.1.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,7 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "5.0.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "5.1.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
 | `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
@@ -17,7 +17,19 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 ---
 
-## 2. Viral Clip Extractor & Chapter Splitter (`v5.0.0`)
+## 2. 8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/pixel-explainer/context` | Returns `{ ideas (10), palettes (4), ollama_online, ollama_model, comfy_online, comfy_has_sdxl, comfy_has_wan22, runs }` |
+| `POST /api/media/pixel-explainer/ideas` | Body: `{ niche, offline_only }` → Generates fact-grounded science/tech idea matrix via local Ollama (or curated matrix) |
+| `POST /api/media/pixel-explainer/plan` | Body: `{ idea, duration_sec (10\|20\|30), aspect ("9:16"\|"16:9"), palette_id }` → Compiles 4-beat arc, Accuracy Guardrail, Anchor Prompt & 2s Beat-Sheet Scene Prompts |
+| `POST /api/media/pixel-explainer/produce` | Body: `{ idea_id, custom_idea?, duration_sec, aspect, palette_id, use_rtx_anchor, use_wan22_motion, burn_retro_hud, include_chiptune_bed, offline_only }` → `201 { run }` with RTX Nearest-Neighbor Anchor, `chain_links` (`ffmpeg -sseof -0.1` Saved End-Frames), procedural NES Chiptune WAV, `-14 LUFS` Master MP4, GlyphSmith `fx_id` & `.zip` Kit |
+| `DELETE /api/media/pixel-explainer/:id` | Deletes a saved 8-bit explainer run → `{ deleted, items }` |
+
+---
+
+## 3. Viral Clip Extractor & Chapter Splitter (`v5.0.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |

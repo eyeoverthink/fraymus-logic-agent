@@ -1,12 +1,13 @@
-# FRAYMUS Studio Operator's Guide (`v5.0.0`)
+# FRAYMUS Studio Operator's Guide (`v5.1.0`)
 
-This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v5.0.0`)** — from single-click autonomous filmmaking and local RTX neural digital twins to multi-language global dubbing, multilingual client screening rooms, viral `9:16` clip extraction, and Ed25519-verified Logic Chain execution.
+This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v5.1.0`)** — from 8-bit retro game educational explainers with Last-Frame Chaining, viral `9:16` clip extraction, multi-language global dubbing, and local RTX neural digital twins to Ed25519-verified Logic Chain execution.
 
 ---
 
 ## Table of Contents
 1. [Global Navigation & Sovereign Pages](#1-global-navigation--sovereign-pages)
-2. [Viral Clips & Chapters (`v5.0`)](#2-viral-clips--chapters-v50)
+2. [8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1`)](#2-8-bit-retro-game-edutainment--last-frame-chain-v51)
+3. [Viral Clips & Chapters (`v5.0`)](#3-viral-clips--chapters-v50)
 3. [Global Dubbing & Neural Twin Lip-Sync (`v4.7`–`v4.9`)](#3-global-dubbing--neural-twin-lip-sync-v47v49)
 4. [Multilingual Premiere Screening Rooms (`/premiere/:slug`, `v4.1`–`v4.8`)](#4-multilingual-premiere-screening-rooms-premiereslug-v41v48)
 5. [Pro Video Studio & Speech-Reactive RTX Neural Twin (`v2.6`–`v4.6`)](#5-pro-video-studio--speech-reactive-rtx-neural-twin-v26v46)
@@ -38,7 +39,18 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 
 ---
 
-## 2. Viral Clips & Chapters (`v5.0`)
+## 2. 8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1`)
+
+Located at **`/media` → `8-Bit Retro Explainer (v5.1)`**.
+
+1. **Step 1 — Pick a Fact-Grounded Mystery (10 Curated or Ollama Custom Niche)**: Choose any everyday-science/tech mystery (e.g. `#8 Supermarket Barcode Scanners`, `#1 Octopus Camouflage`, `#10 Subsea Fiber-Optic Cables`) — or enter any custom niche to generate fresh ideas with local Ollama. Each card includes verified facts, cited sources, and an explicit **Accuracy Guardrail** against misconceptions.
+2. **Step 2 — Parameter Lock**: Select duration (`10s → 1 scene`, `20s → 2 chained scenes`, `30s → 3 chained scenes`), dimensions (`9:16 Shorts/Reels` or `16:9 YouTube`), and one of 4 retro palettes (`NES 8-Bit Arcade`, `SNES 16-Bit Science Lab`, `Handheld Emerald CRT`, `Cyber-Pixel Synthwave`).
+3. **Step 3 — Production Plan & 2-Second Beat Sheets**: Automatically compiles the 4-beat viral micro-story arc (`Mystery Hook → Mechanism/Scan → Digital Translation → Retro CRT Reveal`), Modular 6-Block Anchor Image Prompt, and time-sliced 2-second Scene Video Prompts (`0-2s`..`8-10s`) with a Consistency Lock clause.
+4. **Step 4 — Produce via Last-Frame Extraction & Chaining**: Generates the RTX SDXL 8-bit nearest-neighbor Anchor Keyframe, animates Scene 1, extracts the exact final decoded frame via **`ffmpeg -sseof -0.1`**, feeds that saved end-frame directly into Scene 2..N, mixes a procedural pure-Node **NES Square-Wave Chiptune WAV** sidechain-ducked under `edge-tts` narration at `-14 LUFS`, burns the Retro Game HUD & CRT Reveal, and exports a 1-click GlyphSmith Ed25519-sealed **8-Bit Production Kit `.zip`**.
+
+---
+
+## 3. Viral Clips & Chapters (`v5.0`)
 
 Located at **`/media` → `Viral Clips & Chapters (v5.0)`**.
 

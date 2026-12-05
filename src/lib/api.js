@@ -293,6 +293,14 @@ export const api = {
   deleteViralClipPack: (id) =>
     request(`/api/media/clips/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.1.0 — 8-Bit Retro Game Edutainment Studio & Last-Frame Chaining Engine
+  getPixelExplainerContext: () => request("/api/media/pixel-explainer/context"),
+  generatePixelIdeas: (payload) => request("/api/media/pixel-explainer/ideas", { method: "POST", body: payload }),
+  compilePixelPlan: (payload) => request("/api/media/pixel-explainer/plan", { method: "POST", body: payload }),
+  producePixelExplainer: (payload) => request("/api/media/pixel-explainer/produce", { method: "POST", body: payload }),
+  deletePixelExplainerRun: (id) =>
+    request(`/api/media/pixel-explainer/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

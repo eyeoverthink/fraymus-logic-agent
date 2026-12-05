@@ -34,6 +34,7 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Component | Studio Tab |
 | :--- | :--- |
+| `PixelExplainerPanel.jsx` | **8-Bit Retro Explainer (`v5.1`)** — 10-Idea Fact-Grounded Matrix, 2s Beat Sheets, RTX Nearest-Neighbor 8-Bit Anchor, live `Anchor → Clip 1 → Saved End-Frame → Clip 2` chain strip & NES Chiptune |
 | `ViralClipExtractorPanel.jsx` | **Viral Clips & Chapters (`v5.0`)** — Ollama hook scorer, `9:16` Blurred Pillars / Center-Crop preview theater, `CHAPTERS.txt` & `.zip` Drop Pack |
 | `GlobalDubbingPanel.jsx` | **Global Dubbing & Twin Lip-Sync (`v4.9`)** — 7-language Ollama + native `edge-tts` theater, per-language Dual-State RTX Neural Twin re-timing & 1-click Multilingual Premiere Publish (`v4.8`) |
 | `VirtualSwitcherPanel.jsx` | **Live Virtual Switcher (`v4.3`)** — Dual `PVW`/`PGM`, 4-cam tally (`CAM 2` neural twin auto-route), 5 layouts, live chyrons & EDL |

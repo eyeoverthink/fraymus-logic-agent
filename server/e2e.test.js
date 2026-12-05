@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "5.0.0");
+    assert.equal(health.data.version, "5.1.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "5.0.0");
+    assert.equal(exp.data.version, "5.1.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1146,6 +1146,60 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(clipsDel.status, 200);
     assert.equal(clipsDel.data.deleted, true);
+
+    // v5.1.0: 8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine
+    const pxCtx = await apiJson(srv.baseUrl, "/api/media/pixel-explainer/context");
+    assert.equal(pxCtx.status, 200);
+    assert.equal(pxCtx.data.ideas.length, 10);
+    assert.equal(pxCtx.data.palettes.length, 4);
+
+    const pxPlan = await apiJson(srv.baseUrl, "/api/media/pixel-explainer/plan", {
+      method: "POST",
+      body: { idea: "idea-barcode-scanner", duration_sec: 20, aspect: "9:16", palette_id: "nes-arcade" },
+    });
+    assert.equal(pxPlan.status, 200);
+    assert.equal(pxPlan.data.plan.scene_count, 2);
+    assert.ok(pxPlan.data.plan.accuracy_guardrail.includes("barcode"));
+    assert.ok(pxPlan.data.plan.scene_prompts[0].prompt.includes("0-2 SECONDS"));
+
+    const pxProd = await apiJson(srv.baseUrl, "/api/media/pixel-explainer/produce", {
+      method: "POST",
+      body: {
+        idea_id: "idea-barcode-scanner",
+        duration_sec: 20,
+        aspect: "9:16",
+        palette_id: "nes-arcade",
+        burn_retro_hud: true,
+        include_chiptune_bed: true,
+        offline_only: true,
+      },
+    });
+    assert.equal(pxProd.status, 201);
+    assert.equal(pxProd.data.run.scene_count, 2);
+    assert.equal(pxProd.data.run.chain_links.length, 2);
+    // Verify true Last-Frame Chaining: Scene 2 starts from Scene 1's extracted end-frame!
+    assert.equal(
+      pxProd.data.run.chain_links[1].start_frame_url,
+      pxProd.data.run.chain_links[0].saved_end_frame_url
+    );
+    assert.ok(pxProd.data.run.master_video_url.endsWith(".mp4"));
+    assert.ok(pxProd.data.run.chiptune_url.endsWith(".wav"));
+    assert.ok(pxProd.data.run.zip_url.endsWith(".zip"));
+    assert.ok(pxProd.data.run.fx_id);
+
+    const pxZipRes = await fetch(`${srv.baseUrl}${pxProd.data.run.zip_url}`);
+    assert.equal(pxZipRes.status, 200);
+    const pxZipBytes = new Uint8Array(await pxZipRes.arrayBuffer());
+    assert.equal(pxZipBytes[0], 0x50); // P
+    assert.equal(pxZipBytes[1], 0x4b); // K
+    assert.equal(pxZipBytes[2], 0x03);
+    assert.equal(pxZipBytes[3], 0x04);
+
+    const pxDel = await apiJson(srv.baseUrl, `/api/media/pixel-explainer/${pxProd.data.run.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(pxDel.status, 200);
+    assert.equal(pxDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

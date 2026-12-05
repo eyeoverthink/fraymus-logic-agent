@@ -51,6 +51,7 @@ import {
   CAMERA_MOTIONS,
   CAPTION_STYLES,
   CINEMA_LOOK_PRESETS,
+  compileProductionPlanCore,
   compileTenBlockDirectorPrompt,
   composeHyperFramesPackage,
   convertBlenderToLiveActionCore,
@@ -66,6 +67,7 @@ import {
   deleteDigitalTwin,
   deleteGlobalDubRun,
   deletePartsBuild,
+  deletePixelExplainerRun,
   deletePremierePortal,
   deleteViralClipPack,
   deleteWorldBibleSheet,
@@ -81,6 +83,7 @@ import {
   generateAvatarPortrait,
   generateCharacterSheetCore,
   generateFoleyPreviewCore,
+  generateIdeaMatrixCore,
   generateLocationSheetCore,
   generateMultiAngleCoverageCore,
   generateOrthoFlatSheetCore,
@@ -93,6 +96,7 @@ import {
   getGlobalDubbingContext,
   getPartsStudioContext,
   getPhoneCamSession,
+  getPixelExplainerContext,
   getPremierePortalBySlug,
   getShowrunnerContext,
   getViralClipsContext,
@@ -110,6 +114,7 @@ import {
   probeBlender,
   probeComfyUI,
   produceDialogueEpisodeCore,
+  producePixelExplainerCore,
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
@@ -470,7 +475,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.0.0",
+          version: "5.1.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1511,6 +1516,32 @@ export function createAppServer({
         if (method === "DELETE" && clipDelMatch) {
           const id = decodeURIComponent(clipDelMatch[1]);
           return sendJson(res, 200, deleteViralClipPack(db, id));
+        }
+
+        // FRAYMUS v5.1.0 — 8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine
+        if (method === "GET" && pathname === "/api/media/pixel-explainer/context") {
+          const out = await getPixelExplainerContext(db);
+          return sendJson(res, 200, out);
+        }
+        if (method === "POST" && pathname === "/api/media/pixel-explainer/ideas") {
+          const body = await readJsonBody(req);
+          const out = await generateIdeaMatrixCore(body || {});
+          return sendJson(res, 200, out);
+        }
+        if (method === "POST" && pathname === "/api/media/pixel-explainer/plan") {
+          const body = await readJsonBody(req);
+          const out = compileProductionPlanCore(body || {});
+          return sendJson(res, 200, { plan: out });
+        }
+        if (method === "POST" && pathname === "/api/media/pixel-explainer/produce") {
+          const body = await readJsonBody(req);
+          const out = await producePixelExplainerCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const pxDelMatch = pathname.match(/^\/api\/media\/pixel-explainer\/([^/]+)$/);
+        if (method === "DELETE" && pxDelMatch) {
+          const id = decodeURIComponent(pxDelMatch[1]);
+          return sendJson(res, 200, deletePixelExplainerRun(db, id));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);
