@@ -65,14 +65,18 @@ import {
   detectMediaCapabilities,
   draftStudioProjectCore,
   exportShapedAlphaVideo,
+  exportSocialMultiPackCore,
+  filmPartsBuildInBlenderCore,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
   generateAvatarPortrait,
   generateCharacterSheetCore,
   generateLocationSheetCore,
+  generateMultiAngleCoverageCore,
   generateOrthoFlatSheetCore,
   getCinemaStudioContext,
   getCreatorDna,
+  getDistributionContext,
   getPartsStudioContext,
   getPhoneCamSession,
   getShowrunnerContext,
@@ -95,6 +99,7 @@ import {
   renderBlenderPrevizCore,
   renderCinemaShotCore,
   renderGreenScreenTwinVideoCore,
+  renderProductBrollCore,
   renderStudioShotCore,
   renderWan22TalkingTwinMp4,
   replaceTwinStudioBackdrop,
@@ -436,7 +441,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.8.0",
+          version: "3.9.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1290,6 +1295,33 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/avatar/green-composite") {
           const body = await readJsonBody(req);
           const out = await renderGreenScreenTwinVideoCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+
+        // 4-Angle Camera Coverage, 7-Element UGC Product B-Roll, Blender-by-Parts Filming & 1-Click Social Multi-Export (v3.9.0)
+        if (method === "GET" && pathname === "/api/media/distribution/context") {
+          return sendJson(res, 200, getDistributionContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/coverage/generate") {
+          const body = await readJsonBody(req);
+          const out = await generateMultiAngleCoverageCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        if (method === "POST" && pathname === "/api/media/broll/generate") {
+          const body = await readJsonBody(req, 28_000_000);
+          const out = await renderProductBrollCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        if (method === "POST" && pathname === "/api/media/social/export-pack") {
+          const body = await readJsonBody(req);
+          const out = exportSocialMultiPackCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const partsFilmMatch = pathname.match(/^\/api\/media\/parts\/builds\/([^/]+)\/film$/);
+        if (method === "POST" && partsFilmMatch) {
+          const id = decodeURIComponent(partsFilmMatch[1]);
+          const body = await readJsonBody(req);
+          const out = filmPartsBuildInBlenderCore(db, mediaDir, { ...(body || {}), build_id: id });
           return sendJson(res, 201, out);
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {

@@ -242,6 +242,14 @@ export const api = {
   renderGreenScreenComposite: (payload) =>
     request("/api/media/avatar/green-composite", { method: "POST", body: payload }),
 
+  // 4-Angle Coverage, 7-Element Product B-Roll, Blender-by-Parts Filming & 1-Click Social Multi-Export (v3.9.0)
+  getDistributionContext: () => request("/api/media/distribution/context"),
+  generateMultiAngleCoverage: (payload) => request("/api/media/coverage/generate", { method: "POST", body: payload }),
+  renderProductBroll: (payload) => request("/api/media/broll/generate", { method: "POST", body: payload }),
+  exportSocialMultiPack: (payload) => request("/api/media/social/export-pack", { method: "POST", body: payload }),
+  filmPartsBuildInBlender: (buildId, payload = {}) =>
+    request(`/api/media/parts/builds/${encodeURIComponent(buildId)}/film`, { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

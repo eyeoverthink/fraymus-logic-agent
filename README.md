@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v3.8.0`)
+# FRAYMUS Logic Agent (`v3.9.0`)
 
-[![Release: v3.8.0](https://img.shields.io/badge/release-v3.8.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v3.9.0](https://img.shields.io/badge/release-v3.9.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -11,10 +11,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v3.8.0` Different
+## What Makes FRAYMUS `v3.9.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **1-Click Social Multi-Export, 4-Angle Coverage, 7-Element B-Roll & 3D→Cinema Film Bridge (`v3.9.0`)** | Exports any mastered MP4 into **`16:9` YouTube + `9:16` Shorts/Reels (cinema-safe blurred pillars or center-crop) + `1:1` LinkedIn/X + `1280×720` Thumbnail + GlyphSmith Ed25519-sealed platform captions** in 1 click; generates matched **4-Angle Camera Coverage Sheets (`1536×864`)**; builds **7-Element UGC Product B-Roll**; and **films any `Blender-by-Parts` `.blend` hero 3D model** with Cinema Camera Rigs or recorded Phone-Cam tracks! |
 | **Sovereign Showrunner, Master Style DNA, Green-Screen Video Avatar & Beat-Sync Finish (`v3.8.0`)** | Synthesizes reusable source-free **Master Style DNA** Bibles (`2D Broadcast Sitcom`, `Vice Sunset Trailer`, `90s OVA Anime`, `Pixar 3D`, `A24 35mm`), produces **Multi-Character Voice-Locked Episodes** (`SPEAKER: line` + Robot DSP + `silenceremove` + auto **3s Tail Continuity MP4**), keys your **Pure `#00FF00` Green-Screen Real-Face Digital Twin (`chromakey + despill`)** over *any* moving MP4 backdrop, and adds **Beat-Sync Cuts**, **`480p Draft`**, and **5 Anti-AI Broadcast Finish Filters** to Cinema Sequencer. |
 | **Sovereign `Blender-by-Parts` × Interactive Three.js Web Showcase (`v3.7.0`)** | Abstracts Chase AI's (`@Chase-H-AI`) 6-step 3D engineering pipeline 100% locally: **4-View Orthographic Flat Sheet (RTX SDXL)** → **Metric `parts.json`** → **Zero-LLM Arithmetic Inspector (`<2ms`, catches envelope breaches & floating parts)** → **Headless Blender 5.3 Multi-Section Builder (Hero Metal + By-Section Pass + WebGL `.glb` + `.blend` + 360° Turntable)** → **Isolated Blind Judge ("3 Tells")** → **Live Interactive Three.js Viewer** (`Metal` / `By Section` / `Blueprint` / `By Part` + `Explode` & `Throttle` sliders + 1-click Standalone HTML Web Exporter). |
 | **Director's NLE Timeline, Dual Start→End Sweep & Ed25519 Provenance Seal (`v3.6.0`)** | Full multi-shot NLE editor (`+ Add Shot`, reorder `←/→`, inline scene/lens/rig/narration editor with live 10-Block recompile, `Clone`, `Delete`), **Start→End Dual-Anchor RTX Cinema Sweep** locking both `f1` and `f_last` Blender keyframes, **MP4 SHA-256 + Ed25519 Provenance Sealing**, **GlyphSmith invisible emoji stego captions**, and 1-click offline MP4 verification. |
@@ -57,7 +58,17 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Sovereign Showrunner, Master Style DNA & Pure `#00FF00` Green-Screen Moving-Video Avatar (`v3.8.0`)
+### 1. 1-Click Social Multi-Export Pack, 4-Angle Camera Coverage & 3D→Cinema Filming (`v3.9.0`)
+
+#### 1-Click Social Multi-Export Pack (`16:9` YouTube · `9:16` Shorts/Reels · `1:1` LinkedIn/X · `1280×720` Thumb · GlyphSmith Ed25519 Captions)
+![1-Click Social Multi-Export Pack Studio](docs/screenshots/48-social-multi-export-pack-studio.png)
+
+#### Matched 4-Angle Camera Coverage Sheet (`1536×864` — Front 50mm · Elevated Side 35mm · Over-the-Shoulder 85mm · Tight Close-Up 85mm)
+![4-Angle Camera Coverage Sheet](docs/screenshots/49-four-angle-camera-coverage-sheet.png)
+
+---
+
+### 2. Sovereign Showrunner, Master Style DNA & Pure `#00FF00` Green-Screen Moving-Video Avatar (`v3.8.0`)
 
 #### Multi-Character 2D Broadcast Sitcom Episode (`Animagine XL 4.0` · `VAUGHN` + `BRUISER` Robot DSP · `19.04s` · `-14.4 LUFS` + `3s Tail Continuity`)
 ![Multi-Character Cartoon Episode Showrunner Studio](docs/screenshots/46-showrunner-multi-character-cartoon-studio.png)
@@ -187,7 +198,12 @@ node scripts/dev.js
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`3.8.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`3.9.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/media/distribution/context` | Load saved 4-Angle Coverage Sheets, Product B-Roll clips, Social Export Packs, 3D builds & MP4s |
+| `POST /api/media/social/export-pack` | 1-Click multi-format export (`16:9` + `9:16` + `1:1` + `1280×720` Thumb + GlyphSmith Ed25519 sealed captions) |
+| `POST /api/media/coverage/generate` | Render matched 4-Angle Camera Coverage Sheet (`1536×864` 2×2 + 4 individual angles) on local RTX SDXL |
+| `POST /api/media/broll/generate` | Compile Dan Kieft's 7-Element UGC Product B-Roll + render still & 30fps macro B-Roll MP4 |
+| `POST /api/media/parts/builds/:id/film` | Film any saved `Blender-by-Parts` `.blend` hero 3D model using Cinema Rigs or recorded Phone-Cam Gyro tracks |
 | `GET /api/media/showrunner/context` | Load Master Style DNA vault, Broadcast Finish filters, Digital Twins, moving MP4 backdrops & episodes |
 | `POST /api/media/showrunner/style` | Synthesize & persist a source-free custom Master Style DNA Bible |
 | `POST /api/media/showrunner/episode` | Produce a Multi-Character Voice-Locked episode (`SPEAKER: line`, Robot DSP, `silenceremove`, 3s Tail Continuity & `-14 LUFS`) |

@@ -16,6 +16,7 @@ import {
   Play,
   Radio,
   ScanSearch,
+  Share2,
   ShieldCheck,
   Sparkles,
   Tv,
@@ -42,6 +43,7 @@ import WorldBiblePanel from "@/components/media/WorldBiblePanel";
 import CinemaSequencerPanel from "@/components/media/CinemaSequencerPanel";
 import BlenderByPartsPanel from "@/components/media/BlenderByPartsPanel";
 import ShowrunnerStudioPanel from "@/components/media/ShowrunnerStudioPanel";
+import SocialCoveragePanel from "@/components/media/SocialCoveragePanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -354,7 +356,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v3.8
+              FORGE Pro Studio · v3.9
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -424,6 +426,9 @@ export default function MediaForgePage() {
           <TabsTrigger value="showrunner" className="text-xs gap-1.5">
             <Tv className="w-3.5 h-3.5" /> Showrunner &amp; VFX
           </TabsTrigger>
+          <TabsTrigger value="distribution" className="text-xs gap-1.5">
+            <Share2 className="w-3.5 h-3.5" /> Coverage · B-Roll · Social
+          </TabsTrigger>
           <TabsTrigger value="kits" className="text-xs gap-1.5">
             <Wand2 className="w-3.5 h-3.5" /> Media Kits
           </TabsTrigger>
@@ -469,6 +474,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SHOWRUNNER, STYLE DNA & GREEN-SCREEN AVATAR VFX (v3.8.0) */}
         <TabsContent value="showrunner" className="space-y-5">
           <ShowrunnerStudioPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: 4-ANGLE COVERAGE, PRODUCT B-ROLL & SOCIAL MULTI-EXPORT (v3.9.0) */}
+        <TabsContent value="distribution" className="space-y-5">
+          <SocialCoveragePanel />
         </TabsContent>
 
         {/* ================================================= TAB: FORGE PITCH ARENA & CREATOR DNA */}

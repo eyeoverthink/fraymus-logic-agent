@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.8.0");
+    assert.equal(health.data.version, "3.9.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.8.0");
+    assert.equal(exp.data.version, "3.9.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -755,6 +755,53 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(gsRes.status, 201);
     assert.ok(gsRes.data.video_url.startsWith("/api/media-files/twin_greenscreen_composite_"));
     assert.equal(gsRes.data.finish_id, "35mm-kodak-halation");
+
+    // v3.9.0: 4-Angle Coverage Sheet, 7-Element Product B-Roll, Blender-by-Parts Filming & 1-Click Social Multi-Export
+    const distCtx = await apiJson(srv.baseUrl, "/api/media/distribution/context");
+    assert.equal(distCtx.status, 200);
+    assert.equal(distCtx.data.angles.length, 4);
+
+    const covRes = await apiJson(srv.baseUrl, "/api/media/coverage/generate", {
+      method: "POST",
+      body: { title: "E2E 4-Angle Coverage", offline_only: true },
+    });
+    assert.equal(covRes.status, 201);
+    assert.equal(covRes.data.coverage.angles.length, 4);
+    assert.ok(covRes.data.coverage.sheet_url.startsWith("/api/media-files/coverage_sheet_4angle_"));
+
+    const brollRes = await apiJson(srv.baseUrl, "/api/media/broll/generate", {
+      method: "POST",
+      body: { product_name: "E2E Compute Deck", offline_only: true },
+    });
+    assert.equal(brollRes.status, 201);
+    assert.ok(brollRes.data.broll.compiled_7block_prompt.includes("[CAMERA]"));
+    assert.ok(brollRes.data.broll.video_url.startsWith("/api/media-files/broll_clip_"));
+
+    const socRes = await apiJson(srv.baseUrl, "/api/media/social/export-pack", {
+      method: "POST",
+      body: {
+        source_video_url: brollRes.data.broll.video_url,
+        title: "E2E Sovereign Social Pack",
+        vertical_mode: "blur-frame",
+      },
+    });
+    assert.equal(socRes.status, 201);
+    assert.ok(socRes.data.pack.youtube_16x9_url.startsWith("/api/media-files/social_16x9_youtube_"));
+    assert.ok(socRes.data.pack.shorts_9x16_url.startsWith("/api/media-files/social_9x16_reels_"));
+    assert.ok(socRes.data.pack.linkedin_1x1_url.startsWith("/api/media-files/social_1x1_feed_"));
+    assert.ok(socRes.data.pack.thumbnail_url.startsWith("/api/media-files/social_thumb_"));
+    assert.ok(socRes.data.pack.social_captions.youtube.includes("🎬"));
+
+    const pBuild2 = await apiJson(srv.baseUrl, "/api/media/parts/build", {
+      method: "POST",
+      body: { preset_id: "sovereign-turbofan-engine", offline_only: true },
+    });
+    const filmRes = await apiJson(srv.baseUrl, `/api/media/parts/builds/${pBuild2.data.build.id}/film`, {
+      method: "POST",
+      body: { camera_rig: "orbit-dolly", offline_only: true },
+    });
+    assert.equal(filmRes.status, 201);
+    assert.ok(filmRes.data.script_url.endsWith(".py"));
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);
