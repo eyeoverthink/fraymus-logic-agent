@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "5.3.0");
+    assert.equal(health.data.version, "5.4.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "5.3.0");
+    assert.equal(exp.data.version, "5.4.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1270,6 +1270,42 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(rDel.status, 200);
     assert.equal(rDel.data.deleted, true);
+
+    // v5.4.0: Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator
+    const ctrCtx = await apiJson(srv.baseUrl, "/api/media/ctr-lab/context");
+    assert.equal(ctrCtx.status, 200);
+    assert.equal(typeof ctrCtx.data.ollama_online, "boolean");
+
+    const ctrGen = await apiJson(srv.baseUrl, "/api/media/ctr-lab/generate", {
+      method: "POST",
+      body: {
+        topic: "E2E Sovereign Local Studio",
+        channel_name: "FRAYMUS E2E Channel",
+        source_video_url: brollRes.data.broll.video_url,
+        avatar_twin_id: twinSave.data.twin.id,
+        offline_only: true,
+      },
+    });
+    assert.equal(ctrGen.status, 201);
+    assert.equal(ctrGen.data.pack.variants.length, 3);
+    assert.equal(ctrGen.data.pack.titles.length, 5);
+    assert.ok(ctrGen.data.pack.variants.every((v) => v.image_url.endsWith(".png") && v.resolution === "1280x720"));
+    assert.ok(ctrGen.data.pack.zip_url.endsWith(".zip"));
+    assert.ok(ctrGen.data.pack.fx_id);
+
+    const ctrZipRes = await fetch(`${srv.baseUrl}${ctrGen.data.pack.zip_url}`);
+    assert.equal(ctrZipRes.status, 200);
+    const ctrZipBytes = new Uint8Array(await ctrZipRes.arrayBuffer());
+    assert.equal(ctrZipBytes[0], 0x50);
+    assert.equal(ctrZipBytes[1], 0x4b);
+    assert.equal(ctrZipBytes[2], 0x03);
+    assert.equal(ctrZipBytes[3], 0x04);
+
+    const ctrDel = await apiJson(srv.baseUrl, `/api/media/ctr-lab/${ctrGen.data.pack.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(ctrDel.status, 200);
+    assert.equal(ctrDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

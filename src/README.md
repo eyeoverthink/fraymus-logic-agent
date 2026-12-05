@@ -34,6 +34,9 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Component | Studio Tab |
 | :--- | :--- |
+| `ThumbnailCtrLabPanel.jsx` | **CTR Thumbnail A/B Lab (`v5.4`)** — 3× `1280×720` High-CTR Thumbnails, 5 Scored Titles, live Desktop/Mobile YouTube Feed A/B Previewer & `.zip` |
+| `SplitScreenReactionPanel.jsx` | **Split-Screen Reaction (`v5.3`)** — `16:9` Dark Wireframe Stage + Speech-Reactive Dual-State RTX Twin + Kinetic Commentary |
+| `ChannelBatchPanel.jsx` | **Channel Batch Autopilot (`v5.2`)** — Multi-episode SSE batch queue, Publishing Calendar, `UPLOAD_SCHEDULE.csv` & Channel Drop `.zip` |
 | `PixelExplainerPanel.jsx` | **8-Bit Retro Explainer (`v5.1`)** — 10-Idea Fact-Grounded Matrix, 2s Beat Sheets, RTX Nearest-Neighbor 8-Bit Anchor, live `Anchor → Clip 1 → Saved End-Frame → Clip 2` chain strip & NES Chiptune |
 | `ViralClipExtractorPanel.jsx` | **Viral Clips & Chapters (`v5.0`)** — Ollama hook scorer, `9:16` Blurred Pillars / Center-Crop preview theater, `CHAPTERS.txt` & `.zip` Drop Pack |
 | `GlobalDubbingPanel.jsx` | **Global Dubbing & Twin Lip-Sync (`v4.9`)** — 7-language Ollama + native `edge-tts` theater, per-language Dual-State RTX Neural Twin re-timing & 1-click Multilingual Premiere Publish (`v4.8`) |

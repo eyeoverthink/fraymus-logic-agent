@@ -313,6 +313,12 @@ export const api = {
   deleteReactionRender: (id) =>
     request(`/api/media/reaction/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.4.0 — Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator
+  getCtrLabContext: () => request("/api/media/ctr-lab/context"),
+  generateCtrAbPack: (payload) => request("/api/media/ctr-lab/generate", { method: "POST", body: payload }),
+  deleteCtrAbPack: (id) =>
+    request(`/api/media/ctr-lab/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

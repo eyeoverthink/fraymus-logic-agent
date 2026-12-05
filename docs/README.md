@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v5.1.0`) — Documentation Hub
+# FRAYMUS Logic Agent (`v5.4.0`) — Documentation Hub
 
-Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.1.0`)** — a 100% sovereign local AI filmmaking, digital-twin avatar, multi-language broadcast, 8-bit retro edutainment, and cryptographic multi-agent engineering workstation.
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.4.0`)** — a 100% sovereign local AI filmmaking, digital-twin avatar, multi-language broadcast, 8-bit retro edutainment, split-screen reaction, channel batch autopilot, CTR thumbnail A/B lab, and cryptographic multi-agent engineering workstation.
 
 ---
 
@@ -21,10 +21,13 @@ Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.1
 
 Every major release from `v1.0.0` through `v5.0.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
 
-### Flagship `v4.4.0` → `v5.1.0` Global Broadcast, 8-Bit Last-Frame Chain & Neural Twin Proofs
+### Flagship `v4.4.0` → `v5.4.0` Sovereign Content Factory, Broadcast & Neural Twin Proofs
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v5.4.0`** | **CTR Thumbnail A/B Lab & Hook Title Simulator** (`3× 1280×720` High-CTR Thumbnails `10.8% / 9.9% / 9.6%` + 5 Scored Titles + Live YouTube Desktop/Mobile Feed Preview + `1.34 MB` `.zip` in `0.6s`) | ![v5.4.0 CTR Thumbnail A/B Lab](screenshots/67-ctr-thumbnail-ab-lab-v54.png) |
+| **`v5.3.0`** | **Split-Screen Reaction, Explainer & Tutorial Studio** (`1280×720` Wireframe Stage · `9:16` RTX 8-Bit Explainer Left · Speech-Reactive Dual-State RTX Twin + Gold Halo Right · `-14.7 LUFS` in `28.8s`) | ![v5.3.0 Split-Screen Reaction](screenshots/66-split-screen-reaction-studio-v53.png) |
+| **`v5.2.0`** | **Faceless Channel Batch Factory & Content Calendar Autopilot** (`3`-Day Scheduled Drop · `UPLOAD_SCHEDULE.csv` · `-14.3/-15.2/-15.3 LUFS` · `2.36 MB` Channel Drop `.zip`) | ![v5.2.0 Channel Batch](screenshots/65-channel-batch-calendar-autopilot-v52.png) |
 | **`v5.1.0`** | **8-Bit Retro Game Edutainment Studio & Last-Frame Chain** (RTX SDXL Nearest-Neighbor 8-Bit Anchor + `ffmpeg -sseof -0.1` Saved End-Frame Chain + NES Chiptune + `-14.4 LUFS` + `11.50 MB` `.zip` in `39.6s`) | ![v5.1.0 8-Bit Explainer](screenshots/64-pixel-explainer-lastframe-chain-v51.png) |
 | **`v5.0.0`** | **Viral Clip Extractor & Chapter Splitter** (`3× 9:16` Blurred-Pillar Clips · `96/93/91` Hook Scores · `-14.1 LUFS` · `CHAPTERS.txt` · `6.52 MB` `.zip` in `6.8s`) | ![v5.0.0 Viral Clips](screenshots/63-viral-clip-extractor-chapters-v50.png) |
 | **`v4.9.0`** | **Neural Twin Multi-Language Lip-Sync Re-Timing** (`⚡⚡ Dual RTX` Talking + Idle/Blink + Gold Halo re-timed per language in ES & JP · `19.4s`) | ![v4.9.0 Neural Twin Lip-Sync](screenshots/62-neural-twin-multilang-lipsync-v49.png) |

@@ -65,6 +65,7 @@ import {
   deleteBroadcastRecording,
   deleteChannelBatch,
   deleteCinemaSequence,
+  deleteCtrAbPack,
   deleteDigitalTwin,
   deleteGlobalDubRun,
   deletePartsBuild,
@@ -84,6 +85,7 @@ import {
   generateAceStepMusic,
   generateAvatarPortrait,
   generateCharacterSheetCore,
+  generateCtrAbPackCore,
   generateFoleyPreviewCore,
   generateIdeaMatrixCore,
   generateLocationSheetCore,
@@ -95,6 +97,7 @@ import {
   getChannelBatchContext,
   getCinemaStudioContext,
   getCreatorDna,
+  getCtrLabContext,
   getDistributionContext,
   getGlobalDubbingContext,
   getPartsStudioContext,
@@ -483,7 +486,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.3.0",
+          version: "5.4.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1598,6 +1601,22 @@ export function createAppServer({
         if (method === "DELETE" && reactDelMatch) {
           const id = decodeURIComponent(reactDelMatch[1]);
           return sendJson(res, 200, deleteReactionRender(db, id));
+        }
+
+        // FRAYMUS v5.4.0 — Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator
+        if (method === "GET" && pathname === "/api/media/ctr-lab/context") {
+          const out = await getCtrLabContext(db, mediaDir);
+          return sendJson(res, 200, out);
+        }
+        if (method === "POST" && pathname === "/api/media/ctr-lab/generate") {
+          const body = await readJsonBody(req);
+          const out = await generateCtrAbPackCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const ctrDelMatch = pathname.match(/^\/api\/media\/ctr-lab\/([^/]+)$/);
+        if (method === "DELETE" && ctrDelMatch) {
+          const id = decodeURIComponent(ctrDelMatch[1]);
+          return sendJson(res, 200, deleteCtrAbPack(db, id));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

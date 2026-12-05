@@ -1,6 +1,6 @@
-# FRAYMUS Studio Operator's Guide (`v5.1.0`)
+# FRAYMUS Studio Operator's Guide (`v5.4.0`)
 
-This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v5.1.0`)** — from 8-bit retro game educational explainers with Last-Frame Chaining, viral `9:16` clip extraction, multi-language global dubbing, and local RTX neural digital twins to Ed25519-verified Logic Chain execution.
+This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v5.4.0`)** — covering all 24 sovereign Media & Design Studio workflows from CTR Thumbnail A/B Lab, Split-Screen Reaction Studio, Channel Batch Autopilot, and 8-Bit Last-Frame Chaining to Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
 
 ---
 
@@ -39,7 +39,15 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 
 ---
 
-## 2. 8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1`)
+## 2. CTR Thumbnail A/B Lab (`v5.4`), Split-Screen Reaction Studio (`v5.3`) & Channel Batch Autopilot (`v5.2`)
+
+- **CTR Thumbnail A/B Lab (`v5.4`)** (`/media` → `CTR Thumbnail A/B Lab (v5.4)`): Enter a video topic, choose a vault MP4 hero frame and Digital Twin reaction cutout, and click **`Generate 3 Thumbnail Variants + 5 Scored Titles (v5.4)`**. Live-test any of the 3 `1280×720` thumbnails (`Curiosity Gold`, `Cyan/Crimson Split`, `Arcade Neon Pop`) against any of the 5 scored viral titles inside the **YouTube Desktop & Mobile Home Feed A/B Simulator**, then copy winning metadata or download the Ed25519-sealed **CTR Launch Pack `.zip`**.
+- **Split-Screen Reaction Studio (`v5.3`)** (`/media` → `Split-Screen Reaction (v5.3)`): Pair any `9:16` Short or 8-Bit Explainer with your **Speech-Reactive Dual-State RTX Neural Twin** on a `1280×720` dark geometric wireframe stage (`Obsidian Cyber Grid`, `Emerald Tech`, `Tungsten Gold`) across 3 layouts (`Tutorial Wireframe`, `50/50 Duet`, `Center Spotlight`) with bold all-caps kinetic commentary captions at `-14 LUFS`.
+- **Channel Batch Autopilot (`v5.2`)** (`/media` → `Channel Batch Autopilot (v5.2)`): Select 1 to 7 fact-grounded 8-bit episodes, pick a cadence (`3-Day Sprint`, `5-Day Workweek`, `7-Day Full Drop`), optionally enable bonus multi-language auto-dubbing (`ES/FR/JP`), and batch-produce an entire week's channel drop with live SSE progress, **`UPLOAD_SCHEDULE.csv`**, and one **Channel Drop `.zip`**.
+
+---
+
+## 3. 8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1`)
 
 Located at **`/media` → `8-Bit Retro Explainer (v5.1)`**.
 

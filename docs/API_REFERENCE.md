@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v5.1.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v5.4.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,7 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "5.1.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "5.4.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
 | `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
@@ -17,7 +17,24 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 ---
 
-## 2. 8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1.0`)
+## 2. CTR Thumbnail A/B Lab (`v5.4.0`), Split-Screen Reaction (`v5.3.0`) & Channel Batch Autopilot (`v5.2.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/ctr-lab/context` | Returns `{ ollama_online, ollama_model, available_videos, digital_twins, packs }` |
+| `POST /api/media/ctr-lab/generate` | Body: `{ topic, channel_name, source_video_url, avatar_twin_id, offline_only }` → `201 { pack }` with 3 `1280×720` Thumbnail PNGs, 5 scored viral titles, GlyphSmith `fx_id` & `.zip` |
+| `DELETE /api/media/ctr-lab/:id` | Deletes a saved CTR A/B pack |
+| `GET /api/media/reaction/context` | Returns `{ layouts (3), themes (3), available_videos, digital_twins, renders }` |
+| `POST /api/media/reaction/render` | Body: `{ title, demo_video_url, commentary_script, layout_id, theme_id, avatar_twin_id, include_music_bed, offline_only }` → `201 { render }` (`1280×720` Wireframe Reaction MP4 with Dual-State RTX Twin + `-14 LUFS`) |
+| `DELETE /api/media/reaction/:id` | Deletes a saved Split-Screen Reaction render |
+| `GET /api/media/channel-batch/context` | Returns `{ ideas (10), palettes (4), cadences (3), batches }` |
+| `POST /api/media/channel-batch/run` | Body: `{ batch_id?, channel_name, idea_ids (1..7), cadence, duration_sec, aspect, palette_id, use_rtx_anchor, auto_dub_languages, offline_only }` → `201 { batch }` with Publishing Calendar, `UPLOAD_SCHEDULE.csv`, GlyphSmith `fx_id` & `.zip` |
+| `GET /api/media/channel-batch/:id/events` | Live SSE progress stream per scheduled episode |
+| `DELETE /api/media/channel-batch/:id` | Deletes a saved channel batch |
+
+---
+
+## 3. 8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |

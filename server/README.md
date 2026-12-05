@@ -28,6 +28,9 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.0
 
 | Module | Milestone | Responsibility |
 | :--- | :--- | :--- |
+| `thumbnailCtrLab.js` | `v5.4.0` | 3-variant `1280×720` High-CTR Thumbnail compositor (with circular Digital Twin cutout) + 5-title Ollama/heuristic CTR scorer + CTR Launch Pack `.zip` |
+| `splitScreenReactionStudio.js` | `v5.3.0` | `1280×720` Dark Wireframe Reaction & Tutorial Stage (3 layouts × 3 themes + Speech-Reactive Dual-State RTX Neural Twin + all-caps kinetic commentary + `-14 LUFS`) |
+| `channelBatchFactory.js` | `v5.2.0` | 1-click multi-episode Faceless Channel Batch queue with live SSE telemetry, Publishing Calendar, RFC-4180 `UPLOAD_SCHEDULE.csv`, optional auto-dubs & `.zip` |
 | `pixelExplainerStudio.js` | `v5.1.0` | 4-stage 8-bit Retro Game Edutainment Wizard (10-Idea Matrix, Accuracy Guardrails, 2s Beat Sheets, RTX SDXL Nearest-Neighbor 8-Bit Quantizer, `ffmpeg -sseof -0.1` Last-Frame Chaining, pure-Node NES Chiptune WAV & `.zip` Kit) |
 | `viralClipExtractor.js` | `v5.0.0` | Local Ollama hook scorer + FFmpeg `9:16` vertical auto-reframe (`blurred-pillars` / `center-crop`) + Hook Banner ASS + YouTube `CHAPTERS.txt` + `.zip` Drop Pack |
 | `globalDubbingStudio.js` | `v4.7` / `v4.9` | 7-language local Ollama translator + native `edge-tts` voices + Unicode/CJK/Devanagari captions + sidechain `-14 LUFS` mastering + per-language Dual-State RTX Neural Twin lip-sync re-timing + Global `.zip` |

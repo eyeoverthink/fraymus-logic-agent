@@ -25,6 +25,7 @@ import {
   Share2,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   Tv,
   Volume2,
   Wand2,
@@ -58,6 +59,7 @@ import ViralClipExtractorPanel from "@/components/media/ViralClipExtractorPanel"
 import PixelExplainerPanel from "@/components/media/PixelExplainerPanel";
 import ChannelBatchPanel from "@/components/media/ChannelBatchPanel";
 import SplitScreenReactionPanel from "@/components/media/SplitScreenReactionPanel";
+import ThumbnailCtrLabPanel from "@/components/media/ThumbnailCtrLabPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -370,7 +372,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v5.3
+              FORGE Pro Studio · v5.4
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -436,6 +438,9 @@ export default function MediaForgePage() {
           </TabsTrigger>
           <TabsTrigger value="reaction-studio" className="text-xs gap-1.5 font-semibold">
             <Columns2 className="w-3.5 h-3.5 text-fuchsia-500" /> Split-Screen Reaction (v5.3)
+          </TabsTrigger>
+          <TabsTrigger value="ctr-lab" className="text-xs gap-1.5 font-semibold">
+            <TrendingUp className="w-3.5 h-3.5 text-amber-500" /> CTR Thumbnail A/B Lab (v5.4)
           </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
@@ -522,6 +527,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SPLIT-SCREEN REACTION & TUTORIAL STUDIO (v5.3.0) */}
         <TabsContent value="reaction-studio" className="space-y-5">
           <SplitScreenReactionPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: SOVEREIGN CTR THUMBNAIL A/B LAB (v5.4.0) */}
+        <TabsContent value="ctr-lab" className="space-y-5">
+          <ThumbnailCtrLabPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

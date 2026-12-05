@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v5.1.0`) — Technical Architecture
+# FRAYMUS Logic Agent (`v5.4.0`) — Technical Architecture
 
 This document details the engineering patterns, storage schema, FFmpeg filtergraph invariants, local GPU/LLM orchestration, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v5.0.0`)**.
 
