@@ -43,6 +43,8 @@ import {
   BLENDER_SCENE_PRESETS,
   buildCantorArrangement,
   assembleCinemaCutCore,
+  auditPartsSpec,
+  buildBlenderByPartsCore,
   buildLiveBlenderAddonScript,
   buildPhoneCamMobileHtml,
   CAMERA_MOTIONS,
@@ -58,6 +60,7 @@ import {
   DEFAULT_RULES,
   deleteCinemaSequence,
   deleteDigitalTwin,
+  deletePartsBuild,
   deleteWorldBibleSheet,
   detectMediaCapabilities,
   draftStudioProjectCore,
@@ -67,8 +70,10 @@ import {
   generateAvatarPortrait,
   generateCharacterSheetCore,
   generateLocationSheetCore,
+  generateOrthoFlatSheetCore,
   getCinemaStudioContext,
   getCreatorDna,
+  getPartsStudioContext,
   getPhoneCamSession,
   hydrateProject,
   HYPERFRAMES_PRESETS,
@@ -91,6 +96,7 @@ import {
   renderWan22TalkingTwinMp4,
   replaceTwinStudioBackdrop,
   resetPhoneCamPose,
+  runBlindJudgeAuditCore,
   runForgePitchArena,
   runFraymusBandSession,
   runReaEvidenceTeardown,
@@ -141,6 +147,10 @@ const MIME_TYPES = {
   ".webm": "video/webm",
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+  ".blend": "application/octet-stream",
+  ".py": "text/x-python; charset=utf-8",
 };
 
 function sendJson(res, status, data) {
@@ -422,7 +432,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.6.0",
+          version: "3.7.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1214,6 +1224,46 @@ export function createAppServer({
         if (method === "DELETE" && cinemaDeleteMatch) {
           const seqId = decodeURIComponent(cinemaDeleteMatch[1]);
           return sendJson(res, 200, deleteCinemaSequence(db, seqId));
+        }
+
+        // Sovereign Blender-by-Parts x Interactive Three.js Web Showcase Studio (v3.7.0)
+        if (method === "GET" && pathname === "/api/media/parts/builds") {
+          return sendJson(res, 200, getPartsStudioContext(db));
+        }
+        if (method === "POST" && pathname === "/api/media/parts/ortho-sheet") {
+          const body = await readJsonBody(req);
+          const out = await generateOrthoFlatSheetCore(db, mediaDir, {
+            preset_id: body?.preset_id || "sovereign-turbofan-engine",
+            concept: body?.concept || "",
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, out);
+        }
+        if (method === "POST" && pathname === "/api/media/parts/audit") {
+          const body = await readJsonBody(req, 5_000_000);
+          const audit = auditPartsSpec(body?.parts_spec || body || {});
+          return sendJson(res, 200, audit);
+        }
+        if (method === "POST" && pathname === "/api/media/parts/build") {
+          const body = await readJsonBody(req, 5_000_000);
+          const build = buildBlenderByPartsCore(db, mediaDir, {
+            preset_id: body?.preset_id || "sovereign-turbofan-engine",
+            parts_spec: body?.parts_spec || null,
+            ortho_sheet_url: body?.ortho_sheet_url || "",
+            render_turntable: Boolean(body?.render_turntable),
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, { build });
+        }
+        if (method === "POST" && pathname === "/api/media/parts/judge") {
+          const body = await readJsonBody(req);
+          const out = await runBlindJudgeAuditCore(db, { build_id: body?.build_id || "" });
+          return sendJson(res, 200, out);
+        }
+        const partsDeleteMatch = pathname.match(/^\/api\/media\/parts\/builds\/([^/]+)$/);
+        if (method === "DELETE" && partsDeleteMatch) {
+          const id = decodeURIComponent(partsDeleteMatch[1]);
+          return sendJson(res, 200, deletePartsBuild(db, id));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

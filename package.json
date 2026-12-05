@@ -1,7 +1,7 @@
 {
   "name": "fraymus-logic-agent",
   "private": true,
-  "version": "3.6.0",
+  "version": "3.7.0",
   "license": "Apache-2.0",
   "type": "module",
   "description": "Standalone FRAYMUS / Chandra Logic Chain Agentic Engine with SQLite persistence, multi-stage JEV consensus, provider-agnostic AI, and @eyeoverthink/sva-gate cryptographic verification.",
@@ -43,6 +43,7 @@
     "sonner": "^2.0.1",
     "tailwind-merge": "^3.0.2",
     "tailwindcss-animate": "^1.0.7",
+    "three": "^0.187.0",
     "zod": "^3.24.2"
   },
   "devDependencies": {

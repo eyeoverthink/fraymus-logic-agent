@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.6.0");
+    assert.equal(health.data.version, "3.7.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.6.0");
+    assert.equal(exp.data.version, "3.7.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -656,6 +656,65 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     const cinDel = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}`, { method: "DELETE" });
     assert.equal(cinDel.status, 200);
     assert.equal(cinDel.data.deleted, true);
+
+    // v3.7.0: Sovereign Blender-by-Parts x Interactive Three.js Web Showcase
+    const partsCtx = await apiJson(srv.baseUrl, "/api/media/parts/builds");
+    assert.equal(partsCtx.status, 200);
+    assert.ok(Array.isArray(partsCtx.data.presets) && partsCtx.data.presets.length >= 3);
+
+    const ortho = await apiJson(srv.baseUrl, "/api/media/parts/ortho-sheet", {
+      method: "POST",
+      body: { preset_id: "sovereign-turbofan-engine", offline_only: true },
+    });
+    assert.equal(ortho.status, 201);
+    assert.ok(ortho.data.ortho_sheet_url.startsWith("/api/media-files/ortho_sheet_"));
+
+    const cleanAudit = await apiJson(srv.baseUrl, "/api/media/parts/audit", {
+      method: "POST",
+      body: { parts_spec: partsCtx.data.presets[0] },
+    });
+    assert.equal(cleanAudit.status, 200);
+    assert.equal(cleanAudit.data.ok, true);
+    assert.equal(cleanAudit.data.score, 100);
+    assert.ok(cleanAudit.data.total_part_instances >= 100);
+
+    // Verify Zero-LLM Arithmetic Inspector catches envelope breach & dangling parent!
+    const badAudit = await apiJson(srv.baseUrl, "/api/media/parts/audit", {
+      method: "POST",
+      body: {
+        parts_spec: {
+          sections: [
+            {
+              id: "bad_sec",
+              envelope: { min_x: -1, max_x: 1, max_r: 0.5 },
+              parts: [{ name: "oversized_ring", primitive: "torus", x: 0.9, radius: 0.8, length: 0.5, attaches_to: "ghost_parent" }],
+            },
+          ],
+        },
+      },
+    });
+    assert.equal(badAudit.status, 200);
+    assert.equal(badAudit.data.ok, false);
+    assert.ok(badAudit.data.error_count >= 2);
+
+    const pBuild = await apiJson(srv.baseUrl, "/api/media/parts/build", {
+      method: "POST",
+      body: { preset_id: "sovereign-turbofan-engine", ortho_sheet_url: ortho.data.ortho_sheet_url, offline_only: true },
+    });
+    assert.equal(pBuild.status, 201);
+    assert.ok(pBuild.data.build.standalone_html_url.startsWith("/api/media-files/"));
+    assert.ok(pBuild.data.build.script_url.endsWith(".py"));
+
+    const pJudge = await apiJson(srv.baseUrl, "/api/media/parts/judge", {
+      method: "POST",
+      body: { build_id: pBuild.data.build.id },
+    });
+    assert.equal(pJudge.status, 200);
+    assert.ok(Array.isArray(pJudge.data.blind_judge.three_tells) && pJudge.data.blind_judge.three_tells.length >= 3);
+
+    const pDel = await apiJson(srv.baseUrl, `/api/media/parts/builds/${pBuild.data.build.id}`, { method: "DELETE" });
+    assert.equal(pDel.status, 200);
+    assert.equal(pDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

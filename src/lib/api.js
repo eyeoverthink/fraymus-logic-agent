@@ -227,6 +227,14 @@ export const api = {
   verifyCinemaProvenance: (sequenceId) =>
     request(`/api/media/cinema/sequences/${encodeURIComponent(sequenceId)}/verify`, { method: "POST" }),
 
+  // Sovereign Blender-by-Parts x Interactive Three.js Web Showcase (v3.7.0)
+  listPartsBuilds: () => request("/api/media/parts/builds"),
+  generateOrthoFlatSheet: (payload) => request("/api/media/parts/ortho-sheet", { method: "POST", body: payload }),
+  auditPartsSpec: (parts_spec) => request("/api/media/parts/audit", { method: "POST", body: { parts_spec } }),
+  buildBlenderByParts: (payload) => request("/api/media/parts/build", { method: "POST", body: payload }),
+  runBlindPartsJudge: (build_id) => request("/api/media/parts/judge", { method: "POST", body: { build_id } }),
+  deletePartsBuild: (id) => request(`/api/media/parts/builds/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
