@@ -16,7 +16,9 @@ import {
   Sparkles,
   Subtitles,
   Trash2,
+  UserCheck,
   Volume2,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -53,6 +55,7 @@ export default function GlobalDubbingPanel() {
   const [ollamaOnline, setOllamaOnline] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("");
   const [videos, setVideos] = useState([]);
+  const [twins, setTwins] = useState([]);
   const [runs, setRuns] = useState([]);
   const [activeRun, setActiveRun] = useState(null);
 
@@ -64,6 +67,9 @@ export default function GlobalDubbingPanel() {
   const [voiceGender, setVoiceGender] = useState("male");
   const [burnSubtitles, setBurnSubtitles] = useState(true);
   const [includeMusicBed, setIncludeMusicBed] = useState(true);
+  const [includeNeuralTwinPip, setIncludeNeuralTwinPip] = useState(true);
+  const [avatarTwinId, setAvatarTwinId] = useState("");
+  const [pipPosition, setPipPosition] = useState("bottom-right");
 
   useEffect(() => {
     let active = true;
@@ -77,6 +83,13 @@ export default function GlobalDubbingPanel() {
         const vids = res.available_videos || [];
         setVideos(vids);
         setSourceVideoUrl((prev) => prev || pickDefaultVideo(vids));
+        const dTwins = res.digital_twins || [];
+        setTwins(dTwins);
+        const bestTwin =
+          dTwins.find((t) => t.neural_loop_url && t.neural_idle_url) ||
+          dTwins.find((t) => t.neural_loop_url) ||
+          dTwins[0];
+        if (bestTwin) setAvatarTwinId((prev) => prev || bestTwin.id);
         const savedRuns = res.runs || [];
         setRuns(savedRuns);
         if (savedRuns.length > 0) setActiveRun(savedRuns[0]);
@@ -115,6 +128,9 @@ export default function GlobalDubbingPanel() {
         voice_gender: voiceGender,
         burn_subtitles: burnSubtitles,
         include_music_bed: includeMusicBed,
+        include_neural_twin_pip: includeNeuralTwinPip,
+        avatar_twin_id: avatarTwinId,
+        pip_position: pipPosition,
       });
       const run = res.run;
       setActiveRun(run);
@@ -311,6 +327,51 @@ export default function GlobalDubbingPanel() {
             </div>
           </div>
 
+          {/* v4.9.0 Speech-Reactive Neural Twin Multi-Language Lip-Sync Re-Timing */}
+          <div className="rounded-lg border border-amber-500/35 bg-amber-500/5 p-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-foreground">
+              <input
+                type="checkbox"
+                checked={includeNeuralTwinPip}
+                onChange={(e) => setIncludeNeuralTwinPip(e.target.checked)}
+                className="accent-amber-500"
+              />
+              <Zap className="w-3.5 h-3.5 text-amber-500" />
+              <span>Re-Time Speech-Reactive RTX Neural Twin PiP per Language (v4.9)</span>
+              <Badge
+                variant="outline"
+                className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40"
+              >
+                Talking + Idle/Blink + Gold Halo
+              </Badge>
+            </label>
+
+            {includeNeuralTwinPip && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <UserCheck className="w-3.5 h-3.5 text-amber-500" />
+                <select
+                  value={avatarTwinId}
+                  onChange={(e) => setAvatarTwinId(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground"
+                >
+                  {twins.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} {t.neural_loop_url && t.neural_idle_url ? "(⚡⚡ Dual RTX Cached)" : t.neural_loop_url ? "(⚡ RTX Cached)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={pipPosition}
+                  onChange={(e) => setPipPosition(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs font-mono text-foreground"
+                >
+                  <option value="bottom-right">Bottom-Right Corner</option>
+                  <option value="bottom-left">Bottom-Left Corner</option>
+                </select>
+              </div>
+            )}
+          </div>
+
           {/* Controls + Launch CTA */}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
             <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -489,6 +550,11 @@ export default function GlobalDubbingPanel() {
                         <span className="px-1.5 py-0.5 rounded bg-muted">{rel.voice}</span>
                         <span className="px-1.5 py-0.5 rounded bg-muted">{rel.translator}</span>
                         <span>{rel.duration_sec}s</span>
+                        {rel.neural_twin_retime && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40">
+                            ⚡⚡ Twin Re-Timed ({rel.neural_twin_retime.speech_spans} spans)
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-foreground/90 leading-relaxed bg-muted/35 rounded-md p-2 border border-border/60">
                         {rel.translated_script}

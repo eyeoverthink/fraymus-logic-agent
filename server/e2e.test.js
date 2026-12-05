@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "4.8.0");
+    assert.equal(health.data.version, "4.9.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "4.8.0");
+    assert.equal(exp.data.version, "4.9.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1032,12 +1032,24 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
         target_languages: ["es", "fr"],
         burn_subtitles: true,
         include_music_bed: true,
+        include_neural_twin_pip: true,
+        avatar_twin_id: twinSave.data.twin.id,
+        pip_position: "bottom-right",
         offline_only: true,
       },
     });
     assert.equal(dubRun.status, 201);
     assert.equal(dubRun.data.run.releases.length, 2);
-    assert.ok(dubRun.data.run.releases.every((r) => r.video_url.endsWith(".mp4") && r.srt_url.endsWith(".srt")));
+    assert.equal(dubRun.data.run.include_neural_twin_pip, true);
+    assert.ok(
+      dubRun.data.run.releases.every(
+        (r) =>
+          r.video_url.endsWith(".mp4") &&
+          r.srt_url.endsWith(".srt") &&
+          r.neural_twin_retime?.dual_state === true &&
+          r.neural_twin_retime?.speech_spans >= 1
+      )
+    );
     assert.ok(dubRun.data.run.zip_url.endsWith(".zip"));
     assert.ok(dubRun.data.run.fx_id);
 

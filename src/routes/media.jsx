@@ -362,7 +362,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v4.8
+              FORGE Pro Studio · v4.9
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -415,7 +415,7 @@ export default function MediaForgePage() {
             <Radio className="w-3.5 h-3.5 text-rose-500" /> Live Virtual Switcher (v4.3)
           </TabsTrigger>
           <TabsTrigger value="global-dubbing" className="text-xs gap-1.5 font-semibold">
-            <Globe className="w-3.5 h-3.5 text-emerald-500" /> Global Auto-Dubbing (v4.7)
+            <Globe className="w-3.5 h-3.5 text-emerald-500" /> Global Dubbing &amp; Twin Lip-Sync (v4.9)
           </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio

@@ -11,6 +11,12 @@ import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  buildCircularAlphaPipAssets,
+  buildSpeechActivityExpression,
+  generateTwinNeuralLoopCore,
+  listDigitalTwins,
+} from "./avatarEngine.js";
 import { runFraymusBandSession } from "./fraymusBand.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
@@ -262,18 +268,21 @@ export function deleteGlobalDubRun(db, id) {
 export async function getGlobalDubbingContext(db, mediaDir) {
   const ollama = await detectLocalOllamaTranslator();
   const videos = listAvailableBackdropVideos(mediaDir);
+  const twins = listDigitalTwins(db, mediaDir);
   return {
     languages: DUB_LANGUAGES,
     ollama_online: ollama.online,
     ollama_model: ollama.model,
     available_videos: videos,
+    digital_twins: twins,
     runs: listGlobalDubRuns(db),
   };
 }
 
 /**
  * Translates, synthesizes native neural voiceovers, burns localized captions, masters to -14 LUFS
- * with sidechain-ducked music bed, re-muxes onto the target video, and packages a 1-Click Global Release .zip!
+ * with sidechain-ducked music bed, optionally re-times the Speech-Reactive Dual-State RTX Neural Twin PiP
+ * onto each language's exact WordBoundary speech spans (v4.9.0), and packages a 1-Click Global Release .zip!
  */
 export async function dubVideoMultiLanguageCore(
   db,
@@ -287,6 +296,9 @@ export async function dubVideoMultiLanguageCore(
     burn_subtitles = true,
     include_music_bed = true,
     band_lesson = "laid-back",
+    include_neural_twin_pip = false,
+    avatar_twin_id = "",
+    pip_position = "bottom-right", // "bottom-right" | "bottom-left"
     offline_only = false,
   } = {}
 ) {
@@ -349,6 +361,44 @@ export async function dubVideoMultiLanguageCore(
   if (include_music_bed) {
     const jam = runFraymusBandSession(mediaDir, { lesson_id: band_lesson, bars: 12 });
     musicPath = jam.wav_path;
+  }
+
+  // Optional v4.9.0: Speech-Reactive Dual-State RTX Neural Twin PiP (cached Talking + Idle/Blink + Gold Halo)
+  let neuralTwin = null;
+  let neuralLoopPath = "";
+  let neuralIdlePath = "";
+  let neuralLoopDur = 4.0;
+  let neuralIdleDur = 4.0;
+  let neuralPipAssets = null;
+  if (include_neural_twin_pip) {
+    const twins = listDigitalTwins(db, mediaDir);
+    neuralTwin =
+      (avatar_twin_id && twins.find((t) => t.id === avatar_twin_id)) ||
+      twins.find((t) => t.neural_loop_url && t.neural_idle_url) ||
+      twins.find((t) => t.neural_loop_url) ||
+      twins[0] ||
+      null;
+    if (neuralTwin) {
+      const nRes = await generateTwinNeuralLoopCore(db, mediaDir, {
+        twin_id: neuralTwin.id,
+        state: "both",
+        offline_only: offline_only || process.env.NODE_ENV === "test",
+      });
+      if (nRes?.neural_loop_path && fs.existsSync(nRes.neural_loop_path)) {
+        neuralLoopPath = nRes.neural_loop_path;
+        neuralLoopDur = Math.max(0.5, Number(ffprobeVideo(neuralLoopPath)?.format?.duration) || 4.0);
+        if (nRes.neural_idle_path && fs.existsSync(nRes.neural_idle_path)) {
+          neuralIdlePath = nRes.neural_idle_path;
+          neuralIdleDur = Math.max(0.5, Number(ffprobeVideo(neuralIdlePath)?.format?.duration) || 4.0);
+        }
+        const pipSize = Math.max(160, Math.round(Math.min(outW, outH) * 0.28) & ~1);
+        neuralPipAssets = buildCircularAlphaPipAssets(mediaDir, {
+          size: pipSize,
+          accentRgb: [0, 243, 255],
+          activeRgb: [255, 184, 0],
+        });
+      }
+    }
   }
 
   const dubbedReleases = [];
@@ -428,35 +478,119 @@ export async function dubVideoMultiLanguageCore(
         fs.writeFileSync(assPath, assBody, "utf8");
       }
 
-      // Mux dubbed audio (+ sidechain-ducked music bed) onto video with finite loopCount
+      // Mux dubbed audio (+ sidechain-ducked music bed + optional v4.9.0 per-language Speech-Reactive Neural Twin PiP)
       const dubMp4File = `${runId}_${lang.code}_dubbed_master.mp4`;
       const dubMp4Path = path.join(mediaDir, dubMp4File);
       const needLoop = targetDur > srcDur + 0.25;
       const vLoops = needLoop ? Math.min(20, Math.ceil(targetDur / srcDur)) : 0;
       const vInputArgs = needLoop ? ["-stream_loop", String(vLoops), "-i", srcPath] : ["-i", srcPath];
 
-      const vFilter = assPath
-        ? `[0:v]ass='${escapeFfmpegSubPath(assPath)}',format=yuv420p[vout]`
-        : `[0:v]format=yuv420p[vout]`;
-
       const ffArgs = ["-y", ...vInputArgs, "-i", voPath];
+      let nextIdx = 2;
       let aFilter = "";
 
       if (musicPath && fs.existsSync(musicPath)) {
         // Dedicated deadlock-free sidechain input (pass voPath twice)
+        const voScIdx = nextIdx++;
+        const musIdx = nextIdx++;
         ffArgs.push("-i", voPath, "-i", musicPath);
         const durStr = targetDur.toFixed(2);
         const fadeStart = Math.max(0.5, targetDur - 0.6).toFixed(2);
         aFilter = [
           `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,apad=whole_dur=${durStr},atrim=0:${durStr},asetpts=PTS-STARTPTS[vo_m]`,
-          `[2:a]aformat=sample_rates=48000:channel_layouts=stereo,apad=whole_dur=${durStr},atrim=0:${durStr},asetpts=PTS-STARTPTS[vo_sc]`,
-          `[3:a]aformat=sample_rates=48000:channel_layouts=stereo,aloop=loop=-1:size=2000000000,atrim=0:${durStr},asetpts=PTS-STARTPTS,volume=-13dB,afade=t=in:st=0:d=0.3,afade=t=out:st=${fadeStart}:d=0.55[mus_b]`,
+          `[${voScIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,apad=whole_dur=${durStr},atrim=0:${durStr},asetpts=PTS-STARTPTS[vo_sc]`,
+          `[${musIdx}:a]aformat=sample_rates=48000:channel_layouts=stereo,aloop=loop=-1:size=2000000000,atrim=0:${durStr},asetpts=PTS-STARTPTS,volume=-13dB,afade=t=in:st=0:d=0.3,afade=t=out:st=${fadeStart}:d=0.55[mus_b]`,
           `[mus_b][vo_sc]sidechaincompress=threshold=0.04:ratio=6:attack=20:release=300:makeup=1[mus_d]`,
           `[vo_m][mus_d]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,loudnorm=I=-14:TP=-1.5:LRA=9[aout]`,
         ].join(";");
       } else {
         aFilter = `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=9[aout]`;
       }
+
+      // Build video filtergraph (with optional v4.9.0 per-language Dual-State RTX Neural Twin PiP)
+      const vFilterParts = [];
+      let prevV = "[0:v]";
+      let neuralTwinRetime = null;
+
+      if (neuralLoopPath && neuralPipAssets) {
+        const talkLoops = Math.min(25, Math.ceil(targetDur / neuralLoopDur));
+        const talkIdx = nextIdx++;
+        ffArgs.push("-stream_loop", String(talkLoops), "-i", neuralLoopPath);
+
+        const hasDual = Boolean(neuralIdlePath && fs.existsSync(neuralIdlePath));
+        let idleIdx = -1;
+        if (hasDual) {
+          const idleLoops = Math.min(25, Math.ceil(targetDur / neuralIdleDur));
+          idleIdx = nextIdx++;
+          ffArgs.push("-stream_loop", String(idleLoops), "-i", neuralIdlePath);
+        }
+
+        const maskIdx = nextIdx++;
+        ffArgs.push("-loop", "1", "-i", neuralPipAssets.maskPath);
+        const ringIdx = nextIdx++;
+        ffArgs.push("-loop", "1", "-i", neuralPipAssets.ringPath);
+
+        let activeRingIdx = -1;
+        let speechActivity = null;
+        if (hasDual) {
+          activeRingIdx = nextIdx++;
+          ffArgs.push("-loop", "1", "-i", neuralPipAssets.activeRingPath);
+          speechActivity = buildSpeechActivityExpression(timings, { durationSec: targetDur });
+        }
+
+        const padX = Math.round(outW * 0.038);
+        const padY = Math.round(outH * 0.05);
+        const ovX = pip_position === "bottom-left" ? `${padX}` : `main_w-overlay_w-${padX}`;
+        const ovY = `main_h-overlay_h-${padY}`;
+        const s = neuralPipAssets.size;
+
+        if (hasDual && speechActivity) {
+          const en = speechActivity.expr;
+          vFilterParts.push(
+            `[${idleIdx}:v]fps=30,scale=${s}:${s}:force_original_aspect_ratio=increase,crop=${s}:${s},format=rgba[npip_idle]`
+          );
+          vFilterParts.push(
+            `[${talkIdx}:v]fps=30,scale=${s}:${s}:force_original_aspect_ratio=increase,crop=${s}:${s},format=rgba[npip_talk]`
+          );
+          vFilterParts.push(`[npip_idle][npip_talk]overlay=0:0:enable='${en}':shortest=1[npip_sq]`);
+          vFilterParts.push(`[${maskIdx}:v]format=gray[npip_m]`);
+          vFilterParts.push(`[npip_sq][npip_m]alphamerge[npip_cut]`);
+          vFilterParts.push(`[npip_cut][${ringIdx}:v]overlay=0:0:shortest=1[npip_ringed]`);
+          vFilterParts.push(`[npip_ringed][${activeRingIdx}:v]overlay=0:0:enable='${en}':shortest=1[pip_rgba]`);
+          vFilterParts.push(`${prevV}[pip_rgba]overlay=${ovX}:${ovY}:shortest=1[vpip]`);
+          prevV = "[vpip]";
+          neuralTwinRetime = {
+            twin_id: neuralTwin?.id || "",
+            twin_name: neuralTwin?.name || "Neural Twin",
+            dual_state: true,
+            speech_spans: speechActivity.span_count,
+            pip_position,
+          };
+        } else {
+          vFilterParts.push(
+            `[${talkIdx}:v]fps=30,scale=${s}:${s}:force_original_aspect_ratio=increase,crop=${s}:${s},format=rgba[npip_sq]`
+          );
+          vFilterParts.push(`[${maskIdx}:v]format=gray[npip_m]`);
+          vFilterParts.push(`[npip_sq][npip_m]alphamerge[npip_cut]`);
+          vFilterParts.push(`[npip_cut][${ringIdx}:v]overlay=0:0:shortest=1[pip_rgba]`);
+          vFilterParts.push(`${prevV}[pip_rgba]overlay=${ovX}:${ovY}:shortest=1[vpip]`);
+          prevV = "[vpip]";
+          neuralTwinRetime = {
+            twin_id: neuralTwin?.id || "",
+            twin_name: neuralTwin?.name || "Neural Twin",
+            dual_state: false,
+            speech_spans: 0,
+            pip_position,
+          };
+        }
+      }
+
+      if (assPath) {
+        vFilterParts.push(`${prevV}ass='${escapeFfmpegSubPath(assPath)}',format=yuv420p[vout]`);
+      } else {
+        vFilterParts.push(`${prevV}format=yuv420p[vout]`);
+      }
+      const vFilter = vFilterParts.join(";");
 
       execFileSync(
         "ffmpeg",
@@ -512,6 +646,7 @@ export async function dubVideoMultiLanguageCore(
         measured_lufs: ebu?.integrated_lufs ?? -14,
         bytes: mp4Buf.length,
         sha256,
+        neural_twin_retime: neuralTwinRetime,
         render_ms: Date.now() - lStart,
       };
       dubbedReleases.push(item);
@@ -560,6 +695,8 @@ export async function dubVideoMultiLanguageCore(
     source_script,
     voice_gender,
     burn_subtitles: Boolean(burn_subtitles),
+    include_neural_twin_pip: Boolean(neuralLoopPath),
+    neural_twin_name: neuralTwin?.name || "",
     language_count: dubbedReleases.length,
     releases: dubbedReleases,
     zip_url: `/api/media-files/${zipFile}`,

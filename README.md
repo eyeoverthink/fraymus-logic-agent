@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v4.8.0`)
+# FRAYMUS Logic Agent (`v4.9.0`)
 
-[![Release: v4.8.0](https://img.shields.io/badge/release-v4.8.0-10b981.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v4.9.0](https://img.shields.io/badge/release-v4.9.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -11,10 +11,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v4.8.0` Different
+## What Makes FRAYMUS `v4.9.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Neural Twin Multi-Language Lip-Sync Re-Timing (`v4.9.0`)** | Automatically re-drives your cached **Speech-Reactive Dual-State RTX `Wan 2.2 TI2V 5B` Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo)** onto **each dubbed language's exact `edge-tts` WordBoundary speech spans (`between(t,s,e)`)** — so your stylized digital twin talks in sync in Spanish, French, Japanese, German, Portuguese, Italian, and Hindi with zero extra GPU render wait (`19.4s` for 2 languages live)! |
 | **Multilingual Sovereign Premiere Screening Rooms (`/premiere/:slug` Language Switcher + WebVTT CC, `v4.8.0`)** | 1-Click publishes any Global Auto-Dubbing Pack straight into a zero-login **Multilingual Client Screening Room (`/premiere/:slug`)** with an interactive **In-Player Language Switcher (`ES / FR / JP / DE / BR / IT / IN / Original`)** that preserves playback position mid-sentence, auto-generated **WebVTT (`.vtt`) + `.srt` captions** with live **`CC ON/OFF` toggle**, localized transcript & downloads, and **offline `10/10` SHA-256 + Ed25519 + GlyphSmith verification** across every language deliverable! |
 | **1-Click Sovereign Multi-Language Auto-Dubbing & Global Release Studio (`v4.7.0`)** | Translates any video script locally via **Ollama (`llama3.1:8b` / `qwen3:8b` / `hermes3:8b`)** across **7 global languages** (`ES`, `FR`, `JP`, `DE`, `BR`, `IT`, `IN`), synthesizes **native-speaker Microsoft Neural voices (`edge-tts`)** with exact WordBoundary timings, burns **Unicode/CJK/Devanagari-safe ASS captions** + exports downloadable `.srt` subtitles, mixes a **sidechain-ducked broadcast music bed (`-14 LUFS` EBU R128)** onto any vault MP4, seals with **GlyphSmith Ed25519**, and packages every localized `.mp4` + `.srt` + `TRANSLATED_SCRIPTS.md` + `GLOBAL_DUB_MANIFEST.json` into a 1-click **Global Release `.zip` Kit** (`35.3s` for 3 full languages live)! |
 | **Speech-Reactive Dual-State RTX Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo, `v4.6.0`)** | Generates & caches **two seamless RTX `Wan 2.2 TI2V 5B` states (`⚡⚡ Dual`)** per Digital Twin — **Active Talking** + **Calm Closed-Mouth Idle/Blink** — compiles exact voiceover word timings into FFmpeg `between(t,s,e)` speech spans so your twin **talks with a luminous gold speaking halo ring while you speak and shifts to calm blinking in a cyan ring during pauses**, PLUS auto-routes your moving neural twin to **`CAM 2`** in Live Virtual Switcher and adds 1-click **Neural Twin PiP** to Autonomous Film Director! |
@@ -70,7 +71,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Multilingual Sovereign Premiere Screening Room (`/premiere/:slug` Language Switcher + WebVTT CC, `v4.8.0`)
+### 1. Neural Twin Multi-Language Lip-Sync Re-Timing (`v4.9.0`)
+
+#### Dual-State RTX Neural Twin (`⚡⚡ Dual RTX Cached` · `Talking` + `Idle/Blink` + Gold Speaking Halo) Re-Timed per Language (`ES` `-14.4 LUFS` + `JP` `-14.7 LUFS` in `19.4s` · `17.56 MB` `.zip`)
+![Neural Twin Multi-Language Lip-Sync Re-Timing v4.9.0](docs/screenshots/62-neural-twin-multilang-lipsync-v49.png)
+
+---
+
+### 2. Multilingual Sovereign Premiere Screening Room (`/premiere/:slug` Language Switcher + WebVTT CC, `v4.8.0`)
 
 #### Zero-Login Multilingual Theater (`🌐 3 LANGUAGES READY` · `ES / FR / JP / Original` · Live Japanese `CC ON · WebVTT` · `10/10` SHA-256 + Ed25519 + GlyphSmith Verified · `38.86 MB` Release Kit `.zip`)
 ![Multilingual Sovereign Premiere Screening Room v4.8.0](docs/screenshots/61-multilingual-premiere-screening-room-v48.png)
@@ -282,7 +290,7 @@ node scripts/dev.js
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`4.8.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`4.9.0`), active provider, and SVA-Gate `fx_id` |
 | `GET /api/media/dubbing/context` | Load 7 target dubbing languages, live local Ollama translator status, vault MP4s & saved Global Dub Packs |
 | `POST /api/media/dubbing/run` | Translate locally via Ollama, synthesize native neural voices + `.srt` + Unicode burned ASS captions, master `-14 LUFS` MP4s & build 1-click Global Release `.zip` |
 | `DELETE /api/media/dubbing/:id` | Delete a saved Global Multi-Language Dub Pack |
