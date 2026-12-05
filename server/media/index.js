@@ -29,6 +29,7 @@ export * from "./autonomousFilmAgent.js";
 export * from "./premierePortal.js";
 export * from "./audioMastering.js";
 export * from "./virtualBroadcastSwitcher.js";
+export * from "./globalDubbingStudio.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

@@ -64,11 +64,13 @@ import {
   deleteBroadcastRecording,
   deleteCinemaSequence,
   deleteDigitalTwin,
+  deleteGlobalDubRun,
   deletePartsBuild,
   deletePremierePortal,
   deleteWorldBibleSheet,
   detectMediaCapabilities,
   draftStudioProjectCore,
+  dubVideoMultiLanguageCore,
   exportShapedAlphaVideo,
   exportSocialMultiPackCore,
   filmPartsBuildInBlenderCore,
@@ -86,6 +88,7 @@ import {
   getCinemaStudioContext,
   getCreatorDna,
   getDistributionContext,
+  getGlobalDubbingContext,
   getPartsStudioContext,
   getPhoneCamSession,
   getPremierePortalBySlug,
@@ -461,7 +464,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "4.6.0",
+          version: "4.7.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1470,6 +1473,22 @@ export function createAppServer({
         if (method === "DELETE" && bcastDelMatch) {
           const id = decodeURIComponent(bcastDelMatch[1]);
           return sendJson(res, 200, deleteBroadcastRecording(db, id));
+        }
+
+        // FRAYMUS v4.7.0 — 1-Click Sovereign Multi-Language Auto-Dubbing & Global Release Studio
+        if (method === "GET" && pathname === "/api/media/dubbing/context") {
+          const out = await getGlobalDubbingContext(db, mediaDir);
+          return sendJson(res, 200, out);
+        }
+        if (method === "POST" && pathname === "/api/media/dubbing/run") {
+          const body = await readJsonBody(req);
+          const out = await dubVideoMultiLanguageCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const dubDelMatch = pathname.match(/^\/api\/media\/dubbing\/([^/]+)$/);
+        if (method === "DELETE" && dubDelMatch) {
+          const id = decodeURIComponent(dubDelMatch[1]);
+          return sendJson(res, 200, deleteGlobalDubRun(db, id));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

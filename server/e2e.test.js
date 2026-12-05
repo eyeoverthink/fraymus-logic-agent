@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "4.6.0");
+    assert.equal(health.data.version, "4.7.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "4.6.0");
+    assert.equal(exp.data.version, "4.7.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1018,6 +1018,42 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     const swCtx2 = await apiJson(srv.baseUrl, "/api/media/switcher/context");
     assert.equal(swCtx2.status, 200);
     assert.equal(swCtx2.data.neural_twin_loop_url, nLoop1.data.neural_loop_url);
+
+    // v4.7.0: 1-Click Sovereign Multi-Language Auto-Dubbing & Global Release Studio
+    const dubCtx = await apiJson(srv.baseUrl, "/api/media/dubbing/context");
+    assert.equal(dubCtx.status, 200);
+    assert.equal(dubCtx.data.languages.length, 7);
+
+    const dubRun = await apiJson(srv.baseUrl, "/api/media/dubbing/run", {
+      method: "POST",
+      body: {
+        title: "E2E Sovereign Global Dub Pack",
+        source_video_url: brollRes.data.broll.video_url,
+        target_languages: ["es", "fr"],
+        burn_subtitles: true,
+        include_music_bed: true,
+        offline_only: true,
+      },
+    });
+    assert.equal(dubRun.status, 201);
+    assert.equal(dubRun.data.run.releases.length, 2);
+    assert.ok(dubRun.data.run.releases.every((r) => r.video_url.endsWith(".mp4") && r.srt_url.endsWith(".srt")));
+    assert.ok(dubRun.data.run.zip_url.endsWith(".zip"));
+    assert.ok(dubRun.data.run.fx_id);
+
+    const dubZipRes = await fetch(`${srv.baseUrl}${dubRun.data.run.zip_url}`);
+    assert.equal(dubZipRes.status, 200);
+    const dubZipBytes = new Uint8Array(await dubZipRes.arrayBuffer());
+    assert.equal(dubZipBytes[0], 0x50); // P
+    assert.equal(dubZipBytes[1], 0x4b); // K
+    assert.equal(dubZipBytes[2], 0x03);
+    assert.equal(dubZipBytes[3], 0x04);
+
+    const dubDel = await apiJson(srv.baseUrl, `/api/media/dubbing/${dubRun.data.run.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(dubDel.status, 200);
+    assert.equal(dubDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

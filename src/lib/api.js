@@ -281,6 +281,12 @@ export const api = {
   deleteBroadcastRecording: (id) =>
     request(`/api/media/switcher/recordings/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v4.7.0 — 1-Click Sovereign Multi-Language Auto-Dubbing & Global Release Studio
+  getGlobalDubbingContext: () => request("/api/media/dubbing/context"),
+  runGlobalDubbing: (payload) => request("/api/media/dubbing/run", { method: "POST", body: payload }),
+  deleteGlobalDubRun: (id) =>
+    request(`/api/media/dubbing/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
