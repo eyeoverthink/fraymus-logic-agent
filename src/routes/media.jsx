@@ -18,6 +18,7 @@ import {
   ScanSearch,
   ShieldCheck,
   Sparkles,
+  Tv,
   Volume2,
   Wand2,
 } from "lucide-react";
@@ -40,6 +41,7 @@ import BlenderPrevizPanel from "@/components/media/BlenderPrevizPanel";
 import WorldBiblePanel from "@/components/media/WorldBiblePanel";
 import CinemaSequencerPanel from "@/components/media/CinemaSequencerPanel";
 import BlenderByPartsPanel from "@/components/media/BlenderByPartsPanel";
+import ShowrunnerStudioPanel from "@/components/media/ShowrunnerStudioPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -352,7 +354,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v3.7
+              FORGE Pro Studio · v3.8
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -419,6 +421,9 @@ export default function MediaForgePage() {
           <TabsTrigger value="parts3d" className="text-xs gap-1.5">
             <Cuboid className="w-3.5 h-3.5" /> 3D Parts → Three.js
           </TabsTrigger>
+          <TabsTrigger value="showrunner" className="text-xs gap-1.5">
+            <Tv className="w-3.5 h-3.5" /> Showrunner &amp; VFX
+          </TabsTrigger>
           <TabsTrigger value="kits" className="text-xs gap-1.5">
             <Wand2 className="w-3.5 h-3.5" /> Media Kits
           </TabsTrigger>
@@ -459,6 +464,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: BLENDER-BY-PARTS x THREE.JS SHOWCASE (v3.7.0) */}
         <TabsContent value="parts3d" className="space-y-5">
           <BlenderByPartsPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: SHOWRUNNER, STYLE DNA & GREEN-SCREEN AVATAR VFX (v3.8.0) */}
+        <TabsContent value="showrunner" className="space-y-5">
+          <ShowrunnerStudioPanel />
         </TabsContent>
 
         {/* ================================================= TAB: FORGE PITCH ARENA & CREATOR DNA */}

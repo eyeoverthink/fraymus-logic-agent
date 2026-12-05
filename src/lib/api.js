@@ -235,6 +235,13 @@ export const api = {
   runBlindPartsJudge: (build_id) => request("/api/media/parts/judge", { method: "POST", body: { build_id } }),
   deletePartsBuild: (id) => request(`/api/media/parts/builds/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // Sovereign Showrunner, Master Style DNA & Green-Screen Video Avatar Studio (v3.8.0)
+  getShowrunnerContext: () => request("/api/media/showrunner/context"),
+  synthesizeStyleDna: (payload) => request("/api/media/showrunner/style", { method: "POST", body: payload }),
+  produceDialogueEpisode: (payload) => request("/api/media/showrunner/episode", { method: "POST", body: payload }),
+  renderGreenScreenComposite: (payload) =>
+    request("/api/media/avatar/green-composite", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

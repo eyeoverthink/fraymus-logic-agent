@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.7.0");
+    assert.equal(health.data.version, "3.8.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.7.0");
+    assert.equal(exp.data.version, "3.8.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -715,6 +715,46 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     const pDel = await apiJson(srv.baseUrl, `/api/media/parts/builds/${pBuild.data.build.id}`, { method: "DELETE" });
     assert.equal(pDel.status, 200);
     assert.equal(pDel.data.deleted, true);
+
+    // v3.8.0: Sovereign Showrunner, Master Style DNA, Multi-Character Dialogue Episode & Green-Screen Video Composite
+    const srCtx = await apiJson(srv.baseUrl, "/api/media/showrunner/context");
+    assert.equal(srCtx.status, 200);
+    assert.ok(Array.isArray(srCtx.data.style_bibles) && srCtx.data.style_bibles.length >= 5);
+    assert.ok(Array.isArray(srCtx.data.finish_filters) && srCtx.data.finish_filters.length >= 5);
+
+    const newStyle = await apiJson(srv.baseUrl, "/api/media/showrunner/style", {
+      method: "POST",
+      body: { name: "E2E Retro Sitcom DNA", base_preset_id: "broadcast-2d-sitcom" },
+    });
+    assert.equal(newStyle.status, 201);
+    assert.equal(newStyle.data.style.custom, true);
+
+    const epRes = await apiJson(srv.baseUrl, "/api/media/showrunner/episode", {
+      method: "POST",
+      body: {
+        title: "E2E Bitcoin Attic Episode",
+        style_id: newStyle.data.style.id,
+        script: "VAUGHN: Where is the 2010 laptop?\nBRUISER: Sold it for a cleaner studio.",
+        offline_only: true,
+      },
+    });
+    assert.equal(epRes.status, 201);
+    assert.equal(epRes.data.episode.beats.length, 2);
+    assert.ok(epRes.data.episode.video_url.startsWith("/api/media-files/episode_"));
+    assert.ok(epRes.data.episode.tail_continuity_url.startsWith("/api/media-files/episode_tail3s_"));
+
+    const gsRes = await apiJson(srv.baseUrl, "/api/media/avatar/green-composite", {
+      method: "POST",
+      body: {
+        background_video_url: epRes.data.episode.video_url,
+        script: "Green screen digital twin test over moving backdrop.",
+        finish_id: "35mm-kodak-halation",
+        offline_only: true,
+      },
+    });
+    assert.equal(gsRes.status, 201);
+    assert.ok(gsRes.data.video_url.startsWith("/api/media-files/twin_greenscreen_composite_"));
+    assert.equal(gsRes.data.finish_id, "35mm-kodak-halation");
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

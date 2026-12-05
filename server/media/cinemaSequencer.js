@@ -28,6 +28,7 @@ import { jamFraymusBand } from "./fraymusBand.js";
 import { stampProvenanceGlyph, verifyProvenanceGlyph } from "./glyphsmith.js";
 import { getPhoneCamSession, listPhoneCamSessions } from "./phoneCamBridge.js";
 import { listWorldBibleSheets } from "./referenceSheets.js";
+import { BROADCAST_FINISH_FILTERS, getFinishFilter } from "./showrunnerStudio.js";
 import { ASPECT_GEOMETRY, CAMERA_MOTIONS, VIDEO_TRANSITIONS } from "./studioProjects.js";
 import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { buildKaraokeAssCaptions, synthesizeNeuralVoiceover } from "./voiceover.js";
@@ -257,6 +258,7 @@ export function getCinemaStudioContext(db, mediaDir) {
     looks: LIVE_ACTION_LOOKS,
     transitions: VIDEO_TRANSITIONS,
     motions: CAMERA_MOTIONS,
+    finish_filters: BROADCAST_FINISH_FILTERS,
     scenes: BLENDER_SCENE_PRESETS,
     camera_rigs: BLENDER_CAMERA_RIGS,
   };
@@ -794,6 +796,9 @@ export async function assembleCinemaCutCore(
     sequenceId,
     render_missing_shots = true,
     use_rtx_for_missing = true,
+    quality_tier = "master-hd", // "draft-480p" | "master-hd"
+    finish_id = "35mm-kodak-halation",
+    beat_sync = true,
     offline_only = false,
   } = {}
 ) {
@@ -802,7 +807,16 @@ export async function assembleCinemaCutCore(
 
   fs.mkdirSync(mediaDir, { recursive: true });
   const stamp = crypto.randomBytes(4).toString("hex");
-  const geom = ASPECT_GEOMETRY[seq.aspect] || ASPECT_GEOMETRY["16:9"];
+  const baseGeom = ASPECT_GEOMETRY[seq.aspect] || ASPECT_GEOMETRY["16:9"];
+  const isDraft = quality_tier === "draft-480p";
+  const geom = isDraft
+    ? {
+        ...baseGeom,
+        outW: seq.aspect === "9:16" ? 480 : seq.aspect === "1:1" ? 540 : 854,
+        outH: seq.aspect === "9:16" ? 854 : seq.aspect === "1:1" ? 540 : 480,
+      }
+    : baseGeom;
+  const finishFilter = getFinishFilter(finish_id);
   const validTransition = VIDEO_TRANSITIONS.some((t) => t.id === seq.transition) ? seq.transition : "fade";
 
   // 1. Render any missing shots (Blender 5.3 -> optional RTX Live-Action)
@@ -934,7 +948,15 @@ export async function assembleCinemaCutCore(
 
   const shotCount = seq.shots.length;
   const xfadeDur = 0.28;
-  const shotDur = Number((totalDur / shotCount).toFixed(2));
+  const beatBpm = seq.look_id === "neon-cyber" ? 114 : 96;
+  const barSec = (60 / beatBpm) * 4; // 4-beat musical bar length
+  const rawShotDur = totalDur / shotCount;
+  const shotDur = beat_sync
+    ? Number(Math.max(1.8, Math.round(rawShotDur / (barSec / 2)) * (barSec / 2)).toFixed(2))
+    : Number(rawShotDur.toFixed(2));
+  if (beat_sync) {
+    totalDur = Number(Math.max(totalDur, shotDur * shotCount).toFixed(2));
+  }
   const clipPaths = [];
   const grade =
     seq.look_id === "neon-cyber"
@@ -1160,6 +1182,12 @@ export async function assembleCinemaCutCore(
     offset += shotDur;
   }
 
+  // Optional Anti-AI Broadcast Picture Finish (v3.8.0: subtle optical softness + halation + grain)
+  if (finishFilter.ffmpeg) {
+    vFilters.push(`${prevV}${finishFilter.ffmpeg}[vfinish]`);
+    prevV = "[vfinish]";
+  }
+
   // Optional 2.39:1 Cinemascope letterbox bars for 16:9 widescreen cinema polish
   if (seq.cinemascope && seq.aspect === "16:9") {
     const barH = Math.round(geom.outH * 0.115);
@@ -1366,6 +1394,10 @@ export async function assembleCinemaCutCore(
     has_music: hasMusic,
     has_pip: pipIdx >= 0,
     cinemascope: Boolean(seq.cinemascope && seq.aspect === "16:9"),
+    quality_tier: isDraft ? "draft-480p" : "master-hd",
+    finish_id: finishFilter.id,
+    beat_sync: Boolean(beat_sync),
+    beat_bpm: beatBpm,
     assembled_at: new Date().toISOString(),
   };
   seq.status = "assembled";

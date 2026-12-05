@@ -75,6 +75,7 @@ import {
   getCreatorDna,
   getPartsStudioContext,
   getPhoneCamSession,
+  getShowrunnerContext,
   hydrateProject,
   HYPERFRAMES_PRESETS,
   ingestCustomAvatarVoice,
@@ -85,6 +86,7 @@ import {
   MOTION_MODES,
   probeBlender,
   probeComfyUI,
+  produceDialogueEpisodeCore,
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
@@ -92,6 +94,7 @@ import {
   renderAvatarBroadcastMp4,
   renderBlenderPrevizCore,
   renderCinemaShotCore,
+  renderGreenScreenTwinVideoCore,
   renderStudioShotCore,
   renderWan22TalkingTwinMp4,
   replaceTwinStudioBackdrop,
@@ -113,6 +116,7 @@ import {
   subscribePhoneCamEvents,
   subscribeProjectProgress,
   synthesizeAvatarSpeech,
+  synthesizeStyleDnaCore,
   TWIN_STYLE_PRESETS,
   updateCinemaSequenceShotsCore,
   updatePhoneCamPose,
@@ -432,7 +436,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.7.0",
+          version: "3.8.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1216,6 +1220,9 @@ export function createAppServer({
             sequenceId: seqId,
             render_missing_shots: body?.render_missing_shots !== false,
             use_rtx_for_missing: body?.use_rtx_for_missing !== false,
+            quality_tier: body?.quality_tier || "master-hd",
+            finish_id: body?.finish_id || "35mm-kodak-halation",
+            beat_sync: body?.beat_sync !== false,
             offline_only: Boolean(body?.offline_only),
           });
           return sendJson(res, 200, out);
@@ -1264,6 +1271,26 @@ export function createAppServer({
         if (method === "DELETE" && partsDeleteMatch) {
           const id = decodeURIComponent(partsDeleteMatch[1]);
           return sendJson(res, 200, deletePartsBuild(db, id));
+        }
+
+        // Sovereign Showrunner, Master Style DNA & Pure Green-Screen Moving-Video Avatar Studio (v3.8.0)
+        if (method === "GET" && pathname === "/api/media/showrunner/context") {
+          return sendJson(res, 200, getShowrunnerContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/showrunner/style") {
+          const body = await readJsonBody(req);
+          const out = await synthesizeStyleDnaCore(db, body || {});
+          return sendJson(res, 201, out);
+        }
+        if (method === "POST" && pathname === "/api/media/showrunner/episode") {
+          const body = await readJsonBody(req);
+          const out = await produceDialogueEpisodeCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        if (method === "POST" && pathname === "/api/media/avatar/green-composite") {
+          const body = await readJsonBody(req);
+          const out = await renderGreenScreenTwinVideoCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);
@@ -1780,8 +1807,10 @@ export function createAppServer({
           details: err.issues.map((i) => `${i.path.join(".")}: ${i.message}`),
         });
       }
-      const status = Number(err?.status) || 500;
-      sendJson(res, status, { error: err?.message || "Internal server error" });
+      const rawStatus = Number(err?.status);
+      const status = Number.isInteger(rawStatus) && rawStatus >= 400 && rawStatus <= 599 ? rawStatus : 500;
+      const stderrTail = err?.stderr ? String(err.stderr).slice(-320) : "";
+      sendJson(res, status, { error: stderrTail ? `${err?.message || "Command failed"}: ${stderrTail}` : err?.message || "Internal server error" });
     }
   });
 

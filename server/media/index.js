@@ -23,6 +23,7 @@ export * from "./referenceSheets.js";
 export * from "./phoneCamBridge.js";
 export * from "./cinemaSequencer.js";
 export * from "./blenderByParts.js";
+export * from "./showrunnerStudio.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

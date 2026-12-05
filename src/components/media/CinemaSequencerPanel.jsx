@@ -65,6 +65,9 @@ export default function CinemaSequencerPanel() {
   const [progressPct, setProgressPct] = useState(0);
   const [shotViewMode, setShotViewMode] = useState({});
   const [expandedPrompt, setExpandedPrompt] = useState({});
+  const [qualityTier, setQualityTier] = useState("master-hd");
+  const [finishId, setFinishId] = useState("35mm-kodak-halation");
+  const [beatSync, setBeatSync] = useState(true);
   const sseRef = useRef(null);
 
   function syncSequenceInContext(seq) {
@@ -259,6 +262,9 @@ export default function CinemaSequencerPanel() {
       const res = await api.assembleCinemaCut(activeSeq.id, {
         render_missing_shots: true,
         use_rtx_for_missing: useRtx,
+        quality_tier: qualityTier,
+        finish_id: finishId,
+        beat_sync: beatSync,
       });
       syncSequenceInContext(res.sequence);
       setProgressPct(100);
@@ -623,6 +629,34 @@ export default function CinemaSequencerPanel() {
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={qualityTier}
+                  onChange={(e) => setQualityTier(e.target.value)}
+                  className="h-8 rounded border border-slate-700 bg-slate-900 px-2 text-[11px] text-slate-200"
+                >
+                  <option value="master-hd">Master HD</option>
+                  <option value="draft-480p">Draft 480p (Fast)</option>
+                </select>
+                <select
+                  value={finishId}
+                  onChange={(e) => setFinishId(e.target.value)}
+                  className="h-8 rounded border border-slate-700 bg-slate-900 px-2 text-[11px] text-amber-200"
+                >
+                  {(ctx?.finish_filters || [{ id: "35mm-kodak-halation", name: "35mm Kodak Halation" }]).map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="flex items-center gap-1 text-[11px] text-cyan-200 cursor-pointer px-1">
+                  <input
+                    type="checkbox"
+                    checked={beatSync}
+                    onChange={(e) => setBeatSync(e.target.checked)}
+                    className="rounded border-slate-600"
+                  />
+                  Beat-Sync
+                </label>
                 <Button
                   size="sm"
                   variant="outline"
