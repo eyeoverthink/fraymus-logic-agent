@@ -256,6 +256,16 @@ export const api = {
   deleteAutonomousFilmRun: (id) =>
     request(`/api/media/director-agent/runs/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v4.1.0 — Sovereign Premiere Delivery Portals, Release Kit .zip & Client Sign-Off
+  listPremieres: () => request("/api/media/premieres"),
+  publishPremierePortal: (payload) => request("/api/media/premieres/publish", { method: "POST", body: payload }),
+  verifyPremierePortal: (slug) =>
+    request(`/api/media/premieres/${encodeURIComponent(slug)}/verify`, { method: "POST" }),
+  submitPremiereFeedback: (slug, payload) =>
+    request(`/api/media/premieres/${encodeURIComponent(slug)}/feedback`, { method: "POST", body: payload }),
+  deletePremierePortal: (slug) =>
+    request(`/api/media/premieres/${encodeURIComponent(slug)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

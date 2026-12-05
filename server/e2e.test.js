@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "4.0.0");
+    assert.equal(health.data.version, "4.1.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "4.0.0");
+    assert.equal(exp.data.version, "4.1.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -803,7 +803,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(filmRes.status, 201);
     assert.ok(filmRes.data.script_url.endsWith(".py"));
 
-    // v4.0.0: Sovereign Autonomous 6-Stage Film Director Agent (Brief -> Master -> Social Pack -> /approve)
+    // v4.0.0 + v4.1.0: Sovereign Autonomous 6-Stage Film Director Agent -> Approve-to-Publish Premiere Portal -> .zip Kit -> Ed25519 Verify -> Client Sign-Off
     const dirList = await apiJson(srv.baseUrl, "/api/media/director-agent/runs");
     assert.equal(dirList.status, 200);
     assert.equal(dirList.data.modes.length, 3);
@@ -811,6 +811,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     const dirRun = await apiJson(srv.baseUrl, "/api/media/director-agent/run", {
       method: "POST",
       body: {
+        run_id: "afilm_e2e_v41_test",
         production_mode: "product-3d-launch",
         title: "E2E Autonomous Turbofan Premiere",
         require_approval: true,
@@ -818,11 +819,65 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
       },
     });
     assert.equal(dirRun.status, 201);
+    assert.equal(dirRun.data.run.id, "afilm_e2e_v41_test");
     assert.equal(dirRun.data.run.stages.length, 6);
     assert.ok(dirRun.data.run.social_pack.youtube_16x9_url.startsWith("/api/media-files/social_16x9_youtube_"));
     assert.ok(dirRun.data.run.social_pack.shorts_9x16_url.startsWith("/api/media-files/social_9x16_reels_"));
     assert.ok(dirRun.data.run.approval_job_id);
     assert.ok(dirRun.data.run.dossier_url.endsWith("_premiere_dossier.json"));
+
+    // v4.1.0: Approve the queued autonomous_film_release job -> Auto-publishes Premiere Screening Room + .zip Release Kit
+    const approvedPremiereJob = await apiJson(srv.baseUrl, `/api/media/jobs/${dirRun.data.run.approval_job_id}/approve`, {
+      method: "POST",
+      body: { decision: "approved", rationale: "Approved in E2E for immediate screening room release" },
+    });
+    assert.equal(approvedPremiereJob.status, 200);
+    assert.ok(approvedPremiereJob.data.premiere?.slug);
+    assert.ok(approvedPremiereJob.data.premiere.premiere_url.startsWith("/premiere/"));
+    assert.ok(approvedPremiereJob.data.premiere.release_zip_url.endsWith(".zip"));
+
+    const pSlug = approvedPremiereJob.data.premiere.slug;
+    const htmlRes = await fetch(`${srv.baseUrl}/premiere/${encodeURIComponent(pSlug)}`);
+    assert.equal(htmlRes.status, 200);
+    const htmlText = await htmlRes.text();
+    assert.ok(htmlText.includes("SOVEREIGN PREMIERE SCREENING ROOM"));
+    assert.ok(htmlText.includes("E2E Autonomous Turbofan Premiere"));
+
+    const zipRes = await fetch(`${srv.baseUrl}${approvedPremiereJob.data.premiere.release_zip_url}`);
+    assert.equal(zipRes.status, 200);
+    const zipBytes = new Uint8Array(await zipRes.arrayBuffer());
+    assert.equal(zipBytes[0], 0x50); // 'P'
+    assert.equal(zipBytes[1], 0x4b); // 'K'
+    assert.equal(zipBytes[2], 0x03);
+    assert.equal(zipBytes[3], 0x04);
+
+    const pVerify = await apiJson(srv.baseUrl, `/api/media/premieres/${encodeURIComponent(pSlug)}/verify`, {
+      method: "POST",
+    });
+    assert.equal(pVerify.status, 200);
+    assert.equal(pVerify.data.ok, true);
+    assert.equal(pVerify.data.signature_valid, true);
+    assert.equal(pVerify.data.all_files_intact, true);
+    assert.equal(pVerify.data.glyph_valid, true);
+    assert.ok(pVerify.data.checked_count >= 5);
+
+    const pFb = await apiJson(srv.baseUrl, `/api/media/premieres/${encodeURIComponent(pSlug)}/feedback`, {
+      method: "POST",
+      body: { reviewer_name: "ORRIN VP Brand", verdict: "approved_for_launch", notes: "Ship all 3 aspect cuts!" },
+    });
+    assert.equal(pFb.status, 200);
+    assert.equal(pFb.data.portal.client_status, "approved_for_launch");
+    assert.equal(pFb.data.portal.feedback.length, 1);
+
+    const pList = await apiJson(srv.baseUrl, "/api/media/premieres");
+    assert.equal(pList.status, 200);
+    assert.ok(pList.data.items.some((x) => x.slug === pSlug));
+
+    const premDel = await apiJson(srv.baseUrl, `/api/media/premieres/${encodeURIComponent(pSlug)}`, {
+      method: "DELETE",
+    });
+    assert.equal(premDel.status, 200);
+    assert.equal(premDel.data.deleted, true);
 
     const dirDel = await apiJson(srv.baseUrl, `/api/media/director-agent/runs/${dirRun.data.run.id}`, {
       method: "DELETE",

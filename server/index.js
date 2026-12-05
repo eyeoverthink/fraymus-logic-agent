@@ -47,6 +47,7 @@ import {
   buildBlenderByPartsCore,
   buildLiveBlenderAddonScript,
   buildPhoneCamMobileHtml,
+  buildPremierePortalHtml,
   CAMERA_MOTIONS,
   CAPTION_STYLES,
   CINEMA_LOOK_PRESETS,
@@ -62,6 +63,7 @@ import {
   deleteCinemaSequence,
   deleteDigitalTwin,
   deletePartsBuild,
+  deletePremierePortal,
   deleteWorldBibleSheet,
   detectMediaCapabilities,
   draftStudioProjectCore,
@@ -81,11 +83,13 @@ import {
   getDistributionContext,
   getPartsStudioContext,
   getPhoneCamSession,
+  getPremierePortalBySlug,
   getShowrunnerContext,
   hydrateProject,
   HYPERFRAMES_PRESETS,
   ingestCustomAvatarVoice,
   listDigitalTwins,
+  listPremierePortals,
   listWorldBibleSheets,
   LIVE_ACTION_LOOKS,
   LOCATION_SHEET_PRESETS,
@@ -96,6 +100,8 @@ import {
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
+  publishPremierePortalCore,
+  recordPremiereFeedbackCore,
   renderAllStudioShotsCore,
   renderAvatarBroadcastMp4,
   renderBlenderPrevizCore,
@@ -131,6 +137,7 @@ import {
   updatePhoneCamPose,
   uploadStudioShotImageCore,
   verifyCinemaSequenceProvenanceCore,
+  verifyPremierePortalCore,
   verifyProvenanceGlyph,
   VIDEO_TRANSITIONS,
   VOICE_PRESETS,
@@ -164,6 +171,7 @@ const MIME_TYPES = {
   ".gltf": "model/gltf+json",
   ".blend": "application/octet-stream",
   ".py": "text/x-python; charset=utf-8",
+  ".zip": "application/zip",
 };
 
 function sendJson(res, status, data) {
@@ -445,7 +453,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "4.0.0",
+          version: "4.1.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -506,6 +514,32 @@ export function createAppServer({
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
         res.end(buildPhoneCamMobileHtml(sid, sess?.scene_id || "podcast-studio"));
         return;
+      }
+
+      // Serve standalone Sovereign Premiere Client Screening Room & Client Sign-Off/Verify (v4.1.0)
+      const premiereViewMatch = pathname.match(/^\/premiere\/([^/]+)$/);
+      if (method === "GET" && premiereViewMatch) {
+        const slug = decodeURIComponent(premiereViewMatch[1]);
+        const portal = getPremierePortalBySlug(db, slug);
+        if (!portal) {
+          res.writeHead(404, { "Content-Type": "text/html; charset=utf-8" });
+          res.end("<h1>404 — Premiere Screening Room not found</h1>");
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(buildPremierePortalHtml(portal));
+        return;
+      }
+      const premiereVerifyPublic = pathname.match(/^\/api\/media\/premieres\/([^/]+)\/verify$/);
+      if (method === "POST" && premiereVerifyPublic) {
+        const slug = decodeURIComponent(premiereVerifyPublic[1]);
+        return sendJson(res, 200, verifyPremierePortalCore(db, mediaDir, slug));
+      }
+      const premiereFeedbackPublic = pathname.match(/^\/api\/media\/premieres\/([^/]+)\/feedback$/);
+      if (method === "POST" && premiereFeedbackPublic) {
+        const slug = decodeURIComponent(premiereFeedbackPublic[1]);
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, recordPremiereFeedbackCore(db, slug, body || {}));
       }
 
       // ------------------------------------------------- API Auth Guard
@@ -1365,6 +1399,21 @@ export function createAppServer({
           const runId = decodeURIComponent(afilmDeleteMatch[1]);
           return sendJson(res, 200, deleteAutonomousFilmRun(db, runId));
         }
+
+        // FRAYMUS v4.1.0 — Sovereign Premiere Delivery Portals & 1-Click Release Kit .zip
+        if (method === "GET" && pathname === "/api/media/premieres") {
+          return sendJson(res, 200, { items: listPremierePortals(db) });
+        }
+        if (method === "POST" && pathname === "/api/media/premieres/publish") {
+          const body = await readJsonBody(req);
+          const out = publishPremierePortalCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const premiereDelMatch = pathname.match(/^\/api\/media\/premieres\/([^/]+)$/);
+        if (method === "DELETE" && premiereDelMatch) {
+          const slug = decodeURIComponent(premiereDelMatch[1]);
+          return sendJson(res, 200, deletePremierePortal(db, slug));
+        }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);
           const result = await convertBlenderToLiveActionCore(db, mediaDir, {
@@ -1649,18 +1698,50 @@ export function createAppServer({
           const existing = db.getMediaJob(id);
           if (!existing) return sendJson(res, 404, { error: "Media job not found" });
           const body = MediaJobDecisionSchema.parse(await readJsonBody(req));
+
+          let publishedPremiere = null;
+          let nextOutputJson = undefined;
+          if (body.decision === "approved" && existing.job_type === "autonomous_film_release") {
+            let inputMeta = {};
+            let outMeta = {};
+            try { inputMeta = JSON.parse(existing.input_json || "{}"); } catch { /* ignore */ }
+            try { outMeta = JSON.parse(existing.output_json || "{}"); } catch { /* ignore */ }
+            const runId = inputMeta.run_id || outMeta.run_id || "";
+            if (runId) {
+              try {
+                const pub = publishPremierePortalCore(db, mediaDir, {
+                  run_id: runId,
+                  client_name: "Sovereign Release",
+                  notes: body.rationale || "Approved via 1-Tap /approve Gate",
+                  create_engagement: true,
+                });
+                publishedPremiere = pub.portal;
+                nextOutputJson = {
+                  ...outMeta,
+                  premiere_id: pub.portal.id,
+                  premiere_slug: pub.portal.slug,
+                  premiere_url: pub.portal.premiere_url,
+                  release_zip_url: pub.portal.release_zip_url,
+                };
+              } catch {
+                // Keep approval succeeding even if run was previously deleted
+              }
+            }
+          }
+
           const updated = db.updateMediaJob(id, {
             approval_status: body.decision,
             rationale: body.rationale || "",
+            ...(nextOutputJson ? { output_json: nextOutputJson } : {}),
           });
           db.createBusEvent({
             event_type: body.decision === "approved" ? "media.job.approved" : "media.job.rejected",
             chain_run_id: "",
             source_system: "jev_review",
             severity: body.decision === "approved" ? "success" : "warning",
-            payload_summary: `Media job "${updated.title}" (${updated.job_type}) ${body.decision}${body.rationale ? `: ${body.rationale}` : ""}.`,
+            payload_summary: `Media job "${updated.title}" (${updated.job_type}) ${body.decision}${publishedPremiere ? ` -> Published ${publishedPremiere.premiere_url}` : ""}${body.rationale ? `: ${body.rationale}` : ""}.`,
           });
-          return sendJson(res, 200, { job: updated });
+          return sendJson(res, 200, { job: updated, premiere: publishedPremiere });
         }
         const mediaJobDelMatch = pathname.match(/^\/api\/media\/jobs\/([^/]+)$/);
         if (method === "DELETE" && mediaJobDelMatch) {

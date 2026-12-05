@@ -46,6 +46,7 @@ export default function ApproveQueuePage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(null);
   const [decidingMediaId, setDecidingMediaId] = useState(null);
+  const [recentPremiere, setRecentPremiere] = useState(null);
   const touchStartX = useRef(null);
 
   const loadQueue = useCallback(async () => {
@@ -67,16 +68,21 @@ export default function ApproveQueuePage() {
   async function handleMediaDecision(job, decision) {
     setDecidingMediaId(job.id);
     try {
-      await api.decideMediaJob(job.id, {
+      const res = await api.decideMediaJob(job.id, {
         decision,
         rationale: rationale.trim() || undefined,
       });
       setMediaJobs((prev) => prev.filter((j) => j.id !== job.id));
-      toast.success(
-        decision === "approved"
-          ? `Approved heavy media render: ${job.title}`
-          : `Rejected media render: ${job.title}`
-      );
+      if (decision === "approved" && res?.premiere) {
+        setRecentPremiere(res.premiere);
+        toast.success(`Approved & Published Premiere Portal: ${res.premiere.premiere_url}`);
+      } else {
+        toast.success(
+          decision === "approved"
+            ? `Approved heavy media render: ${job.title}`
+            : `Rejected media render: ${job.title}`
+        );
+      }
     } catch (err) {
       toast.error(err?.message || "Could not update media approval");
     } finally {
@@ -200,11 +206,45 @@ export default function ApproveQueuePage() {
         </div>
       </header>
 
+      {recentPremiere && (
+        <Card className="border-emerald-500/50 bg-emerald-950/20">
+          <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-600 dark:text-emerald-300">
+                <CheckCircle2 className="w-4 h-4" />
+                Premiere Screening Room Published: {recentPremiere.title}
+              </div>
+              <div className="text-xs text-muted-foreground font-mono">
+                Ed25519 {recentPremiere.fx_id} · {recentPremiere.files?.length || 0} SHA-256 sealed files ·{" "}
+                {((recentPremiere.release_zip_bytes || 0) / 1024).toFixed(1)} KB .zip
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={recentPremiere.premiere_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+              >
+                Open Screening Room ↗
+              </a>
+              <a
+                href={recentPremiere.release_zip_url}
+                download
+                className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
+              >
+                Download Release Kit .zip
+              </a>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {mediaJobs.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Media Studio Render Approvals (risk: approval)
+              Media Studio Render &amp; Premiere Approvals (risk: approval)
             </h2>
             <Badge variant="outline" className="text-[10px] font-mono bg-review-bg text-review-fg">
               {mediaJobs.length} pending
@@ -212,15 +252,23 @@ export default function ApproveQueuePage() {
           </div>
           {mediaJobs.map((job) => {
             const meta = safeJson(job.output_json, {});
+            const videoUrl = meta?.social_pack?.youtube_16x9_url || meta?.master_video_url || "";
+            const isAutonomousRelease = job.job_type === "autonomous_film_release";
+            const fxId = meta?.fx_id || meta?.social_pack?.fx_id || "";
             return (
-              <Card key={job.id} className="border-review-border/40 bg-card">
-                <CardContent className="p-3.5 space-y-2.5">
+              <Card key={job.id} className="border-review-border/40 bg-card overflow-hidden">
+                <CardContent className="p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-1.5">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant="outline" className="text-[10px] font-mono bg-review-bg text-review-fg">
                           {job.job_type}
                         </Badge>
+                        {fxId && (
+                          <Badge variant="outline" className="text-[10px] font-mono text-indigo-600 dark:text-indigo-300">
+                            GlyphSmith {fxId}
+                          </Badge>
+                        )}
                         <span className="text-sm font-semibold text-foreground">{job.title}</span>
                       </div>
                       {meta?.render_command && (
@@ -230,7 +278,7 @@ export default function ApproveQueuePage() {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      {job.preview_url && (
+                      {job.preview_url && !videoUrl && (
                         <a
                           href={job.preview_url}
                           target="_blank"
@@ -257,10 +305,49 @@ export default function ApproveQueuePage() {
                         onClick={() => handleMediaDecision(job, "approved")}
                         className="text-xs bg-stage-border text-white hover:bg-stage-border/90"
                       >
-                        Approve Render
+                        {decidingMediaId === job.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />
+                        ) : null}
+                        {isAutonomousRelease ? "Approve & Publish Premiere Portal" : "Approve Render"}
                       </Button>
                     </div>
                   </div>
+
+                  {videoUrl && (
+                    <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr] items-start pt-1 border-t border-border/50">
+                      <video
+                        src={videoUrl}
+                        poster={job.preview_url || undefined}
+                        controls
+                        muted
+                        playsInline
+                        className="w-full aspect-video rounded-lg bg-black border border-border/60"
+                      />
+                      <div className="space-y-2 text-xs">
+                        <div className="font-semibold text-foreground">Multi-Platform Release Preview</div>
+                        <div className="text-[11px] text-muted-foreground leading-relaxed">
+                          Approving automatically seals every MP4, Thumbnail, and 3D asset with SHA-256 + Ed25519, builds the downloadable <code>.zip</code> Release Kit, opens a client screening room at <code>/premiere/:slug</code>, and logs a client engagement handoff.
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {meta?.social_pack?.shorts_9x16_url && (
+                            <a href={meta.social_pack.shorts_9x16_url} target="_blank" rel="noreferrer" className="text-[11px] text-primary hover:underline">
+                              9:16 Reels ↗
+                            </a>
+                          )}
+                          {meta?.social_pack?.linkedin_1x1_url && (
+                            <a href={meta.social_pack.linkedin_1x1_url} target="_blank" rel="noreferrer" className="text-[11px] text-primary hover:underline">
+                              1:1 Feed ↗
+                            </a>
+                          )}
+                          {meta?.extra_assets?.standalone_html_url && (
+                            <a href={meta.extra_assets.standalone_html_url} target="_blank" rel="noreferrer" className="text-[11px] text-primary hover:underline">
+                              Three.js 3D ↗
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             );

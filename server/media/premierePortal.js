@@ -1,0 +1,802 @@
+// FRAYMUS v4.1.0 — Sovereign Premiere Delivery Portal, 1-Click Release Kit .zip & Client Sign-Off
+// Zero extra npm dependencies: includes a pure-Node.js PKZIP (STORE + IEEE CRC-32) bundler,
+// Ed25519 + SHA-256 multi-file release manifest signer/verifier, standalone /premiere/:slug screening room HTML,
+// and Approve-to-Publish automation wired into /approve and /engagements!
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { getOrCreateAgencyKeypair } from "../sva.js";
+import { listAutonomousFilmRuns, updateAutonomousFilmRun } from "./autonomousFilmAgent.js";
+import { stampProvenanceGlyph, verifyProvenanceGlyph } from "./glyphsmith.js";
+
+// ========================================================================= Pure-Node.js PKZIP Builder (Zero Deps)
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) !== 0 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc = CRC32_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * Creates a standard PKZIP archive buffer (STORE method 0) compatible with Windows Explorer, macOS Finder & unzip.
+ * @param {Array<{ name: string, data: Buffer | string }>} entries
+ */
+export function buildZipBuffer(entries = []) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const cleanName = String(entry.name || "file.bin").replace(/^\/+/, "").replace(/\\/g, "/");
+    const nameBuf = Buffer.from(cleanName, "utf8");
+    const dataBuf = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(String(entry.data || ""), "utf8");
+    const crc = crc32(dataBuf);
+    const size = dataBuf.length;
+
+    // Local File Header (30 bytes + name)
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); // signature
+    local.writeUInt16LE(20, 4); // version needed
+    local.writeUInt16LE(0x0800, 6); // UTF-8 filename flag
+    local.writeUInt16LE(0, 8); // compression method: STORE
+    local.writeUInt16LE(0, 10); // mod time
+    local.writeUInt16LE(0x5821, 12); // mod date
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(size, 18);
+    local.writeUInt32LE(size, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28); // extra length
+    localParts.push(local, nameBuf, dataBuf);
+
+    // Central Directory Header (46 bytes + name)
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); // signature
+    central.writeUInt16LE(20, 4); // version made by
+    central.writeUInt16LE(20, 6); // version needed
+    central.writeUInt16LE(0x0800, 8); // UTF-8 flag
+    central.writeUInt16LE(0, 10); // STORE
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0x5821, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(size, 20);
+    central.writeUInt32LE(size, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt16LE(0, 30); // extra len
+    central.writeUInt16LE(0, 32); // comment len
+    central.writeUInt16LE(0, 34); // disk start
+    central.writeUInt16LE(0, 36); // internal attrs
+    central.writeUInt32LE(0, 38); // external attrs
+    central.writeUInt32LE(offset, 42); // local header offset
+    centralParts.push(central, nameBuf);
+
+    offset += local.length + nameBuf.length + dataBuf.length;
+  }
+
+  const centralBuf = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); // EOCD signature
+  eocd.writeUInt16LE(0, 4);
+  eocd.writeUInt16LE(0, 6);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralBuf.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, centralBuf, eocd]);
+}
+
+// ========================================================================= Ed25519 Helpers
+function resolveAgencyPrivateKey(kp) {
+  if (kp.privateKey) return kp.privateKey;
+  if (kp.privateKeyPem) {
+    return crypto.createPrivateKey({ key: Buffer.from(kp.privateKeyPem, "utf8") });
+  }
+  if (kp.seedHex) {
+    const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
+    return crypto.createPrivateKey({
+      key: Buffer.concat([pkcs8Prefix, Buffer.from(kp.seedHex, "hex")]),
+      format: "der",
+      type: "pkcs8",
+    });
+  }
+  throw new Error("Agency Ed25519 keypair has no privateKey or seedHex");
+}
+
+function publicKeyFromHex(pubHex) {
+  const spkiPrefix = Buffer.from("302a300506032b6570032100", "hex");
+  return crypto.createPublicKey({
+    key: Buffer.concat([spkiPrefix, Buffer.from(String(pubHex || ""), "hex")]),
+    format: "der",
+    type: "spki",
+  });
+}
+
+function sha256File(absPath) {
+  const buf = fs.readFileSync(absPath);
+  return {
+    sha256: crypto.createHash("sha256").update(buf).digest("hex"),
+    bytes: buf.length,
+    buffer: buf,
+  };
+}
+
+function slugify(text) {
+  return (
+    String(text || "premiere")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 42) || "premiere"
+  );
+}
+
+function mediaUrlToFilename(url) {
+  const raw = String(url || "").trim();
+  if (!raw.startsWith("/api/media-files/")) return "";
+  return path.basename(raw.slice("/api/media-files/".length));
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// ========================================================================= Persistence (SQLite kv settings)
+export function listPremierePortals(db) {
+  const settings = db?.getSettings?.() || {};
+  try {
+    const parsed = JSON.parse(settings.premiere_portals_json || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePremierePortal(db, portal) {
+  const existing = listPremierePortals(db);
+  const next = [portal, ...existing.filter((p) => p.slug !== portal.slug && p.id !== portal.id)].slice(0, 32);
+  if (db?.setSettings) {
+    db.setSettings({ premiere_portals_json: JSON.stringify(next) });
+  }
+  return portal;
+}
+
+export function getPremierePortalBySlug(db, slug) {
+  const clean = String(slug || "").trim();
+  return listPremierePortals(db).find((p) => p.slug === clean || p.id === clean) || null;
+}
+
+export function deletePremierePortal(db, idOrSlug) {
+  const existing = listPremierePortals(db);
+  const next = existing.filter((p) => p.slug !== idOrSlug && p.id !== idOrSlug);
+  if (db?.setSettings) {
+    db.setSettings({ premiere_portals_json: JSON.stringify(next) });
+  }
+  return { deleted: next.length !== existing.length, items: next };
+}
+
+// ========================================================================= Publish Premiere Portal + Release Kit .zip
+export function publishPremierePortalCore(
+  db,
+  mediaDir,
+  { run_id = "", client_name = "Sovereign Client", notes = "", create_engagement = true } = {}
+) {
+  fs.mkdirSync(mediaDir, { recursive: true });
+  const runs = listAutonomousFilmRuns(db);
+  const run = run_id ? runs.find((r) => r.id === run_id) : runs[0];
+  if (!run) {
+    const err = new Error(`Autonomous film run "${run_id || "latest"}" not found`);
+    err.status = 404;
+    throw err;
+  }
+
+  const shortHex = crypto.randomBytes(3).toString("hex");
+  const slug = `${slugify(run.title)}-${shortHex}`;
+  const premiereId = `prem_${shortHex}${crypto.randomBytes(2).toString("hex")}`;
+  const publishedAt = new Date().toISOString();
+
+  // Gather & hash all real deliverable files present on disk
+  const candidateDeliverables = [
+    { key: "youtube_16x9", label: "16:9 YouTube Master", zipName: "01_youtube_16x9.mp4", url: run.social_pack?.youtube_16x9_url || run.master_video_url },
+    { key: "shorts_9x16", label: "9:16 Shorts / Reels", zipName: "02_shorts_9x16.mp4", url: run.social_pack?.shorts_9x16_url },
+    { key: "linkedin_1x1", label: "1:1 LinkedIn / X", zipName: "03_linkedin_1x1.mp4", url: run.social_pack?.linkedin_1x1_url },
+    { key: "thumbnail", label: "1280x720 Thumbnail", zipName: "04_thumbnail_1280x720.jpg", url: run.social_pack?.thumbnail_url },
+    { key: "threejs_html", label: "Interactive Three.js Page", zipName: "05_interactive_3d_viewer.html", url: run.extra_assets?.standalone_html_url },
+    { key: "webgl_glb", label: "WebGL 3D Model (.glb)", zipName: "06_model_webgl.glb", url: run.extra_assets?.glb_url },
+    { key: "blender_blend", label: "Master Blender Scene (.blend)", zipName: "07_blender_master.blend", url: run.extra_assets?.blend_url },
+    { key: "dossier_json", label: "Premiere Dossier JSON", zipName: "PREMIERE_DOSSIER.json", url: run.dossier_url },
+  ];
+
+  const zipEntries = [];
+  const fileHashes = [];
+
+  for (const item of candidateDeliverables) {
+    const fname = mediaUrlToFilename(item.url);
+    if (!fname) continue;
+    const absPath = path.join(mediaDir, fname);
+    if (!fs.existsSync(absPath)) continue;
+    const hashed = sha256File(absPath);
+    const ext = path.extname(fname).toLowerCase();
+    const resolvedZipName =
+      item.key === "thumbnail" && ext === ".png" ? "04_thumbnail_1280x720.png" : item.zipName;
+    fileHashes.push({
+      key: item.key,
+      label: item.label,
+      filename: fname,
+      zip_name: resolvedZipName,
+      url: item.url,
+      bytes: hashed.bytes,
+      sha256: hashed.sha256,
+    });
+    zipEntries.push({ name: resolvedZipName, data: hashed.buffer });
+  }
+
+  // Sign canonical Ed25519 release manifest
+  const kp = getOrCreateAgencyKeypair(db);
+  const privKey = resolveAgencyPrivateKey(kp);
+  const manifestPayload = {
+    schema: "FRAYMUS-PREMIERE-RELEASE/1",
+    premiere_id: premiereId,
+    slug,
+    run_id: run.id,
+    title: run.title,
+    client_name: String(client_name || "Sovereign Client").trim(),
+    production_mode: run.production_mode,
+    published_at: publishedAt,
+    fx_id: kp.fxId,
+    files: fileHashes.map((f) => ({
+      key: f.key,
+      filename: f.filename,
+      bytes: f.bytes,
+      sha256: f.sha256,
+    })),
+  };
+  const canonicalManifest = JSON.stringify(manifestPayload);
+  const manifestSha256 = crypto.createHash("sha256").update(canonicalManifest, "utf8").digest("hex");
+  const signatureHex = crypto.sign(null, Buffer.from(canonicalManifest, "utf8"), privKey).toString("hex");
+
+  const glyphStamp = stampProvenanceGlyph(db, {
+    emoji: "🎬",
+    title: run.title,
+    author: "FRAYMUS Sovereign Studio",
+    asset_url: `/premiere/${slug}`,
+    note: `Premiere ${premiereId} · ${fileHashes.length} files · SHA256:${manifestSha256.slice(0, 16)}`,
+  });
+
+  const verifyManifestObj = {
+    manifest: manifestPayload,
+    manifest_sha256: manifestSha256,
+    signature_hex: signatureHex,
+    public_key_hex: kp.publicKeyHex,
+    glyph_stamp: glyphStamp.stamped_glyph,
+    fx_id: kp.fxId,
+  };
+
+  // Add Captions, Verification Manifest & Delivery README to Release Kit .zip
+  const captions = run.social_pack?.social_captions || {};
+  const captionsTxt = [
+    `# FRAYMUS v4.1.0 Sovereign Release Captions — ${run.title}`,
+    `# GlyphSmith Ed25519 Identity: ${kp.fxId} | Stamp: ${glyphStamp.stamped_glyph}`,
+    "",
+    "=== YOUTUBE (16:9) ===",
+    captions.youtube || run.title,
+    "",
+    "=== SHORTS / REELS / TIKTOK (9:16) ===",
+    captions.reels || run.title,
+    "",
+    "=== LINKEDIN / X (1:1) ===",
+    captions.linkedin || run.title,
+    "",
+  ].join("\n");
+
+  const readmeDelivery = [
+    `# Premiere Delivery Kit: ${run.title}`,
+    "",
+    `- **Premiere ID**: \`${premiereId}\``,
+    `- **Client**: ${manifestPayload.client_name}`,
+    `- **Published**: ${publishedAt}`,
+    `- **Live Screening Room**: \`/premiere/${slug}\``,
+    `- **Ed25519 Agency ID**: \`${kp.fxId}\``,
+    `- **Manifest SHA-256**: \`${manifestSha256}\``,
+    `- **Provenance Stamp**: ${glyphStamp.stamped_glyph}`,
+    notes ? `- **Director Notes**: ${notes}` : "",
+    "",
+    "## Included Deliverables",
+    ...fileHashes.map((f) => `- \`${f.zip_name}\` (${(f.bytes / 1024).toFixed(1)} KB) — SHA-256: \`${f.sha256.slice(0, 20)}...\``),
+    "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  zipEntries.push({ name: "CAPTIONS_ED25519_SEALED.txt", data: captionsTxt });
+  zipEntries.push({ name: "VERIFY_ED25519_MANIFEST.json", data: JSON.stringify(verifyManifestObj, null, 2) });
+  zipEntries.push({ name: "README_DELIVERY.md", data: readmeDelivery });
+
+  const zipFilename = `premiere_kit_${slug}.zip`;
+  const zipPath = path.join(mediaDir, zipFilename);
+  const zipBuf = buildZipBuffer(zipEntries);
+  fs.writeFileSync(zipPath, zipBuf);
+  const zipUrl = `/api/media-files/${zipFilename}`;
+
+  const manifestFilename = `premiere_manifest_${slug}.json`;
+  fs.writeFileSync(path.join(mediaDir, manifestFilename), JSON.stringify(verifyManifestObj, null, 2), "utf8");
+
+  // Optionally create a linked Client Engagement in /engagements
+  let engagementId = "";
+  if (create_engagement && db?.createEngagement) {
+    try {
+      const eng = db.createEngagement({
+        customer_name: manifestPayload.client_name,
+        slug: `premiere-${slug}`,
+        deliverable_type: "media",
+        stage: "delivered",
+        ownership: "customer_owned",
+        handoff_md: readmeDelivery,
+        notes: `Auto-created from FRAYMUS v4.1 Premiere Portal /premiere/${slug} (${zipUrl})`,
+      });
+      engagementId = eng?.id || "";
+    } catch {
+      // ignore duplicate slug edge case
+    }
+  }
+
+  const portal = {
+    id: premiereId,
+    slug,
+    run_id: run.id,
+    title: run.title,
+    brief: run.brief,
+    production_mode: run.production_mode,
+    mode_name: run.mode_name,
+    client_name: manifestPayload.client_name,
+    director_notes: String(notes || "").trim(),
+    premiere_url: `/premiere/${slug}`,
+    release_zip_url: zipUrl,
+    release_zip_bytes: zipBuf.length,
+    manifest_url: `/api/media-files/${manifestFilename}`,
+    master_video_url: run.master_video_url,
+    social_pack: run.social_pack,
+    extra_assets: run.extra_assets || {},
+    stages: run.stages || [],
+    total_duration_ms: run.total_duration_ms || 0,
+    files: fileHashes,
+    manifest: manifestPayload,
+    manifest_sha256: manifestSha256,
+    signature_hex: signatureHex,
+    public_key_hex: kp.publicKeyHex,
+    fx_id: kp.fxId,
+    glyph_stamp: glyphStamp.stamped_glyph,
+    engagement_id: engagementId,
+    client_status: "awaiting_client_signoff",
+    feedback: [],
+    published_at: publishedAt,
+  };
+
+  // Also save downloadable static HTML copy
+  const htmlFilename = `premiere_portal_${slug}.html`;
+  fs.writeFileSync(path.join(mediaDir, htmlFilename), buildPremierePortalHtml(portal), "utf8");
+  portal.portal_html_url = `/api/media-files/${htmlFilename}`;
+
+  savePremierePortal(db, portal);
+
+  // Link published Premiere back onto the source Autonomous Film Run
+  updateAutonomousFilmRun(db, run.id, {
+    status: "published",
+    premiere_id: premiereId,
+    premiere_slug: slug,
+    premiere_url: `/premiere/${slug}`,
+    release_zip_url: zipUrl,
+    published_at: publishedAt,
+  });
+
+  if (db?.createBusEvent) {
+    db.createBusEvent({
+      event_type: "studio.premiere.published",
+      chain_run_id: "",
+      source_system: "forge",
+      severity: "success",
+      payload_summary: `Published Sovereign Premiere Portal "${run.title}" at /premiere/${slug} (${fileHashes.length} SHA-256 verified files, ${(zipBuf.length / 1024).toFixed(1)} KB .zip · Ed25519 ${kp.fxId}).`,
+    });
+  }
+
+  return { portal };
+}
+
+// ========================================================================= Offline Cryptographic Verification
+export function verifyPremierePortalCore(db, mediaDir, slug) {
+  const portal = getPremierePortalBySlug(db, slug);
+  if (!portal) {
+    const err = new Error(`Premiere portal "${slug}" not found`);
+    err.status = 404;
+    throw err;
+  }
+
+  const canonical = JSON.stringify(portal.manifest);
+  const recomputedManifestHash = crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
+  let signatureValid = false;
+  try {
+    const pubKey = publicKeyFromHex(portal.public_key_hex);
+    signatureValid = crypto.verify(
+      null,
+      Buffer.from(canonical, "utf8"),
+      pubKey,
+      Buffer.from(portal.signature_hex, "hex")
+    );
+  } catch {
+    signatureValid = false;
+  }
+
+  const glyphCheck = verifyProvenanceGlyph(portal.glyph_stamp || "");
+  const checkedFiles = [];
+  let allIntact = true;
+
+  for (const f of portal.files || []) {
+    const absPath = path.join(mediaDir, path.basename(f.filename));
+    if (!fs.existsSync(absPath)) {
+      allIntact = false;
+      checkedFiles.push({ ...f, exists: false, sha256_match: false });
+      continue;
+    }
+    const actual = sha256File(absPath);
+    const match = actual.sha256 === f.sha256;
+    if (!match) allIntact = false;
+    checkedFiles.push({
+      key: f.key,
+      label: f.label,
+      filename: f.filename,
+      bytes: actual.bytes,
+      expected_sha256: f.sha256,
+      actual_sha256: actual.sha256,
+      exists: true,
+      sha256_match: match,
+    });
+  }
+
+  return {
+    ok: Boolean(signatureValid && allIntact && recomputedManifestHash === portal.manifest_sha256),
+    premiere_id: portal.id,
+    slug: portal.slug,
+    fx_id: portal.fx_id,
+    signature_valid: signatureValid,
+    manifest_hash_match: recomputedManifestHash === portal.manifest_sha256,
+    glyph_valid: Boolean(glyphCheck?.signature_valid),
+    all_files_intact: allIntact,
+    checked_count: checkedFiles.length,
+    checked_files: checkedFiles,
+    verified_at: new Date().toISOString(),
+  };
+}
+
+// ========================================================================= Client Sign-Off / Revision Feedback
+export function recordPremiereFeedbackCore(
+  db,
+  slug,
+  { reviewer_name = "Client Reviewer", verdict = "approved_for_launch", notes = "" } = {}
+) {
+  const portal = getPremierePortalBySlug(db, slug);
+  if (!portal) {
+    const err = new Error(`Premiere portal "${slug}" not found`);
+    err.status = 404;
+    throw err;
+  }
+  const cleanVerdict = verdict === "revision_requested" ? "revision_requested" : "approved_for_launch";
+  const entry = {
+    id: `fb_${crypto.randomBytes(3).toString("hex")}`,
+    reviewer_name: String(reviewer_name || "Client Reviewer").trim().slice(0, 80),
+    verdict: cleanVerdict,
+    notes: String(notes || "").trim().slice(0, 800),
+    created_at: new Date().toISOString(),
+  };
+
+  const updated = {
+    ...portal,
+    client_status: cleanVerdict,
+    feedback: [entry, ...(portal.feedback || [])].slice(0, 25),
+  };
+  savePremierePortal(db, updated);
+
+  if (db?.createBusEvent) {
+    db.createBusEvent({
+      event_type: "studio.premiere.client_signoff",
+      chain_run_id: "",
+      source_system: "premiere_portal",
+      severity: cleanVerdict === "approved_for_launch" ? "success" : "warning",
+      payload_summary: `${entry.reviewer_name} marked "${portal.title}" as ${cleanVerdict}${entry.notes ? `: "${entry.notes.slice(0, 120)}"` : ""}.`,
+    });
+  }
+
+  return { portal: updated, feedback: entry };
+}
+
+// ========================================================================= Standalone Cinema Screening Room HTML (/premiere/:slug)
+export function buildPremierePortalHtml(portal) {
+  const captions = portal.social_pack?.social_captions || {};
+  const hasThreeJs = Boolean(portal.extra_assets?.standalone_html_url);
+  const ytUrl = escapeHtml(portal.social_pack?.youtube_16x9_url || portal.master_video_url || "");
+  const reelsUrl = escapeHtml(portal.social_pack?.shorts_9x16_url || "");
+  const sqUrl = escapeHtml(portal.social_pack?.linkedin_1x1_url || "");
+  const thumbUrl = escapeHtml(portal.social_pack?.thumbnail_url || "");
+  const zipKb = (Number(portal.release_zip_bytes || 0) / 1024).toFixed(1);
+
+  const feedbackHtml = (portal.feedback || [])
+    .map(
+      (fb) => `
+      <div class="fb-item ${fb.verdict === "approved_for_launch" ? "fb-ok" : "fb-rev"}">
+        <div class="fb-head">
+          <strong>${escapeHtml(fb.reviewer_name)}</strong>
+          <span class="pill ${fb.verdict === "approved_for_launch" ? "pill-green" : "pill-amber"}">${
+        fb.verdict === "approved_for_launch" ? "APPROVED FOR LAUNCH" : "REVISION NOTES"
+      }</span>
+        </div>
+        ${fb.notes ? `<p>${escapeHtml(fb.notes)}</p>` : ""}
+        <small>${escapeHtml(new Date(fb.created_at).toLocaleString())}</small>
+      </div>`
+    )
+    .join("");
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Premiere Screening Room — ${escapeHtml(portal.title)}</title>
+  <style>
+    :root { --bg:#050814; --panel:#0c1326; --border:#1e2944; --text:#f1f5f9; --muted:#94a3b8; --emerald:#10b981; --amber:#f59e0b; --cyan:#22d3ee; --indigo:#818cf8; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at top, #121c38 0%, var(--bg) 55%); color: var(--text); min-height: 100vh; }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 28px 20px 64px; }
+    .top { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:16px; border-bottom:1px solid var(--border); padding-bottom:20px; margin-bottom:24px; }
+    .eyebrow { font-size:11px; text-transform:uppercase; letter-spacing:0.14em; color:var(--amber); font-weight:700; }
+    h1 { margin:6px 0 8px; font-size:28px; line-height:1.15; letter-spacing:-0.02em; }
+    .sub { color:var(--muted); font-size:14px; max-width:680px; margin:0; }
+    .badges { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    .pill { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 11px; font-size:11px; font-weight:700; border:1px solid var(--border); background:#0f172a; }
+    .pill-green { background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.45); color:#6ee7b7; }
+    .pill-indigo { background:rgba(129,140,248,0.14); border-color:rgba(129,140,248,0.45); color:#c7d2fe; font-family:ui-monospace,monospace; }
+    .pill-amber { background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.45); color:#fcd34d; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; }
+    .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:10px; font-size:13px; font-weight:700; text-decoration:none; cursor:pointer; border:1px solid transparent; transition:transform .12s ease, opacity .12s ease; }
+    .btn:hover { opacity:0.92; transform:translateY(-1px); }
+    .btn-primary { background:var(--emerald); color:#022c22; }
+    .btn-cyan { background:rgba(34,211,238,0.14); border-color:rgba(34,211,238,0.45); color:#a5f3fc; }
+    .btn-ghost { background:#111a31; border-color:var(--border); color:var(--text); }
+    .grid-main { display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap:20px; }
+    @media (max-width: 920px) { .grid-main { grid-template-columns: 1fr; } }
+    .card { background:rgba(12,19,38,0.92); border:1px solid var(--border); border-radius:16px; padding:18px; }
+    .card h2 { margin:0 0 12px; font-size:15px; display:flex; align-items:center; justify-content:space-between; }
+    .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+    .tab { background:#0f172a; border:1px solid var(--border); color:var(--muted); border-radius:9px; padding:7px 12px; font-size:12px; font-weight:600; cursor:pointer; }
+    .tab.active { background:rgba(245,158,11,0.18); border-color:var(--amber); color:#fde68a; }
+    .stage-box { background:#020617; border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:360px; }
+    .stage-box video, .stage-box img { max-width:100%; max-height:480px; width:100%; display:block; }
+    .strip { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-top:16px; }
+    .mini { background:#070d1d; border:1px solid var(--border); border-radius:12px; padding:10px; }
+    .mini .lbl { font-size:11px; color:var(--cyan); font-weight:700; margin-bottom:6px; display:flex; justify-content:space-between; }
+    .mini video, .mini img { width:100%; height:112px; object-fit:cover; border-radius:8px; background:#000; }
+    .verify-box { background:#070d1d; border:1px solid var(--border); border-radius:12px; padding:12px; font-size:12px; margin-bottom:14px; }
+    .verify-res { margin-top:10px; padding:9px 11px; border-radius:9px; font-family:ui-monospace,monospace; font-size:11px; display:none; }
+    .verify-res.ok { display:block; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.45); color:#6ee7b7; }
+    .verify-res.err { display:block; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.45); color:#fca5a5; }
+    label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin:10px 0 4px; }
+    input, textarea, select { width:100%; background:#070d1d; border:1px solid var(--border); color:var(--text); border-radius:9px; padding:9px 11px; font-size:13px; font-family:inherit; }
+    textarea { min-height:76px; resize:vertical; }
+    .fb-list { margin-top:14px; display:flex; flex-direction:column; gap:8px; }
+    .fb-item { background:#070d1d; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12px; }
+    .fb-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+    .fb-item p { margin:4px 0; color:#cbd5e1; }
+    .fb-item small { color:var(--muted); font-size:10px; }
+    .cap-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-top:20px; }
+    .cap { background:#070d1d; border:1px solid var(--border); border-radius:12px; padding:12px; font-size:12px; }
+    .cap pre { white-space:pre-wrap; font-family:inherit; color:#cbd5e1; margin:8px 0 0; font-size:12px; line-height:1.45; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <div class="eyebrow">FRAYMUS v4.1 · SOVEREIGN PREMIERE SCREENING ROOM · ${escapeHtml(portal.client_name)}</div>
+        <h1>${escapeHtml(portal.title)}</h1>
+        <p class="sub">${escapeHtml(portal.brief || "")}</p>
+        <div class="badges">
+          <span class="pill pill-green">✓ ED25519 VERIFIED RELEASE</span>
+          <span class="pill pill-indigo">GlyphSmith ${escapeHtml(portal.fx_id)}</span>
+          <span class="pill pill-amber">${escapeHtml(portal.files.length)} SHA-256 Sealed Files</span>
+          <span class="pill" id="client-status-pill">Status: ${escapeHtml(portal.client_status)}</span>
+        </div>
+      </div>
+      <div class="actions">
+        <a class="btn btn-primary" href="${escapeHtml(portal.release_zip_url)}" download>⬇ Download Full Release Kit .zip (${zipKb} KB)</a>
+        ${hasThreeJs ? `<a class="btn btn-cyan" href="${escapeHtml(portal.extra_assets.standalone_html_url)}" target="_blank" rel="noreferrer">◈ Open Interactive 3D Three.js Showcase ↗</a>` : ""}
+        <a class="btn btn-ghost" href="${escapeHtml(portal.manifest_url)}" download>Verify Manifest JSON</a>
+      </div>
+    </header>
+
+    <div class="grid-main">
+      <section class="card">
+        <h2>
+          <span>Multi-Platform Premiere Theater</span>
+          <span style="font-size:11px;color:var(--muted);font-family:ui-monospace,monospace;">${escapeHtml(portal.id)}</span>
+        </h2>
+        <div class="tabs">
+          <button class="tab active" type="button" data-view="yt">16:9 YouTube Master</button>
+          <button class="tab" type="button" data-view="reels">9:16 Shorts / Reels</button>
+          <button class="tab" type="button" data-view="sq">1:1 LinkedIn / X</button>
+          <button class="tab" type="button" data-view="thumb">1280×720 Thumbnail</button>
+        </div>
+        <div class="stage-box" id="stage-box">
+          <video id="main-video" src="${ytUrl}" poster="${thumbUrl}" controls playsinline></video>
+        </div>
+
+        <div class="strip">
+          <div class="mini">
+            <div class="lbl"><span>16:9 YouTube</span><a href="${ytUrl}" download style="color:var(--emerald)">MP4</a></div>
+            <video src="${ytUrl}" muted playsinline preload="metadata"></video>
+          </div>
+          ${reelsUrl ? `<div class="mini"><div class="lbl"><span>9:16 Reels</span><a href="${reelsUrl}" download style="color:var(--emerald)">MP4</a></div><video src="${reelsUrl}" muted playsinline preload="metadata"></video></div>` : ""}
+          ${sqUrl ? `<div class="mini"><div class="lbl"><span>1:1 Feed</span><a href="${sqUrl}" download style="color:var(--emerald)">MP4</a></div><video src="${sqUrl}" muted playsinline preload="metadata"></video></div>` : ""}
+          ${thumbUrl ? `<div class="mini"><div class="lbl"><span>Thumbnail</span><a href="${thumbUrl}" download style="color:var(--emerald)">IMG</a></div><img src="${thumbUrl}" alt="Thumbnail" /></div>` : ""}
+        </div>
+      </section>
+
+      <aside class="card">
+        <h2>Cryptographic Verification & Client Sign-Off</h2>
+        <div class="verify-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <strong>Offline SHA-256 + Ed25519 Audit</strong>
+              <div style="color:var(--muted);font-size:11px;margin-top:2px;">Re-hashes all ${portal.files.length} files on disk against agency keypair</div>
+            </div>
+            <button id="verify-btn" type="button" class="btn btn-cyan" style="padding:7px 12px;font-size:12px;">Verify Now</button>
+          </div>
+          <div id="verify-res" class="verify-res"></div>
+        </div>
+
+        <form id="signoff-form">
+          <label for="rev-name">Reviewer / Client Name</label>
+          <input id="rev-name" value="${escapeHtml(portal.client_name)}" required />
+          <label for="rev-verdict">Release Sign-Off Decision</label>
+          <select id="rev-verdict">
+            <option value="approved_for_launch">✓ Approved for Public Launch</option>
+            <option value="revision_requested">✎ Request Revision Notes</option>
+          </select>
+          <label for="rev-notes">Screening Notes (Optional)</label>
+          <textarea id="rev-notes" placeholder="Looks broadcast ready! Ship 16:9 to YouTube and 9:16 to Reels."></textarea>
+          <button type="submit" id="signoff-btn" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:12px;">Submit Client Sign-Off</button>
+        </form>
+
+        <div class="fb-list" id="fb-list">${feedbackHtml}</div>
+      </aside>
+    </div>
+
+    <section class="cap-grid">
+      <div class="cap">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>YouTube Caption (Ed25519 Sealed)</strong>
+          <button class="tab" type="button" onclick="copyText('cap-yt')">Copy</button>
+        </div>
+        <pre id="cap-yt">${escapeHtml(captions.youtube || portal.title)}</pre>
+      </div>
+      <div class="cap">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>Shorts / Reels Caption (Ed25519 Sealed)</strong>
+          <button class="tab" type="button" onclick="copyText('cap-reels')">Copy</button>
+        </div>
+        <pre id="cap-reels">${escapeHtml(captions.reels || portal.title)}</pre>
+      </div>
+      <div class="cap">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>LinkedIn / X Caption (Ed25519 Sealed)</strong>
+          <button class="tab" type="button" onclick="copyText('cap-li')">Copy</button>
+        </div>
+        <pre id="cap-li">${escapeHtml(captions.linkedin || portal.title)}</pre>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SLUG = ${JSON.stringify(portal.slug)};
+    const SOURCES = {
+      yt: { type: "video", url: ${JSON.stringify(portal.social_pack?.youtube_16x9_url || portal.master_video_url || "")} },
+      reels: { type: "video", url: ${JSON.stringify(portal.social_pack?.shorts_9x16_url || "")} },
+      sq: { type: "video", url: ${JSON.stringify(portal.social_pack?.linkedin_1x1_url || "")} },
+      thumb: { type: "img", url: ${JSON.stringify(portal.social_pack?.thumbnail_url || "")} }
+    };
+    const stageBox = document.getElementById("stage-box");
+    document.querySelectorAll(".tabs .tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tabs .tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const item = SOURCES[btn.dataset.view];
+        if (!item || !item.url) return;
+        if (item.type === "img") {
+          stageBox.innerHTML = '<img src="' + item.url + '" alt="Thumbnail" />';
+        } else {
+          stageBox.innerHTML = '<video src="' + item.url + '" controls autoplay playsinline></video>';
+        }
+      });
+    });
+
+    function copyText(id) {
+      const txt = document.getElementById(id)?.innerText || "";
+      if (navigator.clipboard) navigator.clipboard.writeText(txt);
+    }
+
+    document.getElementById("verify-btn").addEventListener("click", async () => {
+      const box = document.getElementById("verify-res");
+      box.className = "verify-res ok";
+      box.textContent = "Verifying SHA-256 hashes & Ed25519 signature...";
+      try {
+        const res = await fetch("/api/media/premieres/" + encodeURIComponent(SLUG) + "/verify", { method: "POST" });
+        const data = await res.json();
+        if (data.ok) {
+          box.className = "verify-res ok";
+          box.textContent = "✓ VERIFIED: " + data.checked_count + "/" + data.checked_count + " files SHA-256 intact · Ed25519 Valid · GlyphSmith Valid (" + data.fx_id + ")";
+        } else {
+          box.className = "verify-res err";
+          box.textContent = "✗ Verification failed (sig=" + data.signature_valid + ", intact=" + data.all_files_intact + ")";
+        }
+      } catch (e) {
+        box.className = "verify-res err";
+        box.textContent = "Verification error: " + e.message;
+      }
+    });
+
+    document.getElementById("signoff-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("signoff-btn");
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+      try {
+        const res = await fetch("/api/media/premieres/" + encodeURIComponent(SLUG) + "/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reviewer_name: document.getElementById("rev-name").value,
+            verdict: document.getElementById("rev-verdict").value,
+            notes: document.getElementById("rev-notes").value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Sign-off failed");
+        const pill = document.getElementById("client-status-pill");
+        if (pill) pill.textContent = "Status: " + data.portal.client_status;
+        const list = document.getElementById("fb-list");
+        const div = document.createElement("div");
+        div.className = "fb-item";
+        div.innerHTML = '<div class="fb-head"><strong>' + data.feedback.reviewer_name + '</strong><span class="pill ' +
+          (data.feedback.verdict === "approved_for_launch" ? "pill-green" : "pill-amber") + '">' +
+          (data.feedback.verdict === "approved_for_launch" ? "APPROVED FOR LAUNCH" : "REVISION NOTES") +
+          '</span></div>' + (data.feedback.notes ? '<p>' + data.feedback.notes + '</p>' : '') +
+          '<small>Just now</small>';
+        list.prepend(div);
+        document.getElementById("rev-notes").value = "";
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit Client Sign-Off";
+      }
+    });
+  </script>
+</body>
+</html>`;
+}

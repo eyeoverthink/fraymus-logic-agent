@@ -101,6 +101,20 @@ export function deleteAutonomousFilmRun(db, id) {
   return { deleted: next.length !== existing.length, items: next };
 }
 
+export function updateAutonomousFilmRun(db, id, patch = {}) {
+  const existing = listAutonomousFilmRuns(db);
+  let updated = null;
+  const next = existing.map((x) => {
+    if (x.id !== id) return x;
+    updated = { ...x, ...patch };
+    return updated;
+  });
+  if (updated && db?.setSettings) {
+    db.setSettings({ autonomous_film_runs_json: JSON.stringify(next) });
+  }
+  return updated;
+}
+
 export async function getAutonomousFilmContext(db) {
   const comfy = process.env.NODE_ENV === "test" ? { online: false } : await probeComfyUI();
   return {
@@ -125,6 +139,7 @@ export async function runAutonomousFilmAgentCore(
   db,
   mediaDir,
   {
+    run_id = "",
     production_mode = "product-3d-launch", // "product-3d-launch" | "cinema-film" | "cartoon-episode"
     title = "",
     brief = "",
@@ -139,7 +154,10 @@ export async function runAutonomousFilmAgentCore(
 ) {
   fs.mkdirSync(mediaDir, { recursive: true });
   const modeDef = AUTONOMOUS_FILM_MODES.find((m) => m.id === production_mode) || AUTONOMOUS_FILM_MODES[0];
-  const runId = `afilm_${crypto.randomBytes(4).toString("hex")}`;
+  const cleanClientId = String(run_id || "").trim();
+  const runId = /^afilm_[a-zA-Z0-9_-]{4,24}$/.test(cleanClientId)
+    ? cleanClientId
+    : `afilm_${crypto.randomBytes(4).toString("hex")}`;
   const runTitle = String(title || modeDef.default_title).trim();
   const runBrief = String(brief || modeDef.default_brief).trim();
   const tStart = Date.now();
@@ -357,7 +375,17 @@ export async function runAutonomousFilmAgentCore(
       risk_tier: "approval",
       approval_status: "pending_approval",
       input_json: { run_id: runId, production_mode: modeDef.id, title: runTitle },
-      output_json: { master_video_url: masterVideoUrl, social_pack: soc.pack },
+      output_json: {
+        run_id: runId,
+        mode_name: modeDef.name,
+        production_mode: modeDef.id,
+        fx_id: soc.pack?.fx_id || "",
+        total_duration_ms: Date.now() - tStart,
+        master_video_url: masterVideoUrl,
+        social_pack: soc.pack,
+        extra_assets: extraAssets,
+        stages,
+      },
       preview_url: soc.pack.thumbnail_url,
     });
     approvalJobId = job?.id || "";

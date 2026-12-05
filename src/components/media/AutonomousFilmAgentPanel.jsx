@@ -1,12 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  Archive,
   CheckCircle2,
   Copy,
   Download,
   ExternalLink,
   FileJson,
   Film,
+  Globe,
   Loader2,
   Rocket,
   ShieldCheck,
@@ -23,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 export default function AutonomousFilmAgentPanel() {
   const [ctx, setCtx] = useState(null);
+  const [premieres, setPremieres] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [modeId, setModeId] = useState("product-3d-launch");
@@ -36,14 +39,21 @@ export default function AutonomousFilmAgentPanel() {
   const [verticalMode, setVerticalMode] = useState("blur-frame");
   const [fastMode, setFastMode] = useState(true);
   const [requireApproval, setRequireApproval] = useState(true);
+  const [clientName, setClientName] = useState("ORRIN Aerospace Client");
 
   const [running, setRunning] = useState(false);
+  const [liveStage, setLiveStage] = useState(null);
   const [activeRun, setActiveRun] = useState(null);
+  const [publishing, setPublishing] = useState(false);
+  const [verifyingSlug, setVerifyingSlug] = useState("");
+  const [verifyBySlug, setVerifyBySlug] = useState({});
+  const sseRef = useRef(null);
 
   async function loadContext() {
     try {
-      const data = await api.listAutonomousFilmRuns();
+      const [data, premData] = await Promise.all([api.listAutonomousFilmRuns(), api.listPremieres()]);
       setCtx(data);
+      setPremieres(premData?.items || []);
       if (!activeRun && data.runs?.[0]) setActiveRun(data.runs[0]);
     } catch (err) {
       toast.error(err?.message || "Failed to load Autonomous Film Director");
@@ -54,6 +64,12 @@ export default function AutonomousFilmAgentPanel() {
 
   useEffect(() => {
     loadContext();
+    return () => {
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -67,9 +83,40 @@ export default function AutonomousFilmAgentPanel() {
   }
 
   async function handleLaunch() {
+    const clientRunId = `afilm_${Math.random().toString(36).slice(2, 10)}`;
     setRunning(true);
+    setLiveStage({ step: 1, name: "Connecting live SSE telemetry...", percent: 8, summary: "" });
+
+    if (sseRef.current) {
+      sseRef.current.close();
+      sseRef.current = null;
+    }
+    try {
+      const es = new EventSource(`/api/media/director-agent/runs/${encodeURIComponent(clientRunId)}/events`);
+      sseRef.current = es;
+      es.onmessage = (evt) => {
+        try {
+          const parsed = JSON.parse(evt.data);
+          if (parsed?.step) {
+            setLiveStage({
+              step: parsed.step,
+              name: parsed.name || `Stage ${parsed.step}/6`,
+              percent: parsed.percent ?? Math.round((parsed.step / 6) * 100),
+              summary: parsed.summary || "",
+              status: parsed.status || "running",
+            });
+          }
+        } catch {
+          // ignore ping/parse errors
+        }
+      };
+    } catch {
+      // EventSource optional fallback
+    }
+
     try {
       const res = await api.runAutonomousFilmAgent({
+        run_id: clientRunId,
         production_mode: modeId,
         title: title.trim(),
         brief: brief.trim(),
@@ -92,7 +139,90 @@ export default function AutonomousFilmAgentPanel() {
     } catch (err) {
       toast.error(err?.message || "Autonomous film production failed");
     } finally {
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
+      }
       setRunning(false);
+      setLiveStage(null);
+    }
+  }
+
+  async function handlePublishPremiere(runId) {
+    if (!runId) return;
+    setPublishing(true);
+    try {
+      const res = await api.publishPremierePortal({
+        run_id: runId,
+        client_name: clientName.trim() || "Sovereign Client",
+        create_engagement: true,
+      });
+      const portal = res.portal;
+      setPremieres((prev) => [portal, ...prev.filter((p) => p.slug !== portal.slug)]);
+      setActiveRun((prev) =>
+        prev && prev.id === runId
+          ? {
+              ...prev,
+              status: "published",
+              premiere_id: portal.id,
+              premiere_slug: portal.slug,
+              premiere_url: portal.premiere_url,
+              release_zip_url: portal.release_zip_url,
+            }
+          : prev
+      );
+      setCtx((prev) =>
+        prev
+          ? {
+              ...prev,
+              runs: (prev.runs || []).map((r) =>
+                r.id === runId
+                  ? {
+                      ...r,
+                      status: "published",
+                      premiere_slug: portal.slug,
+                      premiere_url: portal.premiere_url,
+                      release_zip_url: portal.release_zip_url,
+                    }
+                  : r
+              ),
+            }
+          : prev
+      );
+      toast.success(
+        `Published Premiere Portal at ${portal.premiere_url} + ${(portal.release_zip_bytes / 1024).toFixed(1)} KB .zip Release Kit!`
+      );
+    } catch (err) {
+      toast.error(err?.message || "Failed to publish Premiere Portal");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  async function handleVerifyPremiere(slug) {
+    setVerifyingSlug(slug);
+    try {
+      const res = await api.verifyPremierePortal(slug);
+      setVerifyBySlug((prev) => ({ ...prev, [slug]: res }));
+      if (res.ok) {
+        toast.success(`Verified ${res.checked_count}/${res.checked_count} files SHA-256 intact + Ed25519 valid!`);
+      } else {
+        toast.error("Premiere verification failed");
+      }
+    } catch (err) {
+      toast.error(err?.message || "Verification failed");
+    } finally {
+      setVerifyingSlug("");
+    }
+  }
+
+  async function handleDeletePremiere(slug) {
+    try {
+      await api.deletePremierePortal(slug);
+      setPremieres((prev) => prev.filter((p) => p.slug !== slug));
+      toast.success("Removed Premiere Portal");
+    } catch (err) {
+      toast.error(err?.message || "Delete failed");
     }
   }
 
@@ -121,12 +251,15 @@ export default function AutonomousFilmAgentPanel() {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-16 text-sm text-muted-foreground gap-2">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading FRAYMUS v4.0 Autonomous Film Director...
+        <Loader2 className="w-4 h-4 animate-spin" /> Loading FRAYMUS v4.1 Autonomous Film Director...
       </div>
     );
   }
 
   const activeModeObj = (ctx?.modes || []).find((m) => m.id === modeId) || (ctx?.modes || [])[0];
+  const matchedPremiere = activeRun
+    ? premieres.find((p) => p.run_id === activeRun.id || p.slug === activeRun.premiere_slug) || null
+    : null;
 
   return (
     <div className="space-y-5">
@@ -137,14 +270,14 @@ export default function AutonomousFilmAgentPanel() {
             <div>
               <CardTitle className="text-base flex items-center gap-2 text-amber-300">
                 <Rocket className="w-4 h-4" />
-                FRAYMUS v4.0 · Sovereign Autonomous Film Director Agent (Brief → Master → Social Kit)
+                FRAYMUS v4.1 · Sovereign Autonomous Film Director &amp; Premiere Delivery Portal
               </CardTitle>
               <CardDescription className="text-xs text-slate-400 mt-0.5">
-                One creative brief orchestrates all 6 stages end-to-end on your local machine (`$0.00` cloud cost): Audit/Bible Lock → Headless Blender 5.3 / RTX GPU → Master MP4 (`-14 LUFS`) → Ed25519 Seal → `16:9` / `9:16` / `1:1` Social Pack + `/approve` gate.
+                One creative brief orchestrates all 6 stages live over SSE on your local machine ($0.00 cloud cost): Audit/Bible Lock → Headless Blender 5.3 / RTX GPU → Master MP4 → Social Pack → Approve-to-Publish Screening Room &amp; .zip Release Kit.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px]">v4.0 CAPSTONE</Badge>
+              <Badge className="bg-amber-500 text-slate-950 font-bold text-[10px]">v4.1 PREMIERE</Badge>
               {ctx?.hardware?.blender?.installed && (
                 <Badge variant="outline" className="border-cyan-400/40 text-cyan-300 text-[10px]">
                   {ctx.hardware.blender.version}
@@ -182,12 +315,21 @@ export default function AutonomousFilmAgentPanel() {
             ))}
           </div>
 
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-4">
             <div className="space-y-1">
               <label className="text-[11px] uppercase tracking-wider text-slate-400">Production Title</label>
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                className="h-9 bg-slate-900 border-slate-700 text-xs text-slate-100"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] uppercase tracking-wider text-slate-400">Client / Brand Name</label>
+              <Input
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
                 className="h-9 bg-slate-900 border-slate-700 text-xs text-slate-100"
               />
             </div>
@@ -259,9 +401,29 @@ export default function AutonomousFilmAgentPanel() {
             <Textarea
               value={brief}
               onChange={(e) => setBrief(e.target.value)}
-              className="min-h-[60px] bg-slate-900 border-slate-700 text-xs text-slate-100"
+              className="min-h-[58px] bg-slate-900 border-slate-700 text-xs text-slate-100"
             />
           </div>
+
+          {/* Live SSE Progress Strip */}
+          {running && liveStage && (
+            <div className="rounded-xl border border-cyan-500/40 bg-cyan-950/25 p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-cyan-300 flex items-center gap-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  LIVE SSE · STAGE {liveStage.step}/6: {liveStage.name}
+                </span>
+                <span className="font-mono text-cyan-200">{liveStage.percent}%</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.max(8, liveStage.percent))}%` }}
+                />
+              </div>
+              {liveStage.summary && <div className="text-[11px] text-slate-300">{liveStage.summary}</div>}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
@@ -281,7 +443,7 @@ export default function AutonomousFilmAgentPanel() {
                   onChange={(e) => setRequireApproval(e.target.checked)}
                   className="rounded border-slate-600"
                 />
-                Queue Release in 1-Tap `/approve` Gate
+                Queue Release in 1-Tap /approve Gate
               </label>
             </div>
 
@@ -291,7 +453,7 @@ export default function AutonomousFilmAgentPanel() {
               className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs gap-2 px-5"
             >
               {running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Rocket className="w-4 h-4" />}
-              {running ? "Executing 6-Stage Autonomous Production..." : "Launch Autonomous 6-Stage Production (v4.0)"}
+              {running ? "Streaming Live 6-Stage SSE Run..." : "Launch Autonomous 6-Stage Production (v4.1)"}
             </Button>
           </div>
         </CardContent>
@@ -314,31 +476,67 @@ export default function AutonomousFilmAgentPanel() {
                   <Badge variant="outline" className="border-indigo-400/40 text-indigo-200 font-mono text-[10px]">
                     <ShieldCheck className="w-3 h-3 mr-1" /> GlyphSmith {activeRun.social_pack?.fx_id}
                   </Badge>
-                  {activeRun.approval_job_id && (
+                  {activeRun.approval_job_id && !matchedPremiere && (
                     <Link
                       to="/approve"
                       className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-200 hover:bg-amber-500/30"
                     >
-                      Queued in /approve ({activeRun.approval_job_id}) →
+                      Review in /approve ({activeRun.approval_job_id}) →
                     </Link>
+                  )}
+                  {matchedPremiere && (
+                    <Badge className="bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[10px]">
+                      PORTAL PUBLISHED · {matchedPremiere.client_status}
+                    </Badge>
                   )}
                 </CardDescription>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
+                {matchedPremiere ? (
+                  <>
+                    <a
+                      href={matchedPremiere.premiere_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500 px-3 py-1.5 text-slate-950 hover:bg-emerald-400 font-bold"
+                    >
+                      <Globe className="w-3.5 h-3.5" /> Open Screening Room ↗
+                    </a>
+                    <a
+                      href={matchedPremiere.release_zip_url}
+                      download
+                      className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/50 bg-emerald-500/15 px-2.5 py-1.5 text-emerald-200 hover:bg-emerald-500/25 font-medium"
+                    >
+                      <Archive className="w-3.5 h-3.5" /> Release Kit .zip (
+                      {((matchedPremiere.release_zip_bytes || 0) / 1024).toFixed(0)} KB)
+                    </a>
+                  </>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => handlePublishPremiere(activeRun.id)}
+                    disabled={publishing}
+                    className="h-8 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-xs gap-1.5"
+                  >
+                    {publishing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />}
+                    Publish Client Premiere Portal + .zip Kit
+                  </Button>
+                )}
+
                 {activeRun.extra_assets?.standalone_html_url && (
                   <a
                     href={activeRun.extra_assets.standalone_html_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-md border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-1 text-cyan-200 hover:bg-cyan-500/25 font-medium"
+                    className="inline-flex items-center gap-1 rounded-md border border-cyan-400/50 bg-cyan-500/15 px-2.5 py-1.5 text-cyan-200 hover:bg-cyan-500/25 font-medium"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" /> Interactive Three.js Page
+                    <ExternalLink className="w-3.5 h-3.5" /> Three.js 3D Page
                   </a>
                 )}
                 {activeRun.dossier_url && (
                   <a href={activeRun.dossier_url} download className="inline-flex items-center gap-1 text-amber-300 hover:underline">
-                    <FileJson className="w-3.5 h-3.5" /> Premiere Dossier JSON
+                    <FileJson className="w-3.5 h-3.5" /> Dossier JSON
                   </a>
                 )}
               </div>
@@ -421,7 +619,7 @@ export default function AutonomousFilmAgentPanel() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => copyCaption("Reels/Shorts", activeRun.social_pack?.social_captions?.reels_shorts)}
+                onClick={() => copyCaption("Reels/Shorts", activeRun.social_pack?.social_captions?.reels || activeRun.social_pack?.social_captions?.reels_shorts)}
                 className="h-7 text-[11px] border-cyan-500/40 text-cyan-300 gap-1"
               >
                 <Copy className="w-3 h-3" /> Copy Reels Caption
@@ -441,13 +639,111 @@ export default function AutonomousFilmAgentPanel() {
         </Card>
       )}
 
+      {/* ================================================= PUBLISHED PREMIERE DELIVERY PORTALS */}
+      {premieres.length > 0 && (
+        <Card className="border-cyan-500/35 bg-slate-950/95 text-slate-100">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center gap-2 text-cyan-300">
+              <Globe className="w-4 h-4" />
+              Published Client Premiere Portals &amp; Release Kits ({premieres.length})
+            </CardTitle>
+            <CardDescription className="text-xs text-slate-400">
+              Shareable zero-login Screening Rooms with offline SHA-256 + Ed25519 verification, downloadable .zip Release Kits, and live Client Sign-Off feedback.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {premieres.map((p) => {
+              const vReport = verifyBySlug[p.slug];
+              return (
+                <div
+                  key={p.slug}
+                  className="rounded-xl border border-slate-800 bg-slate-900/75 p-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-slate-100">{p.title}</span>
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] ${
+                          p.client_status === "approved_for_launch"
+                            ? "border-emerald-400/50 text-emerald-300 bg-emerald-500/10"
+                            : p.client_status === "revision_requested"
+                              ? "border-amber-400/50 text-amber-300 bg-amber-500/10"
+                              : "border-cyan-400/50 text-cyan-200 bg-cyan-500/10"
+                        }`}
+                      >
+                        {p.client_status}
+                      </Badge>
+                      <Badge variant="outline" className="border-indigo-400/40 text-indigo-200 font-mono text-[10px]">
+                        {p.fx_id}
+                      </Badge>
+                    </div>
+                    <div className="text-[11px] text-slate-400 font-mono">
+                      Client: {p.client_name} · {p.files?.length || 0} SHA-256 files ·{" "}
+                      {((p.release_zip_bytes || 0) / 1024).toFixed(1)} KB .zip · {(p.feedback || []).length} sign-off(s)
+                    </div>
+                    {vReport && (
+                      <div className={`text-[11px] font-mono ${vReport.ok ? "text-emerald-300" : "text-rose-300"}`}>
+                        {vReport.ok
+                          ? `✓ VERIFIED ON DISK: ${vReport.checked_count}/${vReport.checked_count} files SHA-256 match · Ed25519 Valid · GlyphSmith Valid`
+                          : "✗ Verification failed"}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={verifyingSlug === p.slug}
+                      onClick={() => handleVerifyPremiere(p.slug)}
+                      className="h-7 text-[11px] border-indigo-400/40 text-indigo-200 gap-1"
+                    >
+                      {verifyingSlug === p.slug ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <ShieldCheck className="w-3 h-3" />
+                      )}
+                      Verify SHA-256
+                    </Button>
+                    <a
+                      href={p.release_zip_url}
+                      download
+                      className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-200 hover:bg-emerald-500/25 font-medium"
+                    >
+                      <Archive className="w-3 h-3" /> .zip Kit
+                    </a>
+                    <a
+                      href={p.premiere_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md bg-cyan-400 px-2.5 py-1 text-[11px] text-slate-950 hover:bg-cyan-300 font-bold"
+                    >
+                      Screening Room ↗
+                    </a>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 text-slate-400 hover:text-rose-400"
+                      onClick={() => handleDeletePremiere(p.slug)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
+
       {/* ================================================= SAVED AUTONOMOUS PREMIERE VAULT */}
       {(ctx?.runs || []).length > 0 && (
         <Card className="border-slate-800 bg-slate-950/90 text-slate-100">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2 text-slate-200">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              Autonomous Premiere Vault ({ctx.runs.length})
+              Autonomous Production Runs ({ctx.runs.length})
             </CardTitle>
           </CardHeader>
           <CardContent>
