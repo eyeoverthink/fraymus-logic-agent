@@ -287,6 +287,12 @@ export const api = {
   deleteGlobalDubRun: (id) =>
     request(`/api/media/dubbing/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.0.0 — 1-Click Viral Clip Extractor, 9:16 Auto-Reframe & YouTube Chapter Splitter
+  getViralClipsContext: () => request("/api/media/clips/context"),
+  extractViralClips: (payload) => request("/api/media/clips/extract", { method: "POST", body: payload }),
+  deleteViralClipPack: (id) =>
+    request(`/api/media/clips/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

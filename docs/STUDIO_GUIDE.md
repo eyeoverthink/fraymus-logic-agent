@@ -1,0 +1,140 @@
+# FRAYMUS Studio Operator's Guide (`v5.0.0`)
+
+This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v5.0.0`)** — from single-click autonomous filmmaking and local RTX neural digital twins to multi-language global dubbing, multilingual client screening rooms, viral `9:16` clip extraction, and Ed25519-verified Logic Chain execution.
+
+---
+
+## Table of Contents
+1. [Global Navigation & Sovereign Pages](#1-global-navigation--sovereign-pages)
+2. [Viral Clips & Chapters (`v5.0`)](#2-viral-clips--chapters-v50)
+3. [Global Dubbing & Neural Twin Lip-Sync (`v4.7`–`v4.9`)](#3-global-dubbing--neural-twin-lip-sync-v47v49)
+4. [Multilingual Premiere Screening Rooms (`/premiere/:slug`, `v4.1`–`v4.8`)](#4-multilingual-premiere-screening-rooms-premiereslug-v41v48)
+5. [Pro Video Studio & Speech-Reactive RTX Neural Twin (`v2.6`–`v4.6`)](#5-pro-video-studio--speech-reactive-rtx-neural-twin-v26v46)
+6. [Live Virtual Broadcast Switcher (`v4.3`)](#6-live-virtual-broadcast-switcher-v43)
+7. [Multi-Track Broadcast Audio Mastering & Foley DAW (`v4.2`)](#7-multi-track-broadcast-audio-mastering--foley-daw-v42)
+8. [Autonomous 6-Stage Film Director Agent (`v4.0`–`v4.1`)](#8-autonomous-6-stage-film-director-agent-v40v41)
+9. [Blender 5.3 Previz, Phone-Cam QR, World Bible, Cinema Sequencer & Three.js (`v3.2`–`v3.9`)](#9-blender-53-previz-phone-cam-qr-world-bible-cinema-sequencer--threejs-v32v39)
+10. [Logic Chain, 29-Agent Fleet, `/approve` Queue & SVA-Gate (`v1.0`–`v2.5`)](#10-logic-chain-29-agent-fleet-approve-queue--sva-gate-v10v25)
+
+---
+
+## 1. Global Navigation & Sovereign Pages
+
+| Route | Purpose |
+| :--- | :--- |
+| `/` | **Logic Chain**: 4-stage multi-model reasoning (`Architect → Algorithm → Critic → Integrator`), Privacy Membrane, JEV consensus & Ed25519 receipts |
+| `/approve` | **Approve Queue**: 1-tap human-in-the-loop governance gate for Logic Chain votes, media renders, and Approve-to-Publish Premiere portals |
+| `/media` | **Media & Design Studio**: All 20 sovereign local video, 3D, audio, avatar, dubbing, broadcast, and viral clipping tabs |
+| `/code` | **Code Forge**: Generate multi-file application packs directly from Logic Chain runs |
+| `/engagements` | **Engagements**: Customer-owned handoff runbooks and auto-logged Premiere deliveries |
+| `/skills` | **Skills**: Zero-LLM Leave-One-Out Skill Crystallizer and capability library |
+| `/ledger` | **Ledger**: Append-only Never-Drop evidence and conflict-detection memory |
+| `/fleet` | **Agent Fleet**: 29 seeded specialist slots (`24 Chandra` + `MD-01..MD-05`) with 1-click local Ollama multi-model auto-wiring |
+| `/bus` | **Live Bus**: Real-time audit event stream (`chain.*`, `studio.*`, `webhook.*`) |
+| `/stack` | **Chandra Stack**: Architecture, protocol manifests, and SVA-Gate diagnostics |
+| `/settings` | **Engine & Keys**: Provider switching (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) and Privacy Membrane toggles |
+| `/premiere/:slug` | **Standalone Client Screening Room**: Zero-login multilingual theater, Release Kit `.zip`, offline SHA-256/Ed25519 verification & Client Sign-Off |
+| `/phone-cam` | **Mobile Cinema Viewfinder**: Zero-install smartphone gyro + walk-pad controller linked via LAN QR code to Blender 5.3 |
+
+---
+
+## 2. Viral Clips & Chapters (`v5.0`)
+
+Located at **`/media` → `Viral Clips & Chapters (v5.0)`**.
+
+1. **Select a Source Master Video**: Choose any mastered MP4 from your local Media Vault (`data/media/`).
+2. **Provide Transcript / Script Context**: Local **Ollama** (`llama3.1:8b` / `hermes3:8b` / `qwen3:8b`, or deterministic offline retention scorer if Ollama is stopped) scores and slices the top 2–3 highest-retention viral hooks (`80–99/100`).
+3. **Choose 9:16 Reframe Mode**:
+   - **Cinema-Safe Blurred Pillars (`9:16`)**: Keeps 100% of widescreen cinema framing and corner Digital Twin PiPs visible inside a Gaussian-blurred vertical backdrop.
+   - **Smart Center-Crop (`9:16`)**: Full-bleed edge-to-edge vertical framing for TikTok, Reels, and YouTube Shorts.
+4. **Toggle Hook Banner & Captions**: Burns a high-contrast top Hook Banner + kinetic bottom captions into `720×1280 @ 30fps` and normalizes audio to `-14 LUFS` EBU R128.
+5. **Export**: Click **`Extract Viral 9:16 Drop Pack & Chapters (v5.0)`** to preview every vertical clip, copy YouTube-ready **`CHAPTERS.txt`**, and download the Ed25519-sealed **Viral Drop Pack `.zip`**.
+
+---
+
+## 3. Global Dubbing & Neural Twin Lip-Sync (`v4.7`–`v4.9`)
+
+Located at **`/media` → `Global Dubbing & Twin Lip-Sync (v4.9)`**.
+
+1. **Choose Source Video & English Script**: Pick any vault MP4 and enter your narration script.
+2. **Toggle Target Languages (Up to 7)**:
+   - `ES` Spanish (`AlvaroNeural` / `DaliaNeural`)
+   - `FR` French (`HenriNeural` / `DeniseNeural`)
+   - `JP` Japanese (`KeitaNeural` / `NanamiNeural`, `Yu Gothic UI` CJK font)
+   - `DE` German (`ConradNeural` / `KatjaNeural`)
+   - `BR` Portuguese BR (`AntonioNeural` / `FranciscaNeural`)
+   - `IT` Italian (`DiegoNeural` / `ElsaNeural`)
+   - `IN` Hindi (`MadhurNeural` / `SwaraNeural`, `Nirmala UI` Devanagari font)
+3. **Enable Speech-Reactive Neural Twin Lip-Sync Re-Timing (`v4.9`)**:
+   - Check **`Re-Time Speech-Reactive RTX Neural Twin PiP per Language (v4.9)`** and choose your cached `⚡⚡ Dual RTX` Digital Twin + corner (`Bottom-Right` / `Bottom-Left`).
+   - For each language, FRAYMUS compiles that language's exact `edge-tts` WordBoundary timings into FFmpeg `between(t,s,e)` speech spans — switching your twin between **Active Talking + Gold Speaking Halo** and **Calm Idle/Blink + Cyan Ring** in sync with the localized voice!
+4. **Master & Ship**: Generates localized `.mp4` masters (`-14 LUFS` with sidechain-ducked music bed), `.srt` closed captions, `.mp3` voiceover stems, `TRANSLATED_SCRIPTS.md`, `GLOBAL_DUB_MANIFEST.json`, GlyphSmith Ed25519 seal, and a 1-click **Global Release `.zip`**.
+5. **1-Click Multilingual Premiere (`v4.8`)**: Click **`Publish Multilingual Premiere (v4.8)`** in the Global Release Theater to immediately deploy `/premiere/:slug` with an in-player language switcher and WebVTT captions.
+
+---
+
+## 4. Multilingual Premiere Screening Rooms (`/premiere/:slug`, `v4.1`–`v4.8`)
+
+Zero-login, self-contained screening rooms designed for client review and global launch distribution:
+- **In-Player Language Switcher**: Switch between `ES`, `FR`, `JP`, `DE`, `BR`, `IT`, `IN`, and `Original Master` while preserving playback timestamp (`currentTime`).
+- **Live Closed Captions (`CC ON · WebVTT`)**: Auto-converts `.srt` → `.vtt` and binds native HTML5 `<track kind="subtitles">` with a 1-click CC toggle and localized transcript panel.
+- **Offline Cryptographic Verification (`Verify Now`)**: Re-hashes every deliverable file on disk (`SHA-256`) and verifies the canonical Ed25519 signature + GlyphSmith emoji provenance stamp offline.
+- **Client Sign-Off**: Clients submit `Approved for Public Launch` or `Request Revision Notes`, updating the studio vault and emitting a `studio.premiere.client_signoff` Live Bus event.
+
+---
+
+## 5. Pro Video Studio & Speech-Reactive RTX Neural Twin (`v2.6`–`v4.6`)
+
+Located at **`/media` → `Pro Video Studio`** and **`LooseScrew · Band · GlyphSmith`**.
+
+- **Digital Twin Vault**: Upload or stylize a portrait, calibrate pixel-locked mouth/eye landmarks, or click **`Generate Dual-State RTX Loops`** to generate & cache both **Talking** and **Idle/Blink** 6-second seamless boomerang loops on local RTX ComfyUI (`wan2.2_ti2v_5B_fp16`).
+- **Speech-Reactive Corner PiP (`v4.6`)**: Assemble any Pro Video Studio storyboard with `Avatar PiP = Bottom-Right / Bottom-Left` and `Motion = Speech-Reactive Dual-State RTX`. Pure-RGBA 1-frame `alphamerge` guarantees zero green fringe or jagged borders.
+- **5 Cinema Look Presets + 8 Transitions + 8 Camera Motions**: Per-shot prompt editing, custom image uploads, per-shot Wan 2.2 motion toggles, ACE-Step 1.5 or Fraymus-Band stereo score, and `-14 LUFS` sidechain mastering.
+
+---
+
+## 6. Live Virtual Broadcast Switcher (`v4.3`)
+
+Located at **`/media` → `Live Virtual Switcher (v4.3)`**.
+- OBS-free local TV Control Room with Dual **`PVW` (Green Tally)** and **`PGM` (Red ON AIR)** monitors.
+- 4-Camera Multiview Tally Deck (`CAM 2` auto-routes to your cached RTX Neural Twin loop!).
+- 5 Broadcast Layouts: `Full Program`, `Host PiP`, `50/50 Split`, `2×2 Quad Multiview`, `Keynote OTS Box`.
+- FFmpeg-burned **`LIVE STUDIO` bug**, Network Watermark, Lower-Third Chyron, scrolling bottom ticker, `-14 LUFS` EBU R128 MP4 recording, and downloadable Switching EDL JSON.
+
+---
+
+## 7. Multi-Track Broadcast Audio Mastering & Foley DAW (`v4.2`)
+
+Located at **`/media` → `Audio Mastering & Foley (v4.2)`**.
+- **CH 1 Dialogue/VO**: `edge-tts-neural` + 85Hz HPF + 3.2kHz presence EQ + broadcast compression.
+- **CH 2 Music Bed**: Fraymus-Band / ACE-Step 1.5 / Vault audio ducked automatically by CH 1 via deadlock-free FFmpeg `sidechaincompress` (`Light -4 dB` / `Broadcast -9 dB` / `Cinema -14 dB`).
+- **CH 3 Procedural Foley SFX**: 5 deterministic 44.1kHz stereo synthesis presets (`Turbofan Jet Spool`, `Cinema Riser & Boom`, `Studio Room Tone`, `Kinetic Whoosh`, `Neo-Noir Rain`).
+- **4-Lane Real PCM SVG Waveforms**, EBU R128 loudness profiles (`-14 / -16 / -23 / -10 LUFS`), and 1-click MP4 video re-mux.
+
+---
+
+## 8. Autonomous 6-Stage Film Director Agent (`v4.0`–`v4.1`)
+
+Located at **`/media` → `Autonomous Director & Premiere (v4.1)`**.
+- Enter one brief and pick a pipeline: **3D Hardware Launch Commercial**, **Cast-Locked Cinema Short Film**, or **Multi-Character Cartoon Episode** (with optional **Neural Twin PiP**).
+- Streams live SSE progress across 6 stages: Brief Lock → Zero-LLM Arithmetic Audit / Style DNA → Headless Blender 5.3 / RTX GPU → Master MP4 (`-14 LUFS`) → `16:9` / `9:16` / `1:1` Social Multi-Export Pack + Thumbnail → Ed25519 Premiere Dossier & `/approve` Gate.
+
+---
+
+## 9. Blender 5.3 Previz, Phone-Cam QR, World Bible, Cinema Sequencer & Three.js (`v3.2`–`v3.9`)
+
+- **Blender 3D Previz & 10-Block (`v3.2` + `v3.4`)**: Headless Blender 5.3 scene blocking, 7 cinema camera rigs, Dan Kieft 10-Block prompt compiler, and **LAN QR-Code Phone-Cam Gyro-to-Blender** with 1-click downloadable Blender 5.3 live add-on `.py`.
+- **Cast & World Bible (`v3.3`)**: 3-Panel `18% Neutral Gray` Character Turnaround Sheets (`1524×768`) + 4-Panel `16:9` Location Reference Sheets (`1536×864`).
+- **Cinema Sequencer (`v3.5`–`v3.6`)**: Multi-shot NLE timeline, **Start→End Dual-Anchor RTX Sweep**, `480p Draft`, Beat-Sync Cuts, 5 Anti-AI Broadcast Finish filters, `2.39:1` Cinemascope master + offline Ed25519 verification.
+- **3D Parts → Three.js (`v3.7` + `v3.9`)**: 4-View Ortho Sheet → `parts.json` → `<2ms` Arithmetic Inspector → Headless Blender 5.3 multi-section `.glb`/`.blend` → Blind Judge → Interactive Three.js WebGL viewer (`Metal` / `By Section` / `Blueprint` / `By Part` + `Explode` / `Throttle` + Standalone HTML export + Blender Cinema Filming).
+- **Showrunner & VFX (`v3.8`)**: Source-free Master Style DNA Bibles, Multi-Voice `SPEAKER: line` episodes with 3s Tail Continuity, and `#00FF00` Green-Screen Digital Twin compositing over any moving MP4.
+- **Coverage · B-Roll · Social (`v3.9`)**: 4-Angle Camera Coverage Sheets, 7-Element UGC Product B-Roll, and 1-click multi-aspect Social Export Packs.
+
+---
+
+## 10. Logic Chain, 29-Agent Fleet, `/approve` Queue & SVA-Gate (`v1.0`–`v2.5`)
+
+- **4-Stage Logic Chain**: Runs `Architect → Algorithm → Critic → Integrator` with proactive memory/conflict recall from SQLite.
+- **JEV Consensus & `/approve`**: Isolated reviewer voting with explicit veto rules and 1-tap human approval gates.
+- **Skill Crystallizer**: Induces deterministic zero-LLM routing skills validated by Leave-One-Out cross-validation.
+- **Privacy Membrane & Ed25519 Receipts**: Screens PII/secrets before provider calls and signs every run with `@eyeoverthink/sva-gate` (`SVA-ER/1`).

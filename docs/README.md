@@ -1,0 +1,45 @@
+# FRAYMUS Logic Agent (`v5.0.0`) — Documentation Hub
+
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.0.0`)** — a 100% sovereign local AI filmmaking, digital-twin avatar, multi-language broadcast, and cryptographic multi-agent engineering workstation.
+
+---
+
+## Documentation Index
+
+| Document | Scope |
+| :--- | :--- |
+| **[Root README](../README.md)** | Executive overview, Quick Start, Flagship Showcase, Architecture Diagram, Hardware Matrix & Release Timeline (`v1.0.0` → `v5.0.0`) |
+| **[Studio Operator's Guide](STUDIO_GUIDE.md)** | Step-by-step walkthrough of every Media & Design Studio tab (`v2.3` → `v5.0`), Logic Chain, `/approve` Queue, Agent Fleet, and `/premiere/:slug` |
+| **[Complete API Reference](API_REFERENCE.md)** | Full HTTP + SSE REST API specification with routes, request bodies, and response formats across all subsystems |
+| **[Technical Architecture](ARCHITECTURE.md)** | Deep-dive into SQLite WAL storage, FFmpeg filtergraph engineering, RTX ComfyUI pipelines, Ollama routing, and Ed25519 / GlyphSmith cryptography |
+| **[Backend Module Map](../server/README.md)** | Directory map of `server/` and all 28 modules inside `server/media/` |
+| **[Frontend Module Map](../src/README.md)** | Directory map of `src/routes/` and all React 19 Media Studio components |
+
+---
+
+## Live Visual Proof Gallery (`docs/screenshots/`)
+
+Every major release from `v1.0.0` through `v5.0.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
+
+### Flagship `v4.4.0` → `v5.0.0` Global Broadcast & Neural Twin Proofs
+
+| Release | Feature Verified Live | Proof Screenshot |
+| :--- | :--- | :--- |
+| **`v5.0.0`** | **Viral Clip Extractor & Chapter Splitter** (`3× 9:16` Blurred-Pillar Clips · `96/93/91` Hook Scores · `-14.1 LUFS` · `CHAPTERS.txt` · `6.52 MB` `.zip` in `6.8s`) | ![v5.0.0 Viral Clips](screenshots/63-viral-clip-extractor-chapters-v50.png) |
+| **`v4.9.0`** | **Neural Twin Multi-Language Lip-Sync Re-Timing** (`⚡⚡ Dual RTX` Talking + Idle/Blink + Gold Halo re-timed per language in ES & JP · `19.4s`) | ![v4.9.0 Neural Twin Lip-Sync](screenshots/62-neural-twin-multilang-lipsync-v49.png) |
+| **`v4.8.0`** | **Multilingual Premiere Screening Room (`/premiere/:slug`)** (`ES / FR / JP / Original` switcher · `CC ON · WebVTT` · `10/10` SHA-256 + Ed25519 verified · `38.86 MB` `.zip`) | ![v4.8.0 Multilingual Premiere](screenshots/61-multilingual-premiere-screening-room-v48.png) |
+| **`v4.7.0`** | **1-Click Multi-Language Auto-Dubbing Studio** (`Ollama llama3.1:8b` + `AlvaroNeural`/`HenriNeural`/`KeitaNeural` · `-14.5/-14.7 LUFS` · `25.39 MB` `.zip` in `35.3s`) | ![v4.7.0 Global Dubbing](screenshots/60-global-multilanguage-dubbing-v47.png) |
+| **`v4.6.0`** | **Speech-Reactive Dual-State RTX Neural Twin** (`Talking` + `Idle/Blink` + luminous Gold Speaking Halo via `between(t,s,e)`) | ![v4.6.0 Dual-State Halo](screenshots/59-speech-reactive-dual-state-twin-halo-v46.png) |
+| **`v4.5.0`** | **RTX `Wan 2.2 TI2V 5B` Neural Moving Twin Corner PiP** (Cached 6s seamless boomerang + 1-frame RGBA `alphamerge` ring) | ![v4.5.0 Wan 2.2 Neural Twin](screenshots/57-wan22-neural-twin-pip-v45.png) |
+| **`v4.4.0`** | **Pixel-Locked Stylized Digital Twin & 16-Strip Continuous Jaw Warp** (Zero-halo `despill=type=green` + curved lip cavity) | ![v4.4.0 Stylized Digital Twin](screenshots/55-stylized-digital-twin-pip-v44.png) |
+
+### Earlier Milestone Proofs (`v4.0.0` → `v4.3.0`)
+
+| Release | Feature Verified Live | Proof Screenshot |
+| :--- | :--- | :--- |
+| **`v4.3.0`** | **Multi-Camera Virtual Set Broadcast Switcher** (Dual `PVW`/`PGM`, 4-cam tally, FFmpeg chyrons, LIVE bug, scrolling ticker & EDL) | ![v4.3.0 Virtual Switcher](screenshots/54-virtual-broadcast-switcher-chyrons-v43.png) |
+| **`v4.2.0`** | **Multi-Track Broadcast Audio Mastering DAW** (Dialogue + sidechain-ducked Music + Procedural Foley + 4-lane PCM SVG waveforms) | ![v4.2.0 Audio Mastering DAW](screenshots/53-multitrack-audio-mastering-sidechain-v42.png) |
+| **`v4.1.0`** | **Sovereign Premiere Delivery Portal & Approve-to-Publish** (`/premiere/:slug` Screening Room + offline SHA-256/Ed25519 audit + Client Sign-Off) | ![v4.1.0 Premiere Screening Room](screenshots/51-sovereign-premiere-screening-room-v41.png) |
+| **`v4.0.0`** | **Autonomous 6-Stage Film Director Agent** (1-Brief → Blender 5.3 `.glb` → Master MP4 → Social Pack → Premiere Dossier in `27.1s`) | ![v4.0.0 Autonomous Director](screenshots/50-autonomous-film-director-v4.png) |
+
+All 63 historical screenshots (from `01` through `63`) live inside [`docs/screenshots/`](screenshots/).

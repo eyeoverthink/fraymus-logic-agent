@@ -1,0 +1,49 @@
+# FRAYMUS Backend Engine (`server/`)
+
+The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.0.0`)** — zero external web frameworks, built-in `node:http`, `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
+
+---
+
+## Top-Level Modules
+
+| File | Responsibility |
+| :--- | :--- |
+| `server/index.js` | HTTP + SSE router, static `dist/` & `/api/media-files/` streamer, `/premiere/:slug` & `/phone-cam` portals, optional `FRAYMUS_ACCESS_KEY` auth, and webhook ingress |
+| `server/db.js` | SQLite WAL database schema (`13` tables), 29 seeded agent slots, starter workflows, and workspace export |
+| `server/sva.js` | `@eyeoverthink/sva-gate` integration: Agency Ed25519 keypair, Privacy Membrane PII/secret screening, `SVA-ER/1` receipts, `SVA-JEV/1` voting, and Skill Crystallizer |
+| `server/llm.js` | Provider-agnostic LLM router (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
+| `server/ollama.js` | Local Ollama model discovery and 1-click multi-model Fleet auto-wiring |
+| `server/env.js` | Lightweight `.env` loader |
+| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v5.0.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
+
+## Logic Chain Subsystem (`server/chain/`)
+
+| File | Responsibility |
+| :--- | :--- |
+| `server/chain/engine.js` | 4-stage Logic Chain (`Architect → Algorithm → Critic → Integrator`), JEV consensus + veto rules, proactive ledger recall, and workflow triggers |
+| `server/chain/forges.js` | Code Forge pack generator, Media Kit blueprint generator, and Engagement runbook drafter |
+| `server/chain/launchPack.js` | 1-click Run → Media + Cantor + Engagement Launch Pack handoff |
+
+## Media & Design Studio Subsystem (`server/media/`)
+
+| Module | Milestone | Responsibility |
+| :--- | :--- | :--- |
+| `viralClipExtractor.js` | `v5.0.0` | Local Ollama hook scorer + FFmpeg `9:16` vertical auto-reframe (`blurred-pillars` / `center-crop`) + Hook Banner ASS + YouTube `CHAPTERS.txt` + `.zip` Drop Pack |
+| `globalDubbingStudio.js` | `v4.7` / `v4.9` | 7-language local Ollama translator + native `edge-tts` voices + Unicode/CJK/Devanagari captions + sidechain `-14 LUFS` mastering + per-language Dual-State RTX Neural Twin lip-sync re-timing + Global `.zip` |
+| `premierePortal.js` | `v4.1` / `v4.8` | Pure-Node PKZIP builder, WebVTT `.vtt` converter, Ed25519 + SHA-256 manifest signer/verifier, and standalone Multilingual `/premiere/:slug` Screening Room HTML |
+| `virtualBroadcastSwitcher.js` | `v4.3` / `v4.6` | OBS-free 4-cam broadcast vision mixer (with `CAM 2` neural twin auto-routing), 5 layouts, FFmpeg chyrons, LIVE bug, scrolling ticker & Switching EDL |
+| `audioMastering.js` | `v4.2.0` | 3-track Broadcast DAW (Dialogue + deadlock-free `sidechaincompress` Music + 5 procedural 44.1kHz Foley presets), 4-lane real PCM waveforms, EBU R128 & MP4 re-mux |
+| `autonomousFilmAgent.js` | `v4.0` / `v4.6` | 6-stage single-brief autonomous film director with live SSE telemetry & optional RTX Neural Twin PiP |
+| `avatarEngine.js` | `v2.9`–`v4.6` | Real-Face Digital Twin Vault, pixel-locked 16-strip jaw/goatee mesh warp, cached dual-state RTX `Wan 2.2 TI2V 5B` (`Talking` + `Idle/Blink`) loops, 1-frame RGBA `alphamerge` + Gold Speaking Halo, and acoustic formant visemes |
+| `socialCoverageStudio.js` | `v3.9.0` | 4-Angle Camera Coverage Sheets, 7-Element UGC Product B-Roll & 1-Click `16:9` / `9:16` / `1:1` Social Multi-Export |
+| `showrunnerStudio.js` | `v3.8.0` | Master Style DNA synthesis, Multi-Character Voice-Locked Episodes with 3s Tail Continuity & `#00FF00` green-screen video compositing |
+| `blenderByParts.js` | `v3.7.0` | 4-View Ortho Sheets, `<2ms` Arithmetic Inspector, Headless Blender 5.3 multi-section `.glb`/`.blend` builder, Blind Judge & Standalone Three.js HTML exporter |
+| `cinemaSequencer.js` | `v3.5`–`v3.6` | Cast-locked multi-shot NLE timeline, Start→End Dual-Anchor RTX Sweep, `2.39:1` Cinemascope master & offline Ed25519 verification |
+| `phoneCamBridge.js` | `v3.4.0` | LAN QR-Code Mobile Viewfinder (`/phone-cam`), 20Hz SSE gyro telemetry & live Blender 5.3 GUI add-on generator |
+| `referenceSheets.js` | `v3.3.0` | 3-Panel `18% Neutral Gray` Character Sheets & 4-Panel `16:9` Location Reference Sheets |
+| `blenderStudio.js` | `v3.2.0` | Headless Blender 5.3 low-poly scene blocking, 7 cinema camera rigs, Blender→RTX Live-Action & 10-Block Director Prompt Compiler |
+| `studioProjects.js` | `v2.6`–`v4.6` | Pro Interactive Video Studio projects, per-shot RTX rendering, SSE progress & `-14 LUFS` master assembly |
+| `glyphsmith.js` / `fraymusBand.js` / `creativeSuite.js` | `v2.7`–`v2.8` | Invisible Ed25519 emoji steganography, 4-musician listening-clock stereo groove engine, FORGE Arena, Hypit & `<shaped-player>` |
+| `comfyClient.js` / `voiceover.js` / `videoProducer.js` / `imageCascade.js` / `visualDag.js` / `shortsFactory.js` / `hyperframes.js` / `hyperframesRenderer.js` | `v2.3`–`v2.5` | Local RTX ComfyUI client, `edge-tts` voice synthesis, FFmpeg/EBU R128 mastering, free-first image cascade, Visual DAG + REA, 18-rule Story Shorts & 30fps CDP HyperFrames renderer |
+
+See [`docs/API_REFERENCE.md`](../docs/API_REFERENCE.md) and [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) for complete protocol details.

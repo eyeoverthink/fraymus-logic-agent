@@ -67,12 +67,14 @@ import {
   deleteGlobalDubRun,
   deletePartsBuild,
   deletePremierePortal,
+  deleteViralClipPack,
   deleteWorldBibleSheet,
   detectMediaCapabilities,
   draftStudioProjectCore,
   dubVideoMultiLanguageCore,
   exportShapedAlphaVideo,
   exportSocialMultiPackCore,
+  extractViralClipsCore,
   filmPartsBuildInBlenderCore,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
@@ -93,6 +95,7 @@ import {
   getPhoneCamSession,
   getPremierePortalBySlug,
   getShowrunnerContext,
+  getViralClipsContext,
   getVirtualSwitcherContext,
   hydrateProject,
   HYPERFRAMES_PRESETS,
@@ -467,7 +470,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "4.9.0",
+          version: "5.0.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1492,6 +1495,22 @@ export function createAppServer({
         if (method === "DELETE" && dubDelMatch) {
           const id = decodeURIComponent(dubDelMatch[1]);
           return sendJson(res, 200, deleteGlobalDubRun(db, id));
+        }
+
+        // FRAYMUS v5.0.0 — 1-Click Viral Clip Extractor, 9:16 Auto-Reframe & YouTube Chapter Splitter
+        if (method === "GET" && pathname === "/api/media/clips/context") {
+          const out = await getViralClipsContext(db, mediaDir);
+          return sendJson(res, 200, out);
+        }
+        if (method === "POST" && pathname === "/api/media/clips/extract") {
+          const body = await readJsonBody(req);
+          const out = await extractViralClipsCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const clipDelMatch = pathname.match(/^\/api\/media\/clips\/([^/]+)$/);
+        if (method === "DELETE" && clipDelMatch) {
+          const id = decodeURIComponent(clipDelMatch[1]);
+          return sendJson(res, 200, deleteViralClipPack(db, id));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

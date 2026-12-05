@@ -1,0 +1,123 @@
+# FRAYMUS Logic Agent (`v5.0.0`) — Complete HTTP & SSE API Reference
+
+Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
+All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
+
+---
+
+## 1. Core System, Health & Static Media
+
+| Method & Route | Description |
+| :--- | :--- |
+| `GET /api/health` | Returns `{ ok, app, version: "5.0.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` |
+| `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
+| `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
+| `POST /api/settings/test-provider` | Verifies connectivity to active AI provider (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
+
+---
+
+## 2. Viral Clip Extractor & Chapter Splitter (`v5.0.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/clips/context` | Returns `{ reframe_modes, ollama_online, ollama_model, available_videos, packs }` |
+| `POST /api/media/clips/extract` | Body: `{ title, source_video_url, script_text, clip_count (1..3), reframe_mode ("blurred-pillars" \| "center-crop"), burn_hook_banner, offline_only }` → `201 { pack }` with 3 vertical `720×1280` `9:16` MP4s, hook scores, hashtags, `chapters_url` (`CHAPTERS.txt`), `zip_url`, and GlyphSmith `fx_id` |
+| `DELETE /api/media/clips/:id` | Deletes a saved Viral Drop Pack → `{ deleted, items }` |
+
+---
+
+## 3. Global Multi-Language Auto-Dubbing & Neural Twin Lip-Sync (`v4.7.0`–`v4.9.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/dubbing/context` | Returns `{ languages (7), ollama_online, ollama_model, available_videos, digital_twins, runs }` |
+| `POST /api/media/dubbing/run` | Body: `{ title, source_video_url, source_script, target_languages: ["es","fr","ja",...], voice_gender ("male"\|"female"), burn_subtitles, include_music_bed, band_lesson, include_neural_twin_pip, avatar_twin_id, pip_position ("bottom-right"\|"bottom-left"), offline_only }` → `201 { run }` with localized `.mp4`, `.srt`, `.mp3`, `neural_twin_retime` span metadata, `zip_url`, and GlyphSmith `fx_id` |
+| `DELETE /api/media/dubbing/:id` | Deletes a saved Global Dub Pack → `{ deleted, items }` |
+
+---
+
+## 4. Multilingual Sovereign Premiere Screening Rooms (`v4.1.0`–`v4.8.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /premiere/:slug` | Serves standalone zero-login **Multilingual Screening Room HTML** (In-Player Language Switcher, `CC ON · WebVTT` toggle, Release Kit `.zip`, offline SHA-256/Ed25519 verification & Client Sign-Off) |
+| `GET /api/media/premieres` | Lists all published Premiere Portals `{ items }` |
+| `POST /api/media/premieres/publish` | Body: `{ run_id?, dub_run_id?, client_name, notes, create_engagement }` — hashes all deliverables (`SHA-256`), generates `.vtt` tracks, signs Ed25519 + GlyphSmith manifest, builds `.zip` Release Kit → `201 { portal }` |
+| `POST /api/media/premieres/:slug/verify` | Offline audit re-hashing every file on disk (`SHA-256`) + Ed25519 & GlyphSmith check → `{ ok, checked_count, checked_files, signature_valid, glyph_valid, all_files_intact }` |
+| `POST /api/media/premieres/:slug/feedback` | Body: `{ reviewer_name, verdict ("approved_for_launch"\|"revision_requested"), notes }` → `{ portal, feedback }` |
+| `DELETE /api/media/premieres/:slug` | Removes a published Premiere Portal |
+
+---
+
+## 5. Live Virtual Broadcast Switcher (`v4.3.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/switcher/context` | Returns broadcast layouts, default cues, vault video/audio sources, `neural_twin_loop_url` (`CAM 2` auto-routing), and saved recordings |
+| `POST /api/media/switcher/record` | Renders multi-cue `1280×720 @ 30fps` Program MP4 with burned `LIVE STUDIO` bug, lower-third chyrons, scrolling ticker, `-14 LUFS` audio & EDL JSON |
+| `DELETE /api/media/switcher/recordings/:id` | Deletes a saved broadcast recording |
+
+---
+
+## 6. Multi-Track Broadcast Audio Mastering & Foley DAW (`v4.2.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/audio-master/context` | Returns 5 Foley presets, EBU R128 loudness profiles, sidechain ducking presets, Band lessons, voices, vault media, and saved masters |
+| `POST /api/media/audio-master/foley` | Synthesizes standalone 44.1kHz stereo procedural Foley WAV + 64-bar PCM waveform peaks |
+| `POST /api/media/audio-master/mix` | Mixes 3-track Dialogue + sidechain-ducked Music + Foley → EBU R128 MP3, 4-lane real PCM waveforms, GlyphSmith seal & optional MP4 video re-mux |
+| `DELETE /api/media/audio-master/:id` | Deletes a saved Audio Master session |
+
+---
+
+## 7. Autonomous 6-Stage Film Director Agent (`v4.0.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/director-agent/runs` | Lists pipeline modes (`product-3d-launch`, `cinema-film`, `cartoon-episode`), local GPU/Blender status, presets, and saved Premiere runs |
+| `POST /api/media/director-agent/run` | Executes 6-stage autonomous production (supports `include_neural_twin_pip`, `avatar_twin_id`, `queue_approval`, `offline_only`) → `201 { run }` |
+| `GET /api/media/director-agent/runs/:id/events` | Real-time SSE progress stream across stages 1–6 |
+| `DELETE /api/media/director-agent/runs/:id` | Deletes a saved Autonomous Film Director run |
+
+---
+
+## 8. Digital Twin Vault, RTX Neural Loops & Broadcast Suite (`v2.7`–`v4.6`)
+
+| Method & Route | Description |
+| :--- | :--- |
+| `GET /api/media/avatar/twins` / `POST /api/media/avatar/twins` / `DELETE /api/media/avatar/twins/:id` | Manage Digital Twins and pixel-locked facial landmarks (`mouthX`, `mouthY`, `mouthW`, `eyesY`, `jawDrop`, `eyewearMode`) |
+| `POST /api/media/avatar/twins/:id/neural-loop` | Generates & caches seamless 6s boomerang RTX `Wan 2.2 TI2V 5B` loops (`state: "talking" \| "idle" \| "both"`) |
+| `POST /api/media/avatar/backdrop` | 100% Face-Locked RTX SDXL background-only studio swap |
+| `POST /api/media/avatar/stylize` | Local RTX ComfyUI `img2img` stylization (`Executive`, `Cyber`, `Anime XL`, `3D Twin`) |
+| `POST /api/media/avatar/voice-upload` | Ingest live mic recording or WAV/MP3 and extract 20Hz acoustic formant visemes |
+| `POST /api/media/avatar/speak` / `/render` / `/twin-video` / `/green-composite` | Viseme timelines, 30fps Avatar Broadcast MP4, Wan 2.2 talking-head MP4, and `#00FF00` green-screen video compositing |
+| `POST /api/media/band/jam` | Fraymus-Band 4-musician listening-clock entrainment groove → 44.1kHz stereo WAV |
+| `POST /api/media/glyphsmith/stamp` / `/verify` | Invisible Ed25519 variation-selector emoji steganography (`U+FE00..FE0F` / `U+E0100..E01EF`) |
+
+---
+
+## 9. Pro Video Studio, Blender 5.3, Phone-Cam QR, World Bible, Sequencer, 3D Parts, Showrunner & Social (`v2.6`–`v3.9`)
+
+| Method & Route | Description |
+| :--- | :--- |
+| `GET/POST /api/media/projects` · `/shots/:idx/render` · `/shots/:idx/upload` · `/render-all` · `/assemble` · `/events` | Pro Interactive Video Studio with SSE progress, RTX SDXL/Animagine/Wan 2.2 shots, ACE-Step music, and Speech-Reactive Dual-State Neural Twin PiP |
+| `GET /phone-cam` · `POST /api/media/blender/phone/session` · `/:id/pose` · `/:id/take` · `/:id/events` · `/:id/addon.py` | LAN QR-Code Phone Gyro-to-Blender Mobile Viewfinder + live Blender 5.3 GUI add-on |
+| `POST /api/media/blender/previz` · `/live-action` · `POST /api/media/director/prompt` | Headless Blender 5.3 Previz, Blender→RTX Live-Action, and 10-Block Director Prompt Compiler |
+| `GET /api/media/sheets` · `POST /api/media/sheets/character` · `/location` · `DELETE /:id` | 3-Panel `18% Gray` Character Turnaround Sheets & 4-Panel `16:9` Location Reference Sheets |
+| `GET/POST /api/media/cinema/sequences` · `PATCH /:id/shots` · `POST /:id/shots/:idx/render` · `/:id/assemble` · `/:id/verify` | Director's NLE Cinema Sequencer, Dual Start→End RTX Sweep, `2.39:1` Cinemascope master & offline Ed25519 audit |
+| `GET /api/media/parts/builds` · `POST /ortho-sheet` · `/audit` · `/build` · `/judge` · `/:id/film` | Blender-by-Parts (`<2ms` Arithmetic Inspector → Headless Blender `.glb`/`.blend` → Interactive Three.js HTML → Cinema Filming) |
+| `GET /api/media/showrunner/context` · `POST /style` · `/episode` | Master Style DNA synthesis & Multi-Character Voice-Locked Episodes with 3s Tail Continuity |
+| `GET /api/media/distribution/context` · `POST /coverage/generate` · `/broll/generate` · `/social/export-pack` | 4-Angle Camera Coverage Sheets, 7-Element UGC Product B-Roll & 1-Click `16:9` / `9:16` / `1:1` Social Multi-Export |
+
+---
+
+## 10. Logic Chain, Fleet, Ollama, SVA-Gate, Webhooks, Code & Engagements (`v1.0`–`v2.5`)
+
+| Method & Route | Description |
+| :--- | :--- |
+| `POST /api/runs/execute` · `GET /api/runs` · `POST /api/runs/:id/vote` · `/:id/launch-pack` · `/:id/verify` | 4-Stage Logic Chain, JEV consensus voting, Launch Pack handoff, and Ed25519 `SVA-ER/1` receipt verification |
+| `GET /api/ollama/models` · `POST /api/fleet/wire-ollama` | Local Ollama model discovery and 1-click multi-model Fleet auto-wiring across 29 agent slots |
+| `POST /api/sva/membrane-test` · `POST /api/crystallizer/induce` · `POST /api/crystallizer/route` | Live Privacy Membrane PII/secret scanner and zero-LLM Skill Crystallizer |
+| `POST /api/webhooks/:eventType` | Zero-polling external webhook ingress authenticated by `X-Webhook-Secret` |
+| `GET/POST /api/code` · `GET/POST /api/engagements` · `GET /api/ledger` · `GET /api/bus` · `GET /api/fleet` | Code Forge, Customer Engagements, Never-Drop Ledger, Live Event Bus, and Agent Fleet CRUD |

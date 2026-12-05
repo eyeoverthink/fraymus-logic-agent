@@ -1,0 +1,65 @@
+# FRAYMUS Logic Agent (`v5.0.0`) — Technical Architecture
+
+This document details the engineering patterns, storage schema, FFmpeg filtergraph invariants, local GPU/LLM orchestration, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v5.0.0`)**.
+
+---
+
+## 1. Sovereign Single-Runtime Design
+
+FRAYMUS intentionally avoids heavy external SaaS brokers, managed databases, or proprietary agent SDKs:
+- **Runtime**: Node.js `>= 22.5` ESM (`server/index.js`) using built-in `node:http`, `node:crypto` (Ed25519 / SHA-256), and `node:sqlite` (`DatabaseSync` in WAL mode).
+- **Frontend**: React 19 + Vite 6 + TanStack Router + Tailwind CSS (`src/`), compiled into `dist/` and served directly by `server/index.js` in production.
+- **Zero-Dependency Archiving**: Pure-Node.js PKZIP builder (`buildZipBuffer` in `server/media/premierePortal.js`, STORE method + IEEE CRC-32 + UTF-8 filename flags) powers Premiere Release Kits, Global Auto-Dubbing Packs, and Viral Drop Packs with zero external zip binaries or npm packages.
+
+---
+
+## 2. Persistence Layer (`server/db.js`)
+
+All durable studio state lives inside a single local SQLite file (`./data/fraymus.db`) with `PRAGMA journal_mode = WAL` and `PRAGMA foreign_keys = ON`:
+- **Core Tables**: `chain_runs`, `crystallized_skills`, `ledger_entries`, `agent_slots` (29 seeded roles), `workflow_nodes`, `bus_events`, `intelligence_artifacts`, `media_assets`, `media_jobs`, `studio_projects`, `code_artifacts`, `engagements`, `kv_settings`.
+- **Media Vault (`data/media/`)**: Stores rendered `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, and `.zip` deliverables, indexed by metadata JSON records in `kv_settings` and `studio_projects` so the entire studio can be backed up by copying `./data/`.
+
+---
+
+## 3. Battle-Tested FFmpeg Engineering Invariants
+
+Media pipelines in `server/media/` enforce strict FFmpeg invariants verified across Windows & Linux:
+
+1. **Deadlock-Free Sidechain Compression (`sidechaincompress` + `amix`)**:
+   - Never route `asplit=2` of the same stream into both `sidechaincompress` and `amix` (causes FFmpeg filtergraph deadlocks on long clips).
+   - Always pass the dialogue audio file as a **dedicated second `-i` input**, pad/trim both streams cleanly, duck the music bed against the sidechain input, and mix into `loudnorm=I=-14:TP=-1.5:LRA=9`.
+2. **Finite Video Looping (Zero Infinite Hangs)**:
+   - Never use unbounded `-stream_loop -1` with audio/video re-muxes.
+   - Always probe source duration via `ffprobe` and compute a bounded `loopCount = Math.min(25, Math.ceil(targetDur / srcDur))`.
+3. **Zero-Halo Circular Corner PiP (`alphamerge` + Dual-State `between(t,s,e)`)**:
+   - Generates 1-frame pure-RGBA circular alpha mask + cyan idle ring + luminous gold speaking halo ring (`buildCircularAlphaPipAssets` in `server/media/avatarEngine.js`).
+   - Compiles exact `edge-tts` WordBoundary spans into an FFmpeg `between(t,s,e)` enable expression (`buildSpeechActivityExpression`), switching seamlessly between cached RTX `Wan 2.2` **Talking** and **Idle/Blink** loops and activating the gold speaking halo in sync with speech — reused across Pro Video Studio (`v4.6`), Autonomous Director, and Multi-Language Global Dubbing (`v4.9`).
+4. **Unicode / CJK / Devanagari-Safe Subtitle Burn + WebVTT**:
+   - Escapes Windows drive letters (`C\:/...`) inside FFmpeg `ass='...'` filters and selects language-appropriate system fonts (`Segoe UI`, `Yu Gothic UI`, `Nirmala UI`).
+   - Automatically converts `.srt` → `.vtt` (`WEBVTT`) with `text/vtt; charset=utf-8` headers for native browser `<track>` rendering in `/premiere/:slug`.
+5. **9:16 Vertical Auto-Reframe (`v5.0.0`)**:
+   - **Cinema-Safe Blurred Pillars**: `[0:v]split=2[bg][fg]` → `720×1280` Gaussian-blurred dark background (`boxblur=20:5,eq=brightness=-0.12`) with the full uncropped `16:9` master centered on top, preserving corner Digital Twins and widescreen composition.
+   - **Smart Center-Crop**: Full-bleed `scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280`.
+
+---
+
+## 4. Local GPU, 3D & Open-Weights Orchestration
+
+| Local Engine | Endpoint / Binary | Role in FRAYMUS `v5.0.0` |
+| :--- | :--- | :--- |
+| **ComfyUI (RTX GPU)** | `http://127.0.0.1:8188` | `SDXL 1.0`, `Animagine XL 4.0`, `Wan 2.2 TI2V 5B` (6s Talking & Idle/Blink neural twin loops + cinema clips), `ACE-Step 1.5 Turbo` (stereo music) |
+| **Ollama** | `http://127.0.0.1:11434` | Multi-model Logic Chain Fleet auto-wiring, 7-language script translation (`llama3.1:8b` / `hermes3:8b` / `qwen3:8b`), and Viral Clip retention hook scoring |
+| **Blender 5.3** | `blender` (headless `-b --python`) | Low-poly 3D Previz, Phone-Cam Gyro takes, and `Blender-by-Parts` multi-section `.glb` / `.blend` / turntable synthesis |
+| **Python `edge-tts`** | Local CLI | Native multilingual neural voices across English + 7 global languages with millisecond-accurate `WordBoundary` JSON timings |
+| **FFmpeg / FFprobe** | Local CLI | Multi-track mastering, sidechain ducking, EBU R128 loudness metering, virtual switcher chyrons, 9:16 reframing, and neural twin PiP compositing |
+
+Every external local service degrades gracefully to deterministic offline fallbacks (offline translation library, offline retention scorer, procedural Fraymus-Band audio, deterministic SVG storyboards) so `npm test` runs 100% offline in ~17 seconds with zero external dependencies.
+
+---
+
+## 5. Cryptographic Provenance (`@eyeoverthink/sva-gate` + GlyphSmith)
+
+1. **Agency Ed25519 Keypair**: Auto-minted and persisted locally in SQLite (`fx-...` Agency ID).
+2. **Logic Chain Receipts (`SVA-ER/1`)**: Canonical JSON hashing + Ed25519 signing on every chain run, verifiable offline via `POST /api/runs/:id/verify`.
+3. **Premiere & Release Manifests (`FRAYMUS-PREMIERE-RELEASE/1`)**: Computes `SHA-256` digests across every deliverable file on disk (`.mp4`, `.srt`, `.vtt`, `.glb`, `.blend`, `.html`, thumbnails), signs the manifest with Ed25519, and verifies every byte offline via `POST /api/media/premieres/:slug/verify`.
+4. **GlyphSmith Invisible Emoji Steganography**: Encodes Ed25519-signed provenance metadata into Unicode Variation Selectors (`U+FE00..FE0F` / `U+E0100..E01EF`) appended to a single-codepoint carrier (`"🎬"` — avoiding `U+FE0F`-suffixed carriers so byte decoding is 100% lossless).

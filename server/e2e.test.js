@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "4.9.0");
+    assert.equal(health.data.version, "5.0.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "4.9.0");
+    assert.equal(exp.data.version, "5.0.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1104,6 +1104,48 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(dubDel.status, 200);
     assert.equal(dubDel.data.deleted, true);
+
+    // v5.0.0: 1-Click Viral Clip Extractor, 9:16 Auto-Reframe & YouTube Chapter Splitter
+    const clipsCtx = await apiJson(srv.baseUrl, "/api/media/clips/context");
+    assert.equal(clipsCtx.status, 200);
+    assert.equal(clipsCtx.data.reframe_modes.length, 2);
+
+    const clipsRun = await apiJson(srv.baseUrl, "/api/media/clips/extract", {
+      method: "POST",
+      body: {
+        title: "E2E Viral Shorts Drop",
+        source_video_url: brollRes.data.broll.video_url,
+        clip_count: 3,
+        reframe_mode: "blurred-pillars",
+        burn_hook_banner: true,
+        offline_only: true,
+      },
+    });
+    assert.equal(clipsRun.status, 201);
+    assert.equal(clipsRun.data.pack.clips.length, 3);
+    assert.ok(clipsRun.data.pack.clips.every((c) => c.video_url.endsWith(".mp4") && c.aspect === "9:16"));
+    assert.ok(clipsRun.data.pack.chapters_url.endsWith("_chapters.txt"));
+    assert.ok(clipsRun.data.pack.zip_url.endsWith(".zip"));
+    assert.ok(clipsRun.data.pack.fx_id);
+
+    const chapRes = await fetch(`${srv.baseUrl}${clipsRun.data.pack.chapters_url}`);
+    assert.equal(chapRes.status, 200);
+    const chapTxt = await chapRes.text();
+    assert.ok(chapTxt.includes("00:00"));
+
+    const clipZipRes = await fetch(`${srv.baseUrl}${clipsRun.data.pack.zip_url}`);
+    assert.equal(clipZipRes.status, 200);
+    const clipZipBytes = new Uint8Array(await clipZipRes.arrayBuffer());
+    assert.equal(clipZipBytes[0], 0x50); // P
+    assert.equal(clipZipBytes[1], 0x4b); // K
+    assert.equal(clipZipBytes[2], 0x03);
+    assert.equal(clipZipBytes[3], 0x04);
+
+    const clipsDel = await apiJson(srv.baseUrl, `/api/media/clips/${clipsRun.data.pack.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(clipsDel.status, 200);
+    assert.equal(clipsDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);
