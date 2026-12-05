@@ -273,6 +273,12 @@ export const api = {
   deleteAudioMaster: (id) =>
     request(`/api/media/audio-master/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v4.3.0 — Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio
+  getVirtualSwitcherContext: () => request("/api/media/switcher/context"),
+  recordVirtualBroadcast: (payload) => request("/api/media/switcher/record", { method: "POST", body: payload }),
+  deleteBroadcastRecording: (id) =>
+    request(`/api/media/switcher/recordings/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

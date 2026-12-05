@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v4.2.0`)
+# FRAYMUS Logic Agent (`v4.3.0`)
 
-[![Release: v4.2.0](https://img.shields.io/badge/release-v4.2.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v4.3.0](https://img.shields.io/badge/release-v4.3.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -11,10 +11,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v4.2.0` Different
+## What Makes FRAYMUS `v4.3.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio (`v4.3.0`)** | OBS-free local television Control Room with **Dual `PVW` (Green Tally) / `PGM` (Red ON AIR) Monitors**, **4-Camera Multiview Tally Deck**, **5 Broadcast Layouts** (`Full Program`, `Host PiP`, `50/50 Split`, `2×2 Quad Multiview`, `Keynote OTS Box`), live `CUT PVW → PGM`, multi-cue Switching Rundown, real FFmpeg-burned **`LIVE STUDIO` Bug + Network Watermark + Lower-Third Chyron + Smooth Scrolling Bottom Ticker**, **`-14 LUFS` EBU R128 Program MP4**, **GlyphSmith Ed25519 Seal**, and downloadable **Switching EDL JSON**! |
 | **Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio (`v4.2.0`)** | 3-channel local DAW mastering console combining **CH 1 Dialogue/VO** (`edge-tts-neural` + 85Hz HPF + 3.2kHz EQ + compressor), **CH 2 Music Bed** (`Fraymus-Band` / `ACE-Step 1.5` / Vault audio) with real FFmpeg **`sidechaincompress` auto-ducking** (`Light -4 dB` / `Broadcast -9 dB` / `Cinema -14 dB`), and **CH 3 Procedural 44.1kHz Stereo Foley SFX** (`Turbofan Jet Spool`, `Cinema Riser & Boom`, `Studio Room Tone`, `Kinetic Whoosh`, `Neo-Noir Rain`), rendered with **EBU R128 loudness normalization (`-14 / -16 / -23 / -10 LUFS`)**, **4-lane real PCM SVG waveform analysis**, **GlyphSmith Ed25519 stamping**, and 1-click **MP4 video re-mux**! |
 | **Sovereign Premiere Delivery Portal, Rich `/approve` Video Review & 1-Click `.zip` Release Kit (`v4.1.0`)** | Reviewing a queued production in **`/approve`** renders a playable `16:9` master video preview and **1-click Approve-to-Publish**: hashes all deliverables (`SHA-256`), signs the manifest with **Ed25519 + GlyphSmith**, builds a pure-Node.js **Release Kit `.zip`** (`16:9`/`9:16`/`1:1` MP4s + Thumbnail + `.glb`/`.blend` + Three.js HTML + Captions + Verify Manifest), launches a zero-login **Client Screening Room (`/premiere/:slug`)** with live **Offline SHA-256/Ed25519 Verification** & **Client Sign-Off**, logs an Engagement handoff, and streams live **SSE 6-stage telemetry** during builds! |
 | **Sovereign Autonomous 6-Stage Film Director Agent (`v4.0.0`)** | Give **one creative brief** and select one of 3 autonomous pipelines (**3D Hardware Launch Commercial**, **Cast-Locked Cinema Short Film**, or **Multi-Character Cartoon Episode**): automatically executes **Brief/Bible Lock → Zero-LLM Arithmetic Audit / Style DNA → Headless Blender 5.3 `.glb` / RTX GPU → Master MP4 (`-14 LUFS`) → `16:9` / `9:16` / `1:1` Social Multi-Export Pack + `1280×720` Thumb → GlyphSmith Ed25519 Premiere Dossier & 1-Tap `/approve` Governance Gate** in a single click (`27.1s` verified live!). |
@@ -36,11 +37,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ```mermaid
 flowchart LR
-  subgraph Cinema["Sovereign Autonomous Film Director, Audio Mastering & Premiere Delivery (v3.0 - v4.2)"]
+  subgraph Cinema["Sovereign Autonomous Film Director, Audio DAW, Virtual Switcher & Premiere (v3.0 - v4.3)"]
     Director["Autonomous Film Director Agent (v4.0 - v4.1)\n1 Brief -> Live SSE 6 Stages -> /approve -> /premiere/:slug + .zip Kit"] --> Parts
     Director --> StyleDNA
     Director --> Seq
-    StyleDNA["Master Style DNA & Showrunner\nMulti-Voice Episodes · 3s Tail Continuity · Green-Screen Twin"] --> Master["Broadcast Master & Premiere Screening Room\n3-Track Sidechain DAW · Foley · -14 LUFS · .zip Kit · Ed25519"]
+    StyleDNA["Master Style DNA & Showrunner\nMulti-Voice Episodes · 3s Tail Continuity · Green-Screen Twin"] --> Master["Broadcast Master, Live Virtual Switcher & Screening Room\n4-Cam Vision Mixer · Chyrons · 3-Track Sidechain DAW · -14 LUFS · Ed25519"]
     Parts["Blender-by-Parts Studio\n4-View Ortho -> parts.json -> 0-Token Math Audit"] --> Blender["Headless Blender 5.3\nMulti-Section .glb + Low-Poly Previz + Cinema Rigs"]
     Blender --> ThreeJS["Live Three.js WebGL Showcase\nMetal · Section · Blueprint · Part · Explode · HTML"]
     Bible["Cast & World Bible\n18% Gray 3-Panel + 4-Panel 16:9"] --> Seq["Director's NLE Cinema Sequencer\nReorder · Edit · 480p Draft · 10-Block Prompts"]
@@ -64,7 +65,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio (`v4.2.0`)
+### 1. Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio (`v4.3.0`)
+
+#### Recorded 4-Cue Multi-Cam Program MP4 (`1280×720 · 30FPS · 12s · -13.7 LUFS` — FFmpeg Burned `LIVE STUDIO` Bug + Lower-Third Chyron + Cyan Host PiP + Scrolling Ticker + Switching EDL)
+![Multi-Camera Virtual Set Broadcast Switcher & Live Chyrons v4.3.0](docs/screenshots/54-virtual-broadcast-switcher-chyrons-v43.png)
+
+---
+
+### 2. Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio (`v4.2.0`)
 
 #### 4-Lane Real PCM Waveform DAW Console (`edge-tts-neural` Dialogue + `118 BPM` Fraymus-Band + Procedural Turbofan Spool Foley + FFmpeg `sidechaincompress` Ducking + `-13.3 LUFS / -1.5 dBTP` Re-Muxed MP4)
 ![Multi-Track Broadcast Audio Mastering & Sidechain Ducking Studio v4.2.0](docs/screenshots/53-multitrack-audio-mastering-sidechain-v42.png)
@@ -228,7 +236,10 @@ node scripts/dev.js
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`4.2.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`4.3.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/media/switcher/context` | Load 5 broadcast layouts, 4 default cues, Media Vault cameras/audio & saved broadcast recordings |
+| `POST /api/media/switcher/record` | Switch & record a multi-cue `1280×720` `30fps` Broadcast Program MP4 with chyrons, LIVE bug, ticker, `-14 LUFS` audio & EDL JSON |
+| `DELETE /api/media/switcher/recordings/:id` | Delete a recorded Multi-Cam Broadcast Program |
 | `GET /api/media/audio-master/context` | Load Foley SFX presets, EBU R128 loudness profiles, sidechain profiles, Band lessons, voices, vault videos/audio & saved masters |
 | `POST /api/media/audio-master/foley` | Synthesize a standalone 44.1kHz stereo procedural Foley SFX WAV preview + 64-bar PCM waveform peaks |
 | `POST /api/media/audio-master/mix` | Mix 3-track Dialogue + Music (`sidechaincompress` ducked) + Foley → EBU R128 MP3, 4-lane PCM waveforms & MP4 re-mux |

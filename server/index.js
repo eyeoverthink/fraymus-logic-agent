@@ -61,6 +61,7 @@ import {
   DEFAULT_RULES,
   deleteAutonomousFilmRun,
   deleteAudioMaster,
+  deleteBroadcastRecording,
   deleteCinemaSequence,
   deleteDigitalTwin,
   deletePartsBuild,
@@ -88,6 +89,7 @@ import {
   getPhoneCamSession,
   getPremierePortalBySlug,
   getShowrunnerContext,
+  getVirtualSwitcherContext,
   hydrateProject,
   HYPERFRAMES_PRESETS,
   ingestCustomAvatarVoice,
@@ -106,6 +108,7 @@ import {
   produceRealWan22Cinema,
   publishPremierePortalCore,
   recordPremiereFeedbackCore,
+  recordVirtualBroadcastCore,
   renderAllStudioShotsCore,
   renderAvatarBroadcastMp4,
   renderBlenderPrevizCore,
@@ -457,7 +460,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "4.2.0",
+          version: "4.3.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1438,6 +1441,21 @@ export function createAppServer({
         if (method === "DELETE" && audioMasterDelMatch) {
           const id = decodeURIComponent(audioMasterDelMatch[1]);
           return sendJson(res, 200, deleteAudioMaster(db, id));
+        }
+
+        // FRAYMUS v4.3.0 — Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio
+        if (method === "GET" && pathname === "/api/media/switcher/context") {
+          return sendJson(res, 200, getVirtualSwitcherContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/switcher/record") {
+          const body = await readJsonBody(req);
+          const out = recordVirtualBroadcastCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const bcastDelMatch = pathname.match(/^\/api\/media\/switcher\/recordings\/([^/]+)$/);
+        if (method === "DELETE" && bcastDelMatch) {
+          const id = decodeURIComponent(bcastDelMatch[1]);
+          return sendJson(res, 200, deleteBroadcastRecording(db, id));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "4.2.0");
+    assert.equal(health.data.version, "4.3.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "4.2.0");
+    assert.equal(exp.data.version, "4.3.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -933,6 +933,44 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(amDel.status, 200);
     assert.equal(amDel.data.deleted, true);
+
+    // v4.3.0: Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio
+    const swCtx = await apiJson(srv.baseUrl, "/api/media/switcher/context");
+    assert.equal(swCtx.status, 200);
+    assert.equal(swCtx.data.layouts.length, 5);
+    assert.equal(swCtx.data.default_cues.length, 4);
+
+    const bcastRes = await apiJson(srv.baseUrl, "/api/media/switcher/record", {
+      method: "POST",
+      body: {
+        title: "E2E Multi-Cam Virtual Studio Broadcast",
+        cameras: [brollRes.data.broll.video_url, epRes.data.episode.video_url],
+        cues: [
+          { id: "c1", layout: "host-pip", cam_a: 1, cam_b: 2, duration_sec: 1.5, label: "E2E Host PiP" },
+          { id: "c2", layout: "quad-multiview", cam_a: 1, cam_b: 2, duration_sec: 1.5, label: "E2E Quad View" },
+        ],
+        show_chyron: true,
+        show_ticker: true,
+      },
+    });
+    assert.equal(bcastRes.status, 201);
+    assert.equal(bcastRes.data.recording.cue_count, 2);
+    assert.ok(bcastRes.data.recording.video_url.endsWith(".mp4"));
+    assert.ok(bcastRes.data.recording.thumbnail_url.endsWith(".jpg"));
+    assert.ok(bcastRes.data.recording.edl_url.endsWith("_switching_edl.json"));
+    assert.equal(bcastRes.data.recording.edl.length, 2);
+    assert.ok(bcastRes.data.recording.fx_id);
+
+    const bcastVid = await fetch(`${srv.baseUrl}${bcastRes.data.recording.video_url}`);
+    assert.equal(bcastVid.status, 200);
+    const bcastBytes = await bcastVid.arrayBuffer();
+    assert.ok(bcastBytes.byteLength > 2000);
+
+    const bcastDel = await apiJson(srv.baseUrl, `/api/media/switcher/recordings/${bcastRes.data.recording.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(bcastDel.status, 200);
+    assert.equal(bcastDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);
