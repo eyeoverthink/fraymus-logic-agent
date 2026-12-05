@@ -33,6 +33,7 @@ export * from "./globalDubbingStudio.js";
 export * from "./viralClipExtractor.js";
 export * from "./pixelExplainerStudio.js";
 export * from "./channelBatchFactory.js";
+export * from "./splitScreenReactionStudio.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

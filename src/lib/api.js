@@ -307,6 +307,12 @@ export const api = {
   deleteChannelBatch: (id) =>
     request(`/api/media/channel-batch/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.3.0 — Split-Screen Reaction, Explainer & Tutorial Studio
+  getReactionStudioContext: () => request("/api/media/reaction/context"),
+  renderSplitScreenReaction: (payload) => request("/api/media/reaction/render", { method: "POST", body: payload }),
+  deleteReactionRender: (id) =>
+    request(`/api/media/reaction/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "5.2.0");
+    assert.equal(health.data.version, "5.3.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "5.2.0");
+    assert.equal(exp.data.version, "5.3.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1241,6 +1241,35 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(cbDel.status, 200);
     assert.equal(cbDel.data.deleted, true);
+
+    // v5.3.0: Split-Screen Reaction, Explainer & Tutorial Studio
+    const rCtx = await apiJson(srv.baseUrl, "/api/media/reaction/context");
+    assert.equal(rCtx.status, 200);
+    assert.equal(rCtx.data.layouts.length, 3);
+    assert.equal(rCtx.data.themes.length, 3);
+
+    const rRun = await apiJson(srv.baseUrl, "/api/media/reaction/render", {
+      method: "POST",
+      body: {
+        title: "E2E WIREFRAME TUTORIAL REACTION",
+        demo_video_url: brollRes.data.broll.video_url,
+        layout_id: "wireframe-tutorial",
+        theme_id: "obsidian-cyber",
+        avatar_twin_id: twinSave.data.twin.id,
+        offline_only: true,
+      },
+    });
+    assert.equal(rRun.status, 201);
+    assert.equal(rRun.data.render.resolution, "1280x720");
+    assert.ok(rRun.data.render.video_url.endsWith(".mp4"));
+    assert.ok(rRun.data.render.speech_spans >= 1);
+    assert.ok(rRun.data.render.fx_id);
+
+    const rDel = await apiJson(srv.baseUrl, `/api/media/reaction/${rRun.data.render.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(rDel.status, 200);
+    assert.equal(rDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

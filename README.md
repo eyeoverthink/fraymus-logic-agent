@@ -1,11 +1,11 @@
-# FRAYMUS Logic Agent (`v5.2.0`)
+# FRAYMUS Logic Agent (`v5.3.0`)
 
-[![Release: v5.2.0](https://img.shields.io/badge/release-v5.2.0-0ea5e9.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v5.3.0](https://img.shields.io/badge/release-v5.3.0-d946ef.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 65 Live Verified](https://img.shields.io/badge/live%20proofs-65%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 66 Live Verified](https://img.shields.io/badge/live%20proofs-66%20screenshots-f59e0b.svg)](docs/README.md)
 
 **A 100% sovereign local AI filmmaking, neural digital-twin avatar, multi-language global dubbing, viral short-form clipping, and cryptographic multi-agent engineering workstation.**  
 Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
@@ -25,10 +25,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v5.2.0` Different
+## What Makes FRAYMUS `v5.3.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Split-Screen Reaction, Explainer & Tutorial Studio (`v5.3.0`)** | Pairs any `9:16` vertical Short or 8-Bit Explainer on a glowing dark geometric wireframe stage (**Obsidian Cyber Grid**, **Emerald Tech**, **Tungsten Gold**) across **3 broadcast layouts** (`Tutorial Wireframe`, `50/50 Reaction Duet`, `Center Spotlight`) with your **Speech-Reactive Dual-State RTX Neural Twin (Talking + Idle/Blink + Gold Speaking Halo)**, bold all-caps kinetic commentary subtitles, sidechain-ducked `-14 LUFS` mastering & GlyphSmith Ed25519 seal (`28.8s` live)! |
 | **1-Click Faceless Channel Batch Factory & 7-Day Content Calendar Autopilot (`v5.2.0`)** | Select **1 to 7 fact-grounded 8-bit episodes** in one queue (with live SSE progress), autonomously render every day's `9:16` / `16:9` master MP4 + NES Chiptune (`-14 LUFS`) + optional bonus multi-language auto-dubs (`ES/FR/JP`), auto-schedule onto a **Publishing Calendar** (`3-Day Sprint` / `5-Day Workweek` / `7-Day Full Drop`), export RFC-4180 **`UPLOAD_SCHEDULE.csv`** + **`CHANNEL_PLAYBOOK.md`**, seal with **GlyphSmith Ed25519**, and bundle a 1-click **Channel Drop `.zip`**! |
 | **8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine (`v5.1.0`)** | 4-Stage State-Machine Wizard: pick from a **10-Idea Fact-Grounded Science & Tech Matrix** (with explicit **Accuracy Guardrails** & cited sources + local Ollama custom-niche generator), lock duration (`10s / 20s / 30s` → `1–3` chained scenes), aspect (`9:16` / `16:9`) & 4 Retro Game Palettes, compile **4-Beat Micro-Story Arcs + Modular 6-Block Anchor Prompts + Time-Sliced 2-Second Video Beat Sheets with Consistency Locks**, and render locally via **RTX SDXL → Nearest-Neighbor 8-Bit Pixel Quantizer + True `ffmpeg -sseof -0.1` Last-Frame Extraction & Chaining (`Anchor → Clip 1 → Saved End-Frame #1 → Clip 2..N`) + Pure-Node NES Square-Wave Chiptune WAV + Retro Game HUD & CRT Reveal + `-14 LUFS` + GlyphSmith Ed25519 + `.zip` Kit** (`39.6s` live on RTX 5070)! |
 | **1-Click Viral Clip Extractor, `9:16` Auto-Reframe & YouTube Chapter Splitter (`v5.0.0`)** | Analyzes any mastered video + transcript via local **Ollama** (with deterministic offline retention-hook scoring fallback), extracts the **Top 2–3 highest-retention clips (`80–99/100` Hook Scores)**, reframes `16:9` → `720×1280` vertical **`9:16`** using **Cinema-Safe Blurred Pillars** or **Smart Center-Crop**, burns high-contrast **Hook Banners + kinetic captions**, masters audio to **`-14 LUFS` EBU R128**, generates copyable YouTube **`CHAPTERS.txt`**, seals with **GlyphSmith Ed25519**, and packages everything into a 1-click **Viral Drop Pack `.zip`** (`6.8s` for 3 clips live)! |
@@ -82,7 +83,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. 1-Click Faceless Channel Batch Factory & Content Calendar Autopilot (`v5.2.0`)
+### 1. Split-Screen Reaction, Explainer & Tutorial Studio (`v5.3.0`)
+
+#### `1280×720` Wireframe Tutorial Stage (`9:16` RTX 8-Bit Explainer Left · Speech-Reactive Dual-State RTX Neural Twin + Gold Halo Right · Bold All-Caps Kinetic Commentary · `-14.7 LUFS` in `28.8s`)
+![Split-Screen Reaction Explainer and Tutorial Studio v5.3.0](docs/screenshots/66-split-screen-reaction-studio-v53.png)
+
+---
+
+### 2. 1-Click Faceless Channel Batch Factory & Content Calendar Autopilot (`v5.2.0`)
 
 #### Scheduled 3-Day Channel Drop (`DAY 1 Sat · DAY 2 Mon · DAY 3 Wed @ 11:00 AM` · `UPLOAD_SCHEDULE.csv` · `-14.3 / -15.2 / -15.3 LUFS` · `2.36 MB` Channel Drop `.zip` + GlyphSmith Ed25519)
 ![1-Click Faceless Channel Batch Factory and Content Calendar Autopilot v5.2.0](docs/screenshots/65-channel-batch-calendar-autopilot-v52.png)
@@ -268,7 +276,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`5.2.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`5.3.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST/DELETE /api/media/reaction/*` | **v5.3** Split-Screen Reaction & Tutorial Studio (`16:9` Wireframe Stage + Dual-State RTX Twin + Kinetic Commentary) |
 | `GET/POST/DELETE /api/media/channel-batch/*` | **v5.2** Faceless Channel Batch Autopilot (Live SSE queue, Publishing Calendar, `UPLOAD_SCHEDULE.csv` & Channel Drop `.zip`) |
 | `GET/POST/DELETE /api/media/pixel-explainer/*` | **v5.1** 8-Bit Retro Game Edutainment Wizard (10-Idea Matrix, 2s Beat Sheets, RTX Nearest-Neighbor Anchor, `ffmpeg -sseof -0.1` Last-Frame Chain, NES Chiptune & `.zip`) |
 | `GET/POST/DELETE /api/media/clips/*` | **v5.0** Viral Clip Extractor (`9:16` Blurred Pillars / Center-Crop, Hook AI, `CHAPTERS.txt` & `.zip`) |
