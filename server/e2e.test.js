@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.5.0");
+    assert.equal(health.data.version, "3.6.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.5.0");
+    assert.equal(exp.data.version, "3.6.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -594,10 +594,41 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const cinShot1 = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/shots/1/render`, {
       method: "POST",
-      body: { mode: "full-shot", offline_only: true },
+      body: { mode: "dual-anchor", offline_only: true },
     });
     assert.equal(cinShot1.status, 200);
     assert.equal(cinShot1.data.shot.index, 1);
+    assert.ok(cinShot1.data.shot.dual_sweep_video_url.startsWith("/api/media-files/"));
+
+    // v3.6.0: NLE Timeline Editor (add, move, update & delete shot)
+    const cinAdd = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/shots`, {
+      method: "PATCH",
+      body: { action: "add", patch: { label: "Shot 4 · Epilogue", lens_mm: 85, narration: "Cryptographically signed cinema." } },
+    });
+    assert.equal(cinAdd.status, 200);
+    assert.equal(cinAdd.data.sequence.shots.length, 4);
+
+    const cinMove = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/shots`, {
+      method: "PATCH",
+      body: { action: "move", shot_index: 4, direction: "left" },
+    });
+    assert.equal(cinMove.status, 200);
+    assert.equal(cinMove.data.sequence.shots[2].label, "Shot 4 · Epilogue");
+
+    const cinEdit = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/shots`, {
+      method: "PATCH",
+      body: { action: "update", shot_index: 3, patch: { lens_mm: 24, narration: "Wide 24mm director cut." } },
+    });
+    assert.equal(cinEdit.status, 200);
+    assert.equal(cinEdit.data.sequence.shots[2].lens_mm, 24);
+    assert.ok(cinEdit.data.sequence.shots[2].ten_block_prompt.includes("24mm"));
+
+    const cinRemoveShot = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/shots`, {
+      method: "PATCH",
+      body: { action: "delete", shot_index: 3 },
+    });
+    assert.equal(cinRemoveShot.status, 200);
+    assert.equal(cinRemoveShot.data.sequence.shots.length, 3);
 
     const cinCut = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/assemble`, {
       method: "POST",
@@ -609,6 +640,18 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(cinCut.data.sequence.master_meta.cinemascope, true);
     assert.equal(cinCut.data.sequence.master_meta.has_music, true);
     assert.equal(cinCut.data.edl.schema, "fraymus.cinema.edl/v1");
+    assert.ok(cinCut.data.sequence.provenance?.signature_hex?.length >= 64);
+    assert.ok(cinCut.data.sequence.provenance?.stego_caption?.includes("🎬"));
+
+    // v3.6.0: Live offline MP4 SHA-256 + Ed25519 + GlyphSmith verification
+    const cinVerify = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/verify`, {
+      method: "POST",
+    });
+    assert.equal(cinVerify.status, 200);
+    assert.equal(cinVerify.data.ok, true);
+    assert.equal(cinVerify.data.sha256_matches, true);
+    assert.equal(cinVerify.data.ed25519_valid, true);
+    assert.equal(cinVerify.data.glyph_stego_valid, true);
 
     const cinDel = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}`, { method: "DELETE" });
     assert.equal(cinDel.status, 200);

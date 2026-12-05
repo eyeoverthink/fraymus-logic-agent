@@ -108,8 +108,10 @@ import {
   subscribeProjectProgress,
   synthesizeAvatarSpeech,
   TWIN_STYLE_PRESETS,
+  updateCinemaSequenceShotsCore,
   updatePhoneCamPose,
   uploadStudioShotImageCore,
+  verifyCinemaSequenceProvenanceCore,
   verifyProvenanceGlyph,
   VIDEO_TRANSITIONS,
   VOICE_PRESETS,
@@ -420,7 +422,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.5.0",
+          version: "3.6.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1168,12 +1170,32 @@ export function createAppServer({
             shotIndex: shotIdx,
             mode: body?.mode || "full-shot",
             animate_wan22: Boolean(body?.animate_wan22),
+            dual_keyframe: Boolean(body?.dual_keyframe),
             denoise: body?.denoise,
             live_prompt: body?.live_prompt || "",
             narration: body?.narration,
             phone_session_id: body?.phone_session_id,
             offline_only: Boolean(body?.offline_only),
           });
+          return sendJson(res, 200, out);
+        }
+        const cinemaShotsEditMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/shots$/);
+        if (method === "PATCH" && cinemaShotsEditMatch) {
+          const seqId = decodeURIComponent(cinemaShotsEditMatch[1]);
+          const body = await readJsonBody(req);
+          const out = await updateCinemaSequenceShotsCore(db, mediaDir, {
+            sequenceId: seqId,
+            action: body?.action || "update",
+            shotIndex: body?.shot_index ?? body?.shotIndex ?? 1,
+            patch: body?.patch || {},
+            direction: body?.direction || "left",
+          });
+          return sendJson(res, 200, out);
+        }
+        const cinemaVerifyMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/verify$/);
+        if (method === "POST" && cinemaVerifyMatch) {
+          const seqId = decodeURIComponent(cinemaVerifyMatch[1]);
+          const out = verifyCinemaSequenceProvenanceCore(db, mediaDir, seqId);
           return sendJson(res, 200, out);
         }
         const cinemaAssembleMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/assemble$/);

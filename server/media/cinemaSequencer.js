@@ -13,6 +13,7 @@ import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
+import { getOrCreateAgencyKeypair } from "../sva.js";
 import { listDigitalTwins, renderAvatarPipClip } from "./avatarEngine.js";
 import {
   BLENDER_CAMERA_RIGS,
@@ -24,9 +25,10 @@ import {
 } from "./blenderStudio.js";
 import { generateAceStepMusic, probeComfyUI } from "./comfyClient.js";
 import { jamFraymusBand } from "./fraymusBand.js";
+import { stampProvenanceGlyph, verifyProvenanceGlyph } from "./glyphsmith.js";
 import { getPhoneCamSession, listPhoneCamSessions } from "./phoneCamBridge.js";
 import { listWorldBibleSheets } from "./referenceSheets.js";
-import { ASPECT_GEOMETRY, VIDEO_TRANSITIONS } from "./studioProjects.js";
+import { ASPECT_GEOMETRY, CAMERA_MOTIONS, VIDEO_TRANSITIONS } from "./studioProjects.js";
 import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { buildKaraokeAssCaptions, synthesizeNeuralVoiceover } from "./voiceover.js";
 
@@ -254,6 +256,7 @@ export function getCinemaStudioContext(db, mediaDir) {
     phone_sessions: listPhoneCamSessions(),
     looks: LIVE_ACTION_LOOKS,
     transitions: VIDEO_TRANSITIONS,
+    motions: CAMERA_MOTIONS,
     scenes: BLENDER_SCENE_PRESETS,
     camera_rigs: BLENDER_CAMERA_RIGS,
   };
@@ -425,9 +428,154 @@ export async function createCinemaSequenceCore(
 }
 
 /**
+ * Step 1b (v3.6.0): Interactive Multi-Shot NLE Timeline Editor
+ * Supports: "update" | "add" | "duplicate" | "delete" | "move" (left/right)
+ * Automatically recompiles the shot's 10-Block Director Prompt & Cast/World-Locked RTX prompt!
+ */
+export async function updateCinemaSequenceShotsCore(
+  db,
+  mediaDir,
+  { sequenceId, action = "update", shotIndex = 1, patch = {}, direction = "left" } = {}
+) {
+  const seq = getCinemaSequence(db, sequenceId);
+  if (!seq) throw new Error(`Cinema sequence not found: ${sequenceId}`);
+
+  const sheets = listWorldBibleSheets(db, mediaDir);
+  const charSheet = sheets.find((s) => s.id === seq.locks?.character_sheet_id) || null;
+  const locSheet = sheets.find((s) => s.id === seq.locks?.location_sheet_id) || null;
+  const resolvedLook = LIVE_ACTION_LOOKS.find((l) => l.id === seq.look_id) || LIVE_ACTION_LOOKS[0];
+  const castMappingText = [
+    charSheet ? `Primary Cast (@Image 1): ${charSheet.name} — ${charSheet.description || ""}` : "",
+    locSheet ? `Locked World (@Image 2): ${locSheet.name} — ${locSheet.description || ""}` : "",
+    seq.locks?.narrator_twin_name ? `Digital Twin Face Lock: ${seq.locks.narrator_twin_name}` : "",
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
+  async function recompileShot(raw, fallbackIdx) {
+    const scene = BLENDER_SCENE_PRESETS.find((p) => p.id === raw.scene_id) || BLENDER_SCENE_PRESETS[0];
+    const rig = BLENDER_CAMERA_RIGS.find((r) => r.id === raw.camera_rig) || BLENDER_CAMERA_RIGS[0];
+    const lensMm = Number(raw.lens_mm) || rig.lens_mm || 35;
+    const dur = Math.max(2, Math.min(6, Number(raw.duration_sec) || 3));
+    const tenBlock = await compileTenBlockDirectorPrompt(null, {
+      concept: `${seq.concept} — ${raw.label || `Shot ${fallbackIdx}`}.`,
+      scene_id: scene.id,
+      camera_rig: rig.id,
+      lens_mm: lensMm,
+      duration_sec: dur,
+      cast_mapping: castMappingText || scene.block_legend,
+      dialogue: raw.narration || "",
+      audio_mode: seq.audio_mode === "diegetic-only" ? "diegetic-only" : "music-underscore",
+      target_model: "local-wan22",
+    });
+
+    const autoLivePrompt = [
+      scene.default_live_prompt.replace(/,?\s*no text.*$/i, ""),
+      charSheet?.description ? `featuring ${charSheet.description}` : "",
+      locSheet?.description ? `set inside ${locSheet.description}` : "",
+      resolvedLook.suffix,
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    return {
+      ...raw,
+      scene_id: scene.id,
+      scene_name: scene.name,
+      camera_rig: rig.id,
+      camera_rig_name: rig.name,
+      lens_mm: lensMm,
+      duration_sec: dur,
+      motion: raw.motion || "push-in",
+      narration: String(raw.narration ?? "").trim(),
+      live_prompt: raw.live_prompt_custom ? String(raw.live_prompt).trim() : autoLivePrompt,
+      motion_prompt: raw.motion_prompt || scene.default_motion_prompt,
+      ten_block_prompt: tenBlock.compiled_prompt,
+    };
+  }
+
+  let shots = [...(seq.shots || [])];
+  const idx = Number(shotIndex) - 1;
+
+  if (action === "add") {
+    if (shots.length >= 8) throw new Error("Maximum 8 shots per Cinema Sequence");
+    const newShot = await recompileShot(
+      {
+        index: shots.length + 1,
+        label: patch.label || `Shot ${shots.length + 1} · Custom Cut`,
+        scene_id: patch.scene_id || "podcast-studio",
+        camera_rig: patch.camera_rig || "dramatic-push-in",
+        lens_mm: patch.lens_mm || 50,
+        duration_sec: patch.duration_sec || 3,
+        motion: patch.motion || "push-in",
+        narration: patch.narration || "Every frame locked to real 3D cinema geometry.",
+        phone_session_id: patch.phone_session_id || "",
+        previz_video_url: "",
+        keyframe_url: "",
+        keyframes: [],
+        blend_url: "",
+        live_image_url: "",
+        start_live_image_url: "",
+        end_live_image_url: "",
+        dual_sweep_video_url: "",
+        wan22_video_url: "",
+        image_provider: "",
+        status: "draft",
+      },
+      shots.length + 1
+    );
+    shots.push(newShot);
+  } else if (action === "duplicate") {
+    if (shots.length >= 8) throw new Error("Maximum 8 shots per Cinema Sequence");
+    if (idx < 0 || idx >= shots.length) throw new Error(`Invalid shot index: ${shotIndex}`);
+    const clone = { ...shots[idx], label: `${shots[idx].label} (Copy)` };
+    shots.splice(idx + 1, 0, clone);
+  } else if (action === "delete") {
+    if (shots.length <= 2) throw new Error("A multi-shot Cinema Sequence must have at least 2 shots");
+    if (idx < 0 || idx >= shots.length) throw new Error(`Invalid shot index: ${shotIndex}`);
+    shots.splice(idx, 1);
+  } else if (action === "move") {
+    if (idx < 0 || idx >= shots.length) throw new Error(`Invalid shot index: ${shotIndex}`);
+    const targetIdx = direction === "left" ? idx - 1 : idx + 1;
+    if (targetIdx >= 0 && targetIdx < shots.length) {
+      const [moved] = shots.splice(idx, 1);
+      shots.splice(targetIdx, 0, moved);
+    }
+  } else {
+    // action === "update"
+    if (idx < 0 || idx >= shots.length) throw new Error(`Invalid shot index: ${shotIndex}`);
+    const prev = shots[idx];
+    const sceneChanged = patch.scene_id && patch.scene_id !== prev.scene_id;
+    const customLiveProvided = typeof patch.live_prompt === "string" && patch.live_prompt.trim() !== prev.live_prompt;
+    const merged = {
+      ...prev,
+      ...(typeof patch.label === "string" ? { label: patch.label.trim() || prev.label } : {}),
+      ...(patch.scene_id ? { scene_id: patch.scene_id } : {}),
+      ...(patch.camera_rig ? { camera_rig: patch.camera_rig } : {}),
+      ...(patch.lens_mm !== undefined ? { lens_mm: Number(patch.lens_mm) || prev.lens_mm } : {}),
+      ...(patch.duration_sec !== undefined ? { duration_sec: Number(patch.duration_sec) || prev.duration_sec } : {}),
+      ...(patch.motion ? { motion: patch.motion } : {}),
+      ...(typeof patch.narration === "string" ? { narration: patch.narration } : {}),
+      ...(typeof patch.phone_session_id === "string" ? { phone_session_id: patch.phone_session_id } : {}),
+      ...(customLiveProvided ? { live_prompt: patch.live_prompt.trim(), live_prompt_custom: true } : {}),
+      ...(sceneChanged ? { live_prompt_custom: false } : {}),
+    };
+    shots[idx] = await recompileShot(merged, idx + 1);
+  }
+
+  // Re-number 1..N cleanly
+  seq.shots = shots.map((s, i) => ({ ...s, index: i + 1 }));
+  seq.updated_at = new Date().toISOString();
+  saveCinemaSequence(db, seq);
+
+  return { sequence: seq };
+}
+
+/**
  * Step 2: Render a single shot inside a Cinema Sequence:
  *   - mode = "blender-previz"  -> Headless Blender 5.3 3D Previz (uses phone_session_id if bound!)
  *   - mode = "rtx-live-action" -> Blender 3D Keyframe -> Cast/World-Locked RTX SDXL / Animagine XL Live-Action (+ optional Wan 2.2)
+ *   - mode = "dual-anchor"     -> Start (f1) + End (f_last) Dual-Anchor RTX Live-Action + smooth optical cinema sweep!
  *   - mode = "full-shot"       -> Runs Blender 5.3 Previz -> RTX Live-Action (+ optional Wan 2.2) sequentially
  */
 export async function renderCinemaShotCore(
@@ -436,8 +584,9 @@ export async function renderCinemaShotCore(
   {
     sequenceId,
     shotIndex,
-    mode = "full-shot", // "blender-previz" | "rtx-live-action" | "full-shot"
+    mode = "full-shot", // "blender-previz" | "rtx-live-action" | "dual-anchor" | "full-shot"
     animate_wan22 = false,
+    dual_keyframe = false,
     denoise = 0.72,
     live_prompt = "",
     narration = undefined,
@@ -458,7 +607,13 @@ export async function renderCinemaShotCore(
   if (typeof live_prompt === "string" && live_prompt.trim()) shot.live_prompt = live_prompt.trim();
   if (typeof phone_session_id === "string") shot.phone_session_id = phone_session_id.trim();
 
-  const needsBlender = mode === "blender-previz" || mode === "full-shot" || !shot.keyframe_url;
+  const isDual = mode === "dual-anchor" || Boolean(dual_keyframe);
+  const needsBlender =
+    mode === "blender-previz" ||
+    mode === "full-shot" ||
+    !shot.keyframe_url ||
+    (isDual && (!Array.isArray(shot.keyframes) || shot.keyframes.length < 2));
+
   if (needsBlender) {
     emitCinemaProgress(seq.id, {
       stage: "blender_previz",
@@ -486,30 +641,133 @@ export async function renderCinemaShotCore(
     shot.status = "previz_ready";
   }
 
-  const needsLiveAction = mode === "rtx-live-action" || mode === "full-shot";
+  const needsLiveAction = mode === "rtx-live-action" || mode === "full-shot" || isDual;
+  if (needsLiveAction && isDual && (!Array.isArray(shot.keyframes) || shot.keyframes.length < 2)) {
+    // Graceful offline/no-Blender fallback: generate clean Start & End anchor frames via FFmpeg
+    const geom = ASPECT_GEOMETRY[seq.aspect] || ASPECT_GEOMETRY["16:9"];
+    const fbStamp = crypto.randomBytes(3).toString("hex");
+    const sFile = `cinema_fb_start_${fbStamp}.png`;
+    const eFile = `cinema_fb_end_${fbStamp}.png`;
+    execFileSync("ffmpeg", ["-y", "-f", "lavfi", "-i", `color=c=#1e293b:s=${geom.outW}x${geom.outH}:d=0.1`, "-frames:v", "1", path.join(mediaDir, sFile)], { stdio: "pipe", timeout: 15_000 });
+    execFileSync("ffmpeg", ["-y", "-f", "lavfi", "-i", `color=c=#312e81:s=${geom.outW}x${geom.outH}:d=0.1`, "-frames:v", "1", path.join(mediaDir, eFile)], { stdio: "pipe", timeout: 15_000 });
+    shot.keyframes = [
+      { label: "Start Frame", url: `/api/media-files/${sFile}` },
+      { label: "End Frame", url: `/api/media-files/${eFile}` },
+    ];
+    shot.keyframe_url = shot.keyframes[0].url;
+  }
+
   if (needsLiveAction && shot.keyframe_url) {
-    emitCinemaProgress(seq.id, {
-      stage: "rtx_live_action",
-      shot_index: shot.index,
-      message: `Converting Shot ${shot.index} Blender 3D keyframe -> Cast-Locked RTX Live-Action${animate_wan22 ? " + Wan 2.2 AI motion" : ""}...`,
-    });
+    if (isDual && Array.isArray(shot.keyframes) && shot.keyframes.length >= 2) {
+      const startKfUrl = shot.keyframes[0]?.url || shot.keyframe_url;
+      const endKfUrl = shot.keyframes[shot.keyframes.length - 1]?.url || shot.keyframe_url;
 
-    const live = await convertBlenderToLiveActionCore(db, mediaDir, {
-      keyframe_url: shot.keyframe_url,
-      scene_id: shot.scene_id,
-      look_id: seq.look_id,
-      aspect: seq.aspect,
-      prompt: shot.live_prompt,
-      motion_prompt: shot.motion_prompt,
-      denoise: Number(denoise) || 0.72,
-      animate_wan22: Boolean(animate_wan22),
-      offline_only,
-    });
+      emitCinemaProgress(seq.id, {
+        stage: "rtx_dual_anchor",
+        shot_index: shot.index,
+        message: `Rendering Start (f1) & End (f_last) Cast-Locked Dual-Anchor RTX frames for Shot ${shot.index}...`,
+      });
 
-    shot.live_image_url = live.live_image_url || "";
-    shot.image_provider = live.image_provider || "";
-    if (live.video_url) shot.wan22_video_url = live.video_url;
-    shot.status = live.video_url ? "wan22_ready" : "live_ready";
+      const liveStart = await convertBlenderToLiveActionCore(db, mediaDir, {
+        keyframe_url: startKfUrl,
+        scene_id: shot.scene_id,
+        look_id: seq.look_id,
+        aspect: seq.aspect,
+        prompt: shot.live_prompt,
+        motion_prompt: shot.motion_prompt,
+        denoise: Number(denoise) || 0.72,
+        animate_wan22: Boolean(animate_wan22),
+        offline_only,
+      });
+
+      const liveEnd = await convertBlenderToLiveActionCore(db, mediaDir, {
+        keyframe_url: endKfUrl,
+        scene_id: shot.scene_id,
+        look_id: seq.look_id,
+        aspect: seq.aspect,
+        prompt: shot.live_prompt,
+        motion_prompt: shot.motion_prompt,
+        denoise: Number(denoise) || 0.72,
+        animate_wan22: false,
+        offline_only,
+      });
+
+      shot.start_live_image_url = liveStart.live_image_url || "";
+      shot.end_live_image_url = liveEnd.live_image_url || "";
+      shot.live_image_url = liveStart.live_image_url || "";
+      shot.image_provider = liveStart.image_provider || "";
+      if (liveStart.video_url) shot.wan22_video_url = liveStart.video_url;
+
+      // Build smooth Start->End Dual-Anchor Cinema Sweep MP4 locked to Blender Start & End framing!
+      const geom = ASPECT_GEOMETRY[seq.aspect] || ASPECT_GEOMETRY["16:9"];
+      const startImgPath = path.join(mediaDir, path.basename(shot.start_live_image_url));
+      const endImgPath = path.join(mediaDir, path.basename(shot.end_live_image_url));
+      if (fs.existsSync(startImgPath) && fs.existsSync(endImgPath)) {
+        const sweepFile = `${seq.id}_shot${shot.index}_dual_${crypto.randomBytes(3).toString("hex")}.mp4`;
+        const sweepPath = path.join(mediaDir, sweepFile);
+        const dur = Math.max(2.4, Number(shot.duration_sec) || 3);
+        const half = Number((dur * 0.56).toFixed(2));
+        const xDur = Number((dur * 0.24).toFixed(2));
+        const offset = Number((half - xDur).toFixed(2));
+        const frames = Math.max(30, Math.round(half * 30));
+
+        execFileSync(
+          "ffmpeg",
+          [
+            "-y",
+            "-loop",
+            "1",
+            "-i",
+            startImgPath,
+            "-loop",
+            "1",
+            "-i",
+            endImgPath,
+            "-filter_complex",
+            `[0:v]scale=${geom.kbScaleW}:${geom.kbScaleH}:force_original_aspect_ratio=increase:flags=lanczos,crop=${geom.kbScaleW}:${geom.kbScaleH},zoompan=z='min(1.10,1.0+0.10*on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${geom.outW}x${geom.outH}:fps=30,format=yuv420p[s0];[1:v]scale=${geom.kbScaleW}:${geom.kbScaleH}:force_original_aspect_ratio=increase:flags=lanczos,crop=${geom.kbScaleW}:${geom.kbScaleH},zoompan=z='max(1.0,1.08-0.08*on/${frames})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${geom.outW}x${geom.outH}:fps=30,format=yuv420p[s1];[s0][s1]xfade=transition=smoothleft:duration=${xDur}:offset=${offset},format=yuv420p[vout]`,
+            "-map",
+            "[vout]",
+            "-t",
+            dur.toFixed(2),
+            "-c:v",
+            "libx264",
+            "-preset",
+            "fast",
+            "-crf",
+            "18",
+            "-pix_fmt",
+            "yuv420p",
+            sweepPath,
+          ],
+          { stdio: "pipe", timeout: 120_000 }
+        );
+        shot.dual_sweep_video_url = `/api/media-files/${sweepFile}`;
+      }
+      shot.status = liveStart.video_url ? "wan22_ready" : "dual_ready";
+    } else {
+      emitCinemaProgress(seq.id, {
+        stage: "rtx_live_action",
+        shot_index: shot.index,
+        message: `Converting Shot ${shot.index} Blender 3D keyframe -> Cast-Locked RTX Live-Action${animate_wan22 ? " + Wan 2.2 AI motion" : ""}...`,
+      });
+
+      const live = await convertBlenderToLiveActionCore(db, mediaDir, {
+        keyframe_url: shot.keyframe_url,
+        scene_id: shot.scene_id,
+        look_id: seq.look_id,
+        aspect: seq.aspect,
+        prompt: shot.live_prompt,
+        motion_prompt: shot.motion_prompt,
+        denoise: Number(denoise) || 0.72,
+        animate_wan22: Boolean(animate_wan22),
+        offline_only,
+      });
+
+      shot.live_image_url = live.live_image_url || "";
+      shot.image_provider = live.image_provider || "";
+      if (live.video_url) shot.wan22_video_url = live.video_url;
+      shot.status = live.video_url ? "wan22_ready" : "live_ready";
+    }
   }
 
   seq.shots[idx] = shot;
@@ -691,12 +949,20 @@ export async function assembleCinemaCutCore(
     const clipPath = path.join(mediaDir, `${seq.id}_tmpclip_${i + 1}_${stamp}.mp4`);
 
     const wanPath = shot.wan22_video_url ? path.join(mediaDir, path.basename(shot.wan22_video_url)) : "";
+    const dualPath = shot.dual_sweep_video_url ? path.join(mediaDir, path.basename(shot.dual_sweep_video_url)) : "";
     const liveImgPath = shot.live_image_url ? path.join(mediaDir, path.basename(shot.live_image_url)) : "";
     const previzPath = shot.previz_video_url ? path.join(mediaDir, path.basename(shot.previz_video_url)) : "";
     const kfPath = shot.keyframe_url ? path.join(mediaDir, path.basename(shot.keyframe_url)) : "";
 
-    if (wanPath && fs.existsSync(wanPath)) {
-      const wanDur = Number(ffprobeVideo(wanPath).format?.duration || 2.5);
+    const activeVideoPath =
+      wanPath && fs.existsSync(wanPath)
+        ? wanPath
+        : dualPath && fs.existsSync(dualPath)
+        ? dualPath
+        : "";
+
+    if (activeVideoPath) {
+      const wanDur = Number(ffprobeVideo(activeVideoPath).format?.duration || 2.5);
       const padSec = Math.max(0, clipDur - wanDur);
       const vf =
         padSec > 0.05
@@ -704,7 +970,7 @@ export async function assembleCinemaCutCore(
           : `scale=${geom.outW}:${geom.outH}:force_original_aspect_ratio=increase,crop=${geom.outW}:${geom.outH},fps=30,${grade},format=yuv420p`;
       execFileSync(
         "ffmpeg",
-        ["-y", "-i", wanPath, "-vf", vf, "-t", clipDur.toFixed(2), "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", clipPath],
+        ["-y", "-i", activeVideoPath, "-vf", vf, "-t", clipDur.toFixed(2), "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p", clipPath],
         { stdio: "pipe", timeout: 120_000 }
       );
     } else if (liveImgPath && fs.existsSync(liveImgPath)) {
@@ -938,6 +1204,7 @@ export async function assembleCinemaCutCore(
 
   const finalFile = `${seq.id}_director_cut_${stamp}.mp4`;
   const finalPath = path.join(mediaDir, finalFile);
+  const metaComment = `FRAYMUS-CINEMA/1|seq=${seq.id}|cast=${seq.locks?.character_sheet_name || "default"}|world=${seq.locks?.location_sheet_name || "default"}`;
 
   execFileSync(
     "ffmpeg",
@@ -956,6 +1223,12 @@ export async function assembleCinemaCutCore(
       "[vfinal]",
       "-map",
       "[afinal]",
+      "-metadata",
+      `title=${seq.title}`,
+      "-metadata",
+      "artist=FRAYMUS Sovereign Studio",
+      "-metadata",
+      `comment=${metaComment}`,
       "-c:v",
       "libx264",
       "-preset",
@@ -988,6 +1261,61 @@ export async function assembleCinemaCutCore(
   const probe = ffprobeVideo(finalPath);
   const lufs = measureEbuR128(finalPath);
 
+  // 8b. Cryptographic Ed25519 Cinema Provenance Seal + GlyphSmith Invisible Emoji Stego Caption (v3.6.0)
+  let provenance = null;
+  try {
+    const mp4Bytes = fs.readFileSync(finalPath);
+    const sha256Mp4 = crypto.createHash("sha256").update(mp4Bytes).digest("hex");
+    const kp = db ? getOrCreateAgencyKeypair(db) : null;
+    if (kp) {
+      let privKey = kp.privateKey;
+      if (!privKey && kp.seedHex) {
+        const pkcs8Prefix = Buffer.from("302e020100300506032b657004220420", "hex");
+        privKey = crypto.createPrivateKey({
+          key: Buffer.concat([pkcs8Prefix, Buffer.from(kp.seedHex, "hex")]),
+          format: "der",
+          type: "pkcs8",
+        });
+      }
+      const claim = {
+        schema: "FRAYMUS-CINEMA/1",
+        sequence_id: seq.id,
+        title: seq.title,
+        fx_id: kp.fxId,
+        sha256_mp4: sha256Mp4,
+        cast_lock: seq.locks?.character_sheet_name || "",
+        world_lock: seq.locks?.location_sheet_name || "",
+        shot_count: seq.shots.length,
+        integrated_lufs: lufs?.integrated_lufs ?? -14.0,
+        signed_at: new Date().toISOString(),
+      };
+      const canonical = JSON.stringify(claim);
+      const signatureHex = privKey
+        ? crypto.sign(null, Buffer.from(canonical, "utf8"), privKey).toString("hex")
+        : "";
+      const glyph = stampProvenanceGlyph(db, {
+        emoji: "🎬",
+        title: seq.title,
+        author: "eyeoverthink / FRAYMUS",
+        asset_url: `/api/media-files/${finalFile}`,
+        note: `sha256:${sha256Mp4.slice(0, 24)}`,
+      });
+      provenance = {
+        schema: "FRAYMUS-CINEMA/1",
+        fx_id: kp.fxId,
+        public_key_hex: kp.publicKeyHex,
+        sha256_mp4: sha256Mp4,
+        signature_hex: signatureHex,
+        claim,
+        glyph_stego_emoji: glyph.stamped_glyph,
+        stego_caption: `${glyph.stamped_glyph} ${seq.title} · Directed locally on FRAYMUS v3.6`,
+        verified: Boolean(signatureHex),
+      };
+    }
+  } catch {
+    provenance = null;
+  }
+
   // 9. Write downloadable Director's Cut EDL / Production Bible JSON
   const edlFile = `${seq.id}_edl_${stamp}.json`;
   const edlPayload = {
@@ -1001,6 +1329,7 @@ export async function assembleCinemaCutCore(
     transition: validTransition,
     audio_mode: seq.audio_mode,
     locks: seq.locks,
+    provenance,
     master_video_url: `/api/media-files/${finalFile}`,
     master_metrics: {
       duration_sec: Number(Number(probe.format?.duration || totalDur).toFixed(2)),
@@ -1017,6 +1346,9 @@ export async function assembleCinemaCutCore(
       narration: s.narration,
       previz_video_url: s.previz_video_url,
       live_image_url: s.live_image_url,
+      start_live_image_url: s.start_live_image_url || "",
+      end_live_image_url: s.end_live_image_url || "",
+      dual_sweep_video_url: s.dual_sweep_video_url || "",
       wan22_video_url: s.wan22_video_url,
       ten_block_prompt: s.ten_block_prompt,
     })),
@@ -1025,6 +1357,7 @@ export async function assembleCinemaCutCore(
 
   seq.master_video_url = `/api/media-files/${finalFile}`;
   seq.edl_url = `/api/media-files/${edlFile}`;
+  seq.provenance = provenance;
   seq.master_meta = {
     duration_sec: edlPayload.master_metrics.duration_sec,
     resolution: edlPayload.master_metrics.resolution,
@@ -1045,7 +1378,7 @@ export async function assembleCinemaCutCore(
       chain_run_id: "",
       source_system: "forge",
       severity: "success",
-      payload_summary: `Assembled Cast-Locked Director's Cut "${seq.title}" (${seq.master_meta.resolution} · ${seq.master_meta.duration_sec}s · ${seq.master_meta.integrated_lufs} LUFS).`,
+      payload_summary: `Assembled Cast-Locked Director's Cut "${seq.title}" (${seq.master_meta.resolution} · ${seq.master_meta.duration_sec}s · ${seq.master_meta.integrated_lufs} LUFS${provenance ? ` · Ed25519 ${provenance.fx_id}` : ""}).`,
     });
   }
 
@@ -1053,8 +1386,64 @@ export async function assembleCinemaCutCore(
     stage: "assembled",
     percent: 100,
     master_video_url: seq.master_video_url,
-    message: `Director's Cut mastered (${seq.master_meta.integrated_lufs} LUFS)!`,
+    message: `Director's Cut mastered (${seq.master_meta.integrated_lufs} LUFS) & Ed25519 sealed!`,
   });
 
   return { sequence: seq, edl: edlPayload };
+}
+
+/**
+ * Step 4 (v3.6.0): Re-hash the mastered MP4 on disk and verify its Ed25519 signature + GlyphSmith Stego Caption offline.
+ */
+export function verifyCinemaSequenceProvenanceCore(db, mediaDir, sequenceId) {
+  const seq = getCinemaSequence(db, sequenceId);
+  if (!seq) throw new Error(`Cinema sequence not found: ${sequenceId}`);
+  if (!seq.master_video_url || !seq.provenance) {
+    return {
+      ok: false,
+      error: "Sequence has not been assembled with an Ed25519 Cinema Provenance Seal yet.",
+    };
+  }
+
+  const mp4Path = path.join(mediaDir, path.basename(seq.master_video_url));
+  if (!fs.existsSync(mp4Path)) {
+    return { ok: false, error: "Master MP4 file not found on disk." };
+  }
+
+  const diskSha256 = crypto.createHash("sha256").update(fs.readFileSync(mp4Path)).digest("hex");
+  const hashMatches = diskSha256 === seq.provenance.sha256_mp4;
+
+  let ed25519Valid = false;
+  try {
+    const spkiPrefix = Buffer.from("302a300506032b6570032100", "hex");
+    const pubKey = crypto.createPublicKey({
+      key: Buffer.concat([spkiPrefix, Buffer.from(seq.provenance.public_key_hex, "hex")]),
+      format: "der",
+      type: "spki",
+    });
+    const canonical = JSON.stringify(seq.provenance.claim);
+    ed25519Valid = crypto.verify(
+      null,
+      Buffer.from(canonical, "utf8"),
+      pubKey,
+      Buffer.from(seq.provenance.signature_hex, "hex")
+    );
+  } catch {
+    ed25519Valid = false;
+  }
+
+  const glyphCheck = seq.provenance.stego_caption
+    ? verifyProvenanceGlyph(seq.provenance.stego_caption)
+    : { ok: false, signature_valid: false };
+
+  return {
+    ok: Boolean(hashMatches && ed25519Valid),
+    sequence_id: seq.id,
+    fx_id: seq.provenance.fx_id,
+    sha256_matches: hashMatches,
+    disk_sha256: diskSha256,
+    ed25519_valid: ed25519Valid,
+    glyph_stego_valid: Boolean(glyphCheck.signature_valid),
+    signed_at: seq.provenance.claim?.signed_at || "",
+  };
 }

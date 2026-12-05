@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v3.5.0`)
+# FRAYMUS Logic Agent (`v3.6.0`)
 
-[![Release: v3.5.0](https://img.shields.io/badge/release-v3.5.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v3.6.0](https://img.shields.io/badge/release-v3.6.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -11,10 +11,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v3.5.0` Different
+## What Makes FRAYMUS `v3.6.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Director's NLE Timeline, Dual Start→End Sweep & Ed25519 Provenance Seal (`v3.6.0`)** | Full multi-shot NLE editor (`+ Add Shot`, reorder `←/→`, inline scene/lens/rig/narration editor with live 10-Block recompile, `Clone`, `Delete`), **Start→End Dual-Anchor RTX Cinema Sweep** locking both `f1` and `f_last` Blender keyframes, **MP4 SHA-256 + Ed25519 Provenance Sealing**, **GlyphSmith invisible emoji stego captions**, and 1-click offline MP4 verification. |
 | **Cast-Locked Multi-Shot Cinema Sequencer (`v3.5.0`)** | Locks your **18% Neutral Gray Character Sheet**, **4-Panel Location Sheet**, **Real-Face Digital Twin**, and **Phone-Cam Handheld Take** across a multi-shot storyboard; runs **Blender 5.3 → RTX Live-Action (`SDXL`/`Animagine XL`) + `Wan 2.2`** per shot; masters a **2.39:1 Cinemascope `-14 LUFS` Director's Cut MP4 + EDL JSON**. |
 | **Live LAN QR-Code Phone Gyro-to-Blender (`v3.4.0`)** | Scan an offline LAN QR code from your iPhone/Android to open a zero-install **Mobile Cinema Viewfinder (`/phone-cam`)** with Gyroscope/touch look, `WALK PAD` joystick, `24–135mm` zoom, live `REC`, Desktop Top-Down Camera Radar, and a 1-click downloadable **Blender 5.3 GUI Live Add-on `.py`**. |
 | **Cast & World Reference Bible (`v3.3.0`)** | Generates Dan Kieft–method **3-Panel `18% Neutral Gray` Character Turnaround Sheets (`1524×768`)** with **100% Real-Face-Locked Panel 3** and **4-Panel `16:9` Location Reference Sheets (`1536×864`)**. |
@@ -29,13 +30,13 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ```mermaid
 flowchart LR
-  subgraph Cinema["Sovereign Local Filmmaking Pipeline (v3.0 - v3.5)"]
-    Bible["Cast & World Bible\n18% Gray 3-Panel + 4-Panel 16:9"] --> Seq["Cast-Locked Cinema Sequencer\n10-Block Director Prompts"]
+  subgraph Cinema["Sovereign Local Filmmaking Pipeline (v3.0 - v3.6)"]
+    Bible["Cast & World Bible\n18% Gray 3-Panel + 4-Panel 16:9"] --> Seq["Director's NLE Cinema Sequencer\nReorder · Edit · 10-Block Prompts"]
     Twin["Real-Face Digital Twin\nFace-Locked Backdrops + Real Voice"] --> Seq
     Phone["Phone-Cam QR Viewfinder\n/phone-cam · Gyro + Walk Pad + REC"] --> Blender["Headless Blender 5.3\nLow-Poly 3D + Cinema Rigs"]
-    Blender --> RTX["Local RTX ComfyUI\nSDXL · Animagine XL · Wan 2.2"]
+    Blender --> RTX["Local RTX ComfyUI\nSDXL · Start->End Dual Sweep · Wan 2.2"]
     RTX --> Seq
-    Band["Fraymus-Band / ACE-Step\nNeural VO + Foley SFX"] --> Master["Director's Cut Master\n2.39:1 Scope · xfade · -14 LUFS + EDL"]
+    Band["Fraymus-Band / ACE-Step\nNeural VO + Foley SFX"] --> Master["Director's Cut Master\n2.39:1 Scope · -14 LUFS · Ed25519 + GlyphSmith Seal"]
     Seq --> Master
   end
 
@@ -51,13 +52,13 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Cast-Locked Multi-Shot Cinema Sequencer & Director's Cut Studio (`v3.5.0`)
+### 1. Director's NLE Timeline, Dual Start→End Sweep & Ed25519 Cinema Provenance Seal (`v3.6.0`)
 
-#### Mastered `2.39:1` Cinemascope Director's Cut Filmstrip (`1280×720` · `9s` · `-14.7 LUFS` · Blender 5.3 → RTX SDXL → Fraymus-Band)
+#### Verified `2.39:1` Cinemascope Master (`-14.6 LUFS`), `✓ SHA-256 Match · Ed25519 Valid · GlyphSmith Valid`, & `dual_ready` NLE Timeline (`/media`)
+![Director NLE Timeline, Dual-Anchor Sweep & Verified Ed25519 Cinema Seal](docs/screenshots/43-cinema-nle-dual-anchor-ed25519-seal.png)
+
+#### Mastered `2.39:1` Cinemascope Director's Cut 3-Cut Filmstrip (`1280×720` · `9s` · Blender 5.3 → RTX SDXL → Fraymus-Band)
 ![Cast-Locked Cinema Sequencer Director's Cut Filmstrip](docs/screenshots/42-cinema-sequencer-directors-cut-filmstrip.png)
-
-#### Unified Cinema Sequencer UI — Cast/World Lock Badges, Master Player, EDL JSON & 3-Shot Timeline (`/media`)
-![Cast-Locked Cinema Sequencer Studio UI](docs/screenshots/41-cinema-sequencer-studio-ui.png)
 
 ---
 
@@ -161,11 +162,13 @@ node scripts/dev.js
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`3.5.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`3.6.0`), active provider, and SVA-Gate `fx_id` |
 | `GET/POST /api/media/cinema/sequences` | Load Cinema Sequencer context (templates, sheets, twins, phone sessions) or draft a Cast-Locked sequence |
+| `PATCH /api/media/cinema/sequences/:id/shots` | NLE timeline mutations: `add`, `update` (auto-recompiles 10-Block prompt), `duplicate`, `move` (`left`/`right`), `delete` |
 | `GET /api/media/cinema/sequences/:id/events` | Live SSE progress stream for per-shot Blender/RTX rendering and Director's Cut assembly |
-| `POST /api/media/cinema/sequences/:id/shots/:idx/render` | Render Shot N via Blender 5.3 Previz, Cast-Locked RTX Live-Action (`SDXL`/`Animagine`), or `Wan 2.2` |
-| `POST /api/media/cinema/sequences/:id/assemble` | Assemble final `2.39:1` Cinemascope `-14 LUFS` Director's Cut MP4 + downloadable EDL JSON |
+| `POST /api/media/cinema/sequences/:id/shots/:idx/render` | Render Shot N via Blender 5.3 Previz, RTX Live-Action, **Start→End Dual-Anchor Sweep**, or `Wan 2.2` |
+| `POST /api/media/cinema/sequences/:id/assemble` | Assemble final `2.39:1` Cinemascope `-14 LUFS` Master MP4 + EDL JSON + **Ed25519 & GlyphSmith Provenance Seal** |
+| `POST /api/media/cinema/sequences/:id/verify` | Re-hash the Master MP4 on disk and verify its SHA-256, Ed25519 signature, and GlyphSmith invisible emoji seal offline |
 | `DELETE /api/media/cinema/sequences/:id` | Delete a saved Cinema Sequence |
 | `GET /phone-cam` | Zero-install Mobile Cinema Viewfinder HTML5 app (Gyro + Touch Look + Walk Pad + `24–135mm` + `REC`) |
 | `POST /api/media/blender/phone/session` | Create a LAN QR-Code Phone-to-Blender camera session with auto-detected Wi-Fi IPv4 and offline PNG QR |

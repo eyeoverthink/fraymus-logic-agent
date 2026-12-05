@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
   Box,
   CheckCircle2,
   Clapperboard,
+  Copy,
   Download,
+  Edit3,
   FileJson,
   Film,
   Layers,
   Loader2,
   Lock,
   Music2,
+  Plus,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Trash2,
@@ -45,16 +51,33 @@ export default function CinemaSequencerPanel() {
   const [narratorTwinId, setNarratorTwinId] = useState("");
   const [phoneSessionId, setPhoneSessionId] = useState("");
 
-  // Active Sequence & Progress State
+  // Active Sequence, NLE Editor & Provenance State
   const [activeSeq, setActiveSeq] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [mutatingNle, setMutatingNle] = useState(false);
+  const [editingShotIdx, setEditingShotIdx] = useState(null);
+  const [editDraft, setEditDraft] = useState({});
   const [renderingShotKey, setRenderingShotKey] = useState("");
   const [assembling, setAssembling] = useState(false);
+  const [verifyingSeal, setVerifyingSeal] = useState(false);
+  const [sealCheck, setSealCheck] = useState(null);
   const [progressMsg, setProgressMsg] = useState("");
   const [progressPct, setProgressPct] = useState(0);
   const [shotViewMode, setShotViewMode] = useState({});
   const [expandedPrompt, setExpandedPrompt] = useState({});
   const sseRef = useRef(null);
+
+  function syncSequenceInContext(seq) {
+    setActiveSeq(seq);
+    setCtx((prev) =>
+      prev
+        ? {
+            ...prev,
+            sequences: [seq, ...(prev.sequences || []).filter((s) => s.id !== seq.id)],
+          }
+        : prev
+    );
+  }
 
   async function loadContext(selectId = "") {
     try {
@@ -91,6 +114,8 @@ export default function CinemaSequencerPanel() {
   }, []);
 
   useEffect(() => {
+    setSealCheck(null);
+    setEditingShotIdx(null);
     if (sseRef.current) {
       sseRef.current.close();
       sseRef.current = null;
@@ -153,6 +178,48 @@ export default function CinemaSequencerPanel() {
     }
   }
 
+  async function handleNleAction(action, shotIndex = 1, extra = {}) {
+    if (!activeSeq) return;
+    setMutatingNle(true);
+    try {
+      const res = await api.updateCinemaSequenceShots(activeSeq.id, {
+        action,
+        shot_index: shotIndex,
+        ...extra,
+      });
+      syncSequenceInContext(res.sequence);
+      if (action === "update") setEditingShotIdx(null);
+      const label =
+        action === "add"
+          ? "Added new shot to timeline"
+          : action === "duplicate"
+          ? `Cloned Shot ${shotIndex}`
+          : action === "delete"
+          ? `Removed Shot ${shotIndex}`
+          : action === "move"
+          ? `Reordered Shot ${shotIndex}`
+          : `Updated Shot ${shotIndex} & recompiled 10-Block prompt`;
+      toast.success(label);
+    } catch (err) {
+      toast.error(err?.message || `Timeline ${action} failed`);
+    } finally {
+      setMutatingNle(false);
+    }
+  }
+
+  function startEditShot(shot) {
+    setEditingShotIdx(shot.index);
+    setEditDraft({
+      label: shot.label,
+      scene_id: shot.scene_id,
+      camera_rig: shot.camera_rig,
+      lens_mm: shot.lens_mm,
+      duration_sec: shot.duration_sec,
+      motion: shot.motion || "push-in",
+      narration: shot.narration || "",
+    });
+  }
+
   async function handleRenderShot(shotIndex, mode, animateWan22 = false) {
     if (!activeSeq) return;
     const key = `${shotIndex}:${mode}:${animateWan22 ? "wan" : "std"}`;
@@ -162,18 +229,13 @@ export default function CinemaSequencerPanel() {
       const res = await api.renderCinemaShot(activeSeq.id, shotIndex, {
         mode,
         animate_wan22: animateWan22,
+        dual_keyframe: mode === "dual-anchor",
       });
-      setActiveSeq(res.sequence);
-      setCtx((prev) =>
-        prev
-          ? {
-              ...prev,
-              sequences: [res.sequence, ...(prev.sequences || []).filter((s) => s.id !== res.sequence.id)],
-            }
-          : prev
-      );
+      syncSequenceInContext(res.sequence);
       if (res.shot?.wan22_video_url) {
         setShotViewMode((prev) => ({ ...prev, [shotIndex]: "wan22" }));
+      } else if (res.shot?.dual_sweep_video_url) {
+        setShotViewMode((prev) => ({ ...prev, [shotIndex]: "dual" }));
       } else if (res.shot?.live_image_url) {
         setShotViewMode((prev) => ({ ...prev, [shotIndex]: "live" }));
       } else if (res.shot?.previz_video_url) {
@@ -190,30 +252,52 @@ export default function CinemaSequencerPanel() {
   async function handleAssembleCut(useRtx = true) {
     if (!activeSeq) return;
     setAssembling(true);
+    setSealCheck(null);
     setProgressPct(8);
-    setProgressMsg("Assembling Cast-Locked Director's Cut (-14 LUFS)...");
+    setProgressMsg("Assembling Cast-Locked Director's Cut (-14 LUFS) & Ed25519 Seal...");
     try {
       const res = await api.assembleCinemaCut(activeSeq.id, {
         render_missing_shots: true,
         use_rtx_for_missing: useRtx,
       });
-      setActiveSeq(res.sequence);
-      setCtx((prev) =>
-        prev
-          ? {
-              ...prev,
-              sequences: [res.sequence, ...(prev.sequences || []).filter((s) => s.id !== res.sequence.id)],
-            }
-          : prev
-      );
+      syncSequenceInContext(res.sequence);
       setProgressPct(100);
       toast.success(
-        `Director's Cut mastered (${res.sequence.master_meta?.resolution} · ${res.sequence.master_meta?.integrated_lufs} LUFS)!`
+        `Director's Cut mastered (${res.sequence.master_meta?.resolution} · ${res.sequence.master_meta?.integrated_lufs} LUFS) & Ed25519 sealed!`
       );
     } catch (err) {
       toast.error(err?.message || "Cinema Cut assembly failed");
     } finally {
       setAssembling(false);
+    }
+  }
+
+  async function handleVerifySeal() {
+    if (!activeSeq) return;
+    setVerifyingSeal(true);
+    try {
+      const res = await api.verifyCinemaProvenance(activeSeq.id);
+      setSealCheck(res);
+      if (res.ok) {
+        toast.success(`Verified! SHA-256 matches MP4 on disk & Ed25519 (${res.fx_id}) is valid.`);
+      } else {
+        toast.error(res.error || "Provenance verification failed");
+      }
+    } catch (err) {
+      toast.error(err?.message || "Verification request failed");
+    } finally {
+      setVerifyingSeal(false);
+    }
+  }
+
+  async function handleCopyStegoCaption() {
+    const text = activeSeq?.provenance?.stego_caption;
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Copied GlyphSmith invisible Ed25519 caption!");
+    } catch {
+      toast.info(text);
     }
   }
 
@@ -250,15 +334,15 @@ export default function CinemaSequencerPanel() {
             <div>
               <CardTitle className="text-base flex items-center gap-2 text-amber-300">
                 <Clapperboard className="w-4 h-4" />
-                Cast-Locked Multi-Shot Cinema Sequencer &amp; Director&apos;s Cut Studio
+                Cast-Locked Multi-Shot Cinema Sequencer &amp; Director&apos;s NLE Studio
               </CardTitle>
               <CardDescription className="text-xs text-slate-400 mt-0.5">
-                Lock your 18% Gray Cast Sheet, 4-Panel World Sheet, Digital Twin &amp; Phone-Cam Take → render Blender 5.3 + RTX Live-Action per shot → master `-14 LUFS` Cinemascope MP4 + EDL JSON.
+                Lock Cast, World, Digital Twin &amp; Phone-Cam → edit/reorder shots &amp; Start→End Dual-Anchor sweeps → master `-14 LUFS` Cinemascope MP4 with **Ed25519 + GlyphSmith Provenance Seal**.
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="outline" className="border-amber-400/40 text-amber-300 text-[10px]">
-                v3.5 · Zero Cloud
+                v3.6 · NLE + Ed25519
               </Badge>
               <Badge variant="outline" className="border-cyan-400/40 text-cyan-300 text-[10px]">
                 Blender 5.3 + RTX 5070
@@ -508,7 +592,7 @@ export default function CinemaSequencerPanel() {
         </CardContent>
       </Card>
 
-      {/* ================================================= ACTIVE SEQUENCE TIMELINE & MASTER DECK */}
+      {/* ================================================= ACTIVE SEQUENCE NLE TIMELINE & MASTER DECK */}
       {activeSeq && (
         <Card className="border-emerald-500/30 bg-slate-950/95 text-slate-100">
           <CardHeader className="pb-3">
@@ -542,6 +626,15 @@ export default function CinemaSequencerPanel() {
                 <Button
                   size="sm"
                   variant="outline"
+                  onClick={() => handleNleAction("add")}
+                  disabled={mutatingNle || assembling || (activeSeq.shots?.length || 0) >= 8}
+                  className="border-amber-500/40 text-amber-300 hover:bg-amber-500/10 text-xs gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Shot
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={() => handleAssembleCut(false)}
                   disabled={assembling || Boolean(renderingShotKey)}
                   className="border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 text-xs gap-1.5"
@@ -570,11 +663,11 @@ export default function CinemaSequencerPanel() {
           </CardHeader>
 
           <CardContent className="space-y-5">
-            {/* Mastered Director's Cut Video Player */}
+            {/* Mastered Director's Cut Video Player + Ed25519 Cinema Provenance Seal */}
             {activeSeq.master_video_url && (
               <div className="rounded-xl border border-emerald-500/40 bg-slate-900/70 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge className="bg-emerald-500 text-slate-950 font-bold text-[10px]">
                       MASTER DIRECTOR&apos;S CUT
                     </Badge>
@@ -586,7 +679,7 @@ export default function CinemaSequencerPanel() {
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
                     <a
                       href={activeSeq.master_video_url}
                       download
@@ -605,34 +698,93 @@ export default function CinemaSequencerPanel() {
                     )}
                   </div>
                 </div>
+
                 <video
                   key={activeSeq.master_video_url}
                   src={activeSeq.master_video_url}
                   controls
                   className="w-full max-h-[380px] rounded-lg bg-black border border-slate-800"
                 />
+
+                {/* Cryptographic Ed25519 Cinema Provenance & GlyphSmith Invisible Seal Strip */}
+                {activeSeq.provenance && (
+                  <div className="rounded-lg border border-indigo-500/35 bg-slate-950/90 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 font-semibold text-indigo-300">
+                          <ShieldCheck className="w-3.5 h-3.5" /> Ed25519 Cinema Provenance Seal
+                        </span>
+                        <Badge variant="outline" className="border-indigo-400/40 text-indigo-200 font-mono text-[10px]">
+                          {activeSeq.provenance.fx_id}
+                        </Badge>
+                        {sealCheck?.ok && (
+                          <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 text-[10px]">
+                            ✓ SHA-256 Match · Ed25519 Valid · GlyphSmith Valid
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-400 truncate">
+                        MP4 SHA-256: {activeSeq.provenance.sha256_mp4?.slice(0, 32)}… · Sig:{" "}
+                        {activeSeq.provenance.signature_hex?.slice(0, 20)}…
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleCopyStegoCaption}
+                        className="h-7 px-2.5 text-[11px] border-amber-500/40 text-amber-300 hover:bg-amber-500/10 gap-1"
+                      >
+                        <Copy className="w-3 h-3" /> Copy GlyphSmith Stego Caption
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={verifyingSeal}
+                        onClick={handleVerifySeal}
+                        className="h-7 px-2.5 text-[11px] border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/15 gap-1"
+                      >
+                        {verifyingSeal ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <ShieldCheck className="w-3 h-3" />
+                        )}
+                        Verify MP4 &amp; Ed25519 Seal
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Multi-Shot Timeline Strip */}
+            {/* Multi-Shot NLE Timeline Strip */}
             <div className="grid gap-4 md:grid-cols-3">
-              {(activeSeq.shots || []).map((shot) => {
+              {(activeSeq.shots || []).map((shot, idx) => {
                 const mode =
                   shotViewMode[shot.index] ||
-                  (shot.wan22_video_url ? "wan22" : shot.live_image_url ? "live" : "blender");
+                  (shot.wan22_video_url
+                    ? "wan22"
+                    : shot.dual_sweep_video_url
+                    ? "dual"
+                    : shot.live_image_url
+                    ? "live"
+                    : "blender");
                 const isBusy = renderingShotKey.startsWith(`${shot.index}:`);
+                const isEditing = editingShotIdx === shot.index;
 
                 return (
                   <div
-                    key={shot.index}
+                    key={`${shot.index}-${shot.label}`}
                     className="rounded-xl border border-slate-800 bg-slate-900/75 p-3 space-y-2.5 flex flex-col justify-between"
                   >
                     <div className="space-y-2">
+                      {/* Top Shot Header + NLE Controls */}
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="text-xs font-semibold text-slate-100">{shot.label}</div>
-                          <div className="text-[11px] text-slate-400 font-mono">
-                            {shot.scene_name} · {shot.lens_mm}mm · {shot.camera_rig_name}
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-slate-100 truncate">{shot.label}</div>
+                          <div className="text-[11px] text-slate-400 font-mono truncate">
+                            {shot.scene_name} · {shot.lens_mm}mm · {shot.duration_sec}s
                           </div>
                         </div>
                         <Badge
@@ -640,6 +792,8 @@ export default function CinemaSequencerPanel() {
                           className={
                             shot.status === "wan22_ready"
                               ? "border-purple-400/50 text-purple-300 text-[10px]"
+                              : shot.status === "dual_ready"
+                              ? "border-amber-400/50 text-amber-300 text-[10px]"
                               : shot.status === "live_ready"
                               ? "border-emerald-400/50 text-emerald-300 text-[10px]"
                               : shot.status === "previz_ready"
@@ -651,6 +805,157 @@ export default function CinemaSequencerPanel() {
                         </Badge>
                       </div>
 
+                      {/* NLE Mini Toolbar: Move Left/Right, Edit, Clone, Delete */}
+                      <div className="flex items-center justify-between gap-1 border-y border-slate-800/80 py-1">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            title="Move Shot Left"
+                            disabled={idx === 0 || mutatingNle}
+                            onClick={() => handleNleAction("move", shot.index, { direction: "left" })}
+                            className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-100 disabled:opacity-30"
+                          >
+                            <ArrowLeft className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Move Shot Right"
+                            disabled={idx === activeSeq.shots.length - 1 || mutatingNle}
+                            onClick={() => handleNleAction("move", shot.index, { direction: "right" })}
+                            className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-100 disabled:opacity-30"
+                          >
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Edit Shot Camera / Narration"
+                            onClick={() => (isEditing ? setEditingShotIdx(null) : startEditShot(shot))}
+                            className={`px-1.5 py-0.5 rounded text-[10px] inline-flex items-center gap-1 ${
+                              isEditing
+                                ? "bg-amber-500/20 text-amber-300"
+                                : "hover:bg-slate-800 text-slate-300"
+                            }`}
+                          >
+                            <Edit3 className="w-3 h-3" /> Edit
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            title="Duplicate Shot"
+                            disabled={mutatingNle || activeSeq.shots.length >= 8}
+                            onClick={() => handleNleAction("duplicate", shot.index)}
+                            className="px-1.5 py-0.5 rounded text-[10px] hover:bg-slate-800 text-slate-400 hover:text-slate-200 disabled:opacity-30"
+                          >
+                            Clone
+                          </button>
+                          <button
+                            type="button"
+                            title="Remove Shot"
+                            disabled={mutatingNle || activeSeq.shots.length <= 2}
+                            onClick={() => handleNleAction("delete", shot.index)}
+                            className="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 disabled:opacity-30"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Inline Shot Editor Drawer */}
+                      {isEditing && (
+                        <div className="rounded-lg border border-amber-500/35 bg-slate-950 p-2.5 space-y-2 text-[11px]">
+                          <Input
+                            value={editDraft.label || ""}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, label: e.target.value }))}
+                            placeholder="Shot label"
+                            className="h-7 bg-slate-900 border-slate-700 text-xs text-slate-100"
+                          />
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <select
+                              value={editDraft.scene_id || "podcast-studio"}
+                              onChange={(e) => setEditDraft((d) => ({ ...d, scene_id: e.target.value }))}
+                              className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-100"
+                            >
+                              {(ctx?.scenes || []).map((sc) => (
+                                <option key={sc.id} value={sc.id}>
+                                  {sc.name}
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              value={editDraft.camera_rig || "handheld-walkthrough"}
+                              onChange={(e) => setEditDraft((d) => ({ ...d, camera_rig: e.target.value }))}
+                              className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-100"
+                            >
+                              {(ctx?.camera_rigs || []).map((rg) => (
+                                <option key={rg.id} value={rg.id}>
+                                  {rg.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <select
+                              value={editDraft.lens_mm || 35}
+                              onChange={(e) => setEditDraft((d) => ({ ...d, lens_mm: Number(e.target.value) }))}
+                              className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-100"
+                            >
+                              {[24, 28, 35, 50, 85, 135].map((mm) => (
+                                <option key={mm} value={mm}>
+                                  {mm}mm
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              value={editDraft.duration_sec || 3}
+                              onChange={(e) => setEditDraft((d) => ({ ...d, duration_sec: Number(e.target.value) }))}
+                              className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-100"
+                            >
+                              {[2, 3, 4, 5, 6].map((sec) => (
+                                <option key={sec} value={sec}>
+                                  {sec}s
+                                </option>
+                              ))}
+                            </select>
+                            <select
+                              value={editDraft.motion || "push-in"}
+                              onChange={(e) => setEditDraft((d) => ({ ...d, motion: e.target.value }))}
+                              className="rounded border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-100"
+                            >
+                              {(ctx?.motions || []).map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <Textarea
+                            value={editDraft.narration || ""}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, narration: e.target.value }))}
+                            placeholder="Narration beat..."
+                            className="min-h-[48px] bg-slate-900 border-slate-700 text-[11px] text-slate-100"
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditingShotIdx(null)}
+                              className="h-6 px-2 text-[10px] text-slate-400"
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              size="sm"
+                              disabled={mutatingNle}
+                              onClick={() => handleNleAction("update", shot.index, { patch: editDraft })}
+                              className="h-6 px-2.5 text-[10px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold"
+                            >
+                              Save &amp; Recompile
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
                       {shot.phone_session_id && (
                         <Badge variant="outline" className="border-sky-400/50 text-sky-300 text-[10px] gap-1">
                           <Smartphone className="w-3 h-3" /> Phone-Cam Track: {shot.phone_session_id}
@@ -661,6 +966,8 @@ export default function CinemaSequencerPanel() {
                       <div className="relative rounded-lg overflow-hidden bg-slate-950 border border-slate-800 aspect-video flex items-center justify-center">
                         {mode === "wan22" && shot.wan22_video_url ? (
                           <video src={shot.wan22_video_url} controls muted className="w-full h-full object-cover" />
+                        ) : mode === "dual" && shot.dual_sweep_video_url ? (
+                          <video src={shot.dual_sweep_video_url} controls muted className="w-full h-full object-cover" />
                         ) : mode === "live" && shot.live_image_url ? (
                           <img src={shot.live_image_url} alt={shot.label} className="w-full h-full object-cover" />
                         ) : shot.previz_video_url ? (
@@ -676,8 +983,8 @@ export default function CinemaSequencerPanel() {
                       </div>
 
                       {/* Preview Layer Switcher */}
-                      {(shot.previz_video_url || shot.live_image_url || shot.wan22_video_url) && (
-                        <div className="flex items-center gap-1 text-[10px]">
+                      {(shot.previz_video_url || shot.live_image_url || shot.dual_sweep_video_url || shot.wan22_video_url) && (
+                        <div className="flex flex-wrap items-center gap-1 text-[10px]">
                           {shot.previz_video_url && (
                             <button
                               type="button"
@@ -701,7 +1008,20 @@ export default function CinemaSequencerPanel() {
                                   : "border-slate-700 text-slate-400"
                               }`}
                             >
-                              RTX Live-Action
+                              RTX Live
+                            </button>
+                          )}
+                          {shot.dual_sweep_video_url && (
+                            <button
+                              type="button"
+                              onClick={() => setShotViewMode((p) => ({ ...p, [shot.index]: "dual" }))}
+                              className={`px-2 py-0.5 rounded border ${
+                                mode === "dual"
+                                  ? "border-amber-400 bg-amber-500/20 text-amber-200"
+                                  : "border-slate-700 text-slate-400"
+                              }`}
+                            >
+                              Start→End
                             </button>
                           )}
                           {shot.wan22_video_url && (
@@ -714,7 +1034,7 @@ export default function CinemaSequencerPanel() {
                                   : "border-slate-700 text-slate-400"
                               }`}
                             >
-                              Wan 2.2 AI
+                              Wan 2.2
                             </button>
                           )}
                         </div>
@@ -740,19 +1060,19 @@ export default function CinemaSequencerPanel() {
                       )}
                     </div>
 
-                    {/* Per-Shot Render Buttons */}
-                    <div className="grid grid-cols-3 gap-1.5 pt-1">
+                    {/* Per-Shot Render Buttons (4-mode Cinema Deck) */}
+                    <div className="grid grid-cols-4 gap-1 pt-1">
                       <Button
                         size="sm"
                         variant="outline"
                         disabled={isBusy || assembling}
                         onClick={() => handleRenderShot(shot.index, "blender-previz", false)}
-                        className="h-7 px-2 text-[10px] border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
+                        className="h-7 px-1 text-[10px] border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10"
                       >
                         {renderingShotKey === `${shot.index}:blender-previz:std` ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
                         ) : (
-                          "Blender 3D"
+                          "Blender"
                         )}
                       </Button>
                       <Button
@@ -760,7 +1080,7 @@ export default function CinemaSequencerPanel() {
                         variant="outline"
                         disabled={isBusy || assembling}
                         onClick={() => handleRenderShot(shot.index, "full-shot", false)}
-                        className="h-7 px-2 text-[10px] border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
+                        className="h-7 px-1 text-[10px] border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
                       >
                         {renderingShotKey === `${shot.index}:full-shot:std` ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
@@ -772,8 +1092,21 @@ export default function CinemaSequencerPanel() {
                         size="sm"
                         variant="outline"
                         disabled={isBusy || assembling}
+                        onClick={() => handleRenderShot(shot.index, "dual-anchor", false)}
+                        className="h-7 px-1 text-[10px] border-amber-500/40 text-amber-300 hover:bg-amber-500/10"
+                      >
+                        {renderingShotKey === `${shot.index}:dual-anchor:std` ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          "Start→End"
+                        )}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isBusy || assembling}
                         onClick={() => handleRenderShot(shot.index, "rtx-live-action", true)}
-                        className="h-7 px-2 text-[10px] border-purple-500/40 text-purple-300 hover:bg-purple-500/10"
+                        className="h-7 px-1 text-[10px] border-purple-500/40 text-purple-300 hover:bg-purple-500/10"
                       >
                         {renderingShotKey === `${shot.index}:rtx-live-action:wan` ? (
                           <Loader2 className="w-3 h-3 animate-spin" />
@@ -816,6 +1149,7 @@ export default function CinemaSequencerPanel() {
                       <div className="text-xs font-semibold text-slate-100 truncate">{seq.title}</div>
                       <div className="text-[10px] text-slate-400 font-mono">
                         {seq.shots?.length || 0} shots · {seq.aspect} · {seq.status}
+                        {seq.provenance?.verified ? " · Ed25519" : ""}
                       </div>
                     </div>
                     <Button
