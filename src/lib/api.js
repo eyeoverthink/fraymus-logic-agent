@@ -197,6 +197,13 @@ export const api = {
   generateLocationSheet: (payload) => request("/api/media/sheets/location", { method: "POST", body: payload }),
   deleteWorldSheet: (id) => request(`/api/media/sheets/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // Live LAN QR-Code Phone Gyro-to-Blender Camera Bridge (v3.4.0)
+  createPhoneCamSession: (payload = {}) => request("/api/media/blender/phone/session", { method: "POST", body: payload }),
+  savePhoneCamTake: (id, payload) =>
+    request(`/api/media/blender/phone/${encodeURIComponent(id)}/take`, { method: "POST", body: payload }),
+  resetPhoneCamPose: (id) =>
+    request(`/api/media/blender/phone/${encodeURIComponent(id)}/reset`, { method: "POST" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

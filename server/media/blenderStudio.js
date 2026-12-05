@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { invokeStructuredLLM, resolveSlotProviderConfig } from "../llm.js";
 import { generateWan22Video, probeComfyUI, stylizeComfyImage } from "./comfyClient.js";
+import { getPhoneCamSession } from "./phoneCamBridge.js";
 import { ffprobeVideo } from "./videoProducer.js";
 
 export const BLENDER_SCENE_PRESETS = [
@@ -171,6 +172,7 @@ export function generateBlenderPrevizScript({
   framesDir = "",
   blendOutPath = "",
   customBpy = "",
+  customCameraTrack = null,
 } = {}) {
   const dims =
     aspect === "9:16"
@@ -181,6 +183,8 @@ export function generateBlenderPrevizScript({
   const totalFrames = Math.max(24, Math.min(144, Math.round(Number(durationSec || 3) * fps)));
   const safeLens = Math.max(18, Math.min(200, Number(lensMm) || 35));
   const safeShake = Math.max(0, Math.min(1, Number(handheldShake) || 0));
+  const hasPhoneTrack = Array.isArray(customCameraTrack) && customCameraTrack.length >= 2;
+  const phoneTrackJson = hasPhoneTrack ? JSON.stringify(customCameraTrack.slice(0, 400)) : "[]";
 
   const normFramesDir = String(framesDir || "./frames").replace(/\\/g, "/");
   const normBlendPath = String(blendOutPath || "").replace(/\\/g, "/");
@@ -387,63 +391,83 @@ cam_obj = bpy.data.objects.new("FraymusCinemaCam", cam_data)
 scene.collection.objects.link(cam_obj)
 scene.camera = cam_obj
 
-track = cam_obj.constraints.new(type='TRACK_TO')
-track.target = look_target
-track.track_axis = 'TRACK_NEGATIVE_Z'
-track.up_axis = 'UP_Y'
+PHONE_TRACK = ${phoneTrackJson}
 
-RIG = "${cameraRig}"
-SHAKE = ${safeShake}
+if len(PHONE_TRACK) >= 2:
+    # Real recorded human Phone-Cam track (location + XYZ Euler + dynamic lens_mm!)
+    cam_obj.rotation_mode = 'XYZ'
+    n_src = len(PHONE_TRACK)
+    for f in range(1, ${totalFrames} + 1):
+        p = (f - 1) / max(1, ${totalFrames} - 1)
+        idx_f = p * (n_src - 1)
+        i0 = int(math.floor(idx_f))
+        i1 = min(n_src - 1, i0 + 1)
+        frac = idx_f - i0
+        a = PHONE_TRACK[i0]
+        b = PHONE_TRACK[i1]
+        lerp = lambda k, d=0.0: float(a.get(k, d)) + (float(b.get(k, d)) - float(a.get(k, d))) * frac
+        cam_obj.location = (lerp("x", 0.0), lerp("y", -3.6), lerp("z", 1.62))
+        cam_obj.rotation_euler = (math.radians(lerp("rx", 88.0)), math.radians(lerp("ry", 0.0)), math.radians(lerp("rz", 0.0)))
+        cam_data.lens = max(18.0, min(200.0, lerp("lens_mm", ${safeLens})))
+        cam_obj.keyframe_insert("location", frame=f)
+        cam_obj.keyframe_insert("rotation_euler", frame=f)
+        cam_data.keyframe_insert("lens", frame=f)
+else:
+    track = cam_obj.constraints.new(type='TRACK_TO')
+    track.target = look_target
+    track.track_axis = 'TRACK_NEGATIVE_Z'
+    track.up_axis = 'UP_Y'
 
-for f in range(1, ${totalFrames} + 1):
-    p = (f - 1) / max(1, ${totalFrames} - 1)
-    ease = p * p * (3 - 2 * p)
-    # Organic multi-frequency handheld human camera inertia (zero robotic feel)
-    sx = (math.sin(p * 11.3) * 0.028 + math.sin(p * 23.7) * 0.011) * SHAKE
-    sy = (math.cos(p * 8.7) * 0.022) * SHAKE
-    sz = (math.sin(p * 14.1) * 0.032 + math.cos(p * 6.3) * 0.014) * SHAKE
+    RIG = "${cameraRig}"
+    SHAKE = ${safeShake}
 
-    tx, ty, tz = target_loc
-    if RIG == "orbit-dolly":
-        ang = math.radians(-55 + ease * 110)
-        rad = 3.6
-        cx = tx + math.sin(ang) * rad
-        cy = ty - math.cos(ang) * rad
-        cz = 1.65 + math.sin(p * math.pi) * 0.18
-    elif RIG == "dramatic-push-in":
-        cx = tx + 0.25 * (1 - ease)
-        cy = ty - (4.2 - ease * 1.95)
-        cz = 1.62 - ease * 0.08
-    elif RIG == "crane-reveal":
-        cx = tx - 1.4 + ease * 2.2
-        cy = ty - (4.5 - ease * 0.8)
-        cz = 0.65 + ease * 2.35
-    elif RIG == "whip-pan-two-shot":
-        cx = 0.1
-        cy = ty - 3.4
-        cz = 1.58
-        tx = target_loc[0] + (alt_target[0] - target_loc[0]) * ease
-        ty = target_loc[1] + (alt_target[1] - target_loc[1]) * ease
-        tz = target_loc[2] + (alt_target[2] - target_loc[2]) * ease
-    elif RIG == "over-the-shoulder":
-        cx = alt_target[0] + 0.55
-        cy = alt_target[1] - 1.55
-        cz = 1.66
-    elif RIG == "first-person-pov":
-        cx = tx - 0.15 + math.sin(p * math.pi * 1.5) * 0.35
-        cy = ty - (3.8 - ease * 1.6)
-        cz = 1.68 + abs(math.sin(p * math.pi * 6.0)) * 0.045
-        tx = target_loc[0] + math.sin(p * math.pi * 2.0) * 0.55
-    else:
-        # handheld-walkthrough
-        cx = tx - 0.45 + ease * 0.75
-        cy = ty - (4.4 - ease * 1.75)
-        cz = 1.62 + abs(math.sin(p * math.pi * 5.0)) * 0.04
+    for f in range(1, ${totalFrames} + 1):
+        p = (f - 1) / max(1, ${totalFrames} - 1)
+        ease = p * p * (3 - 2 * p)
+        sx = (math.sin(p * 11.3) * 0.028 + math.sin(p * 23.7) * 0.011) * SHAKE
+        sy = (math.cos(p * 8.7) * 0.022) * SHAKE
+        sz = (math.sin(p * 14.1) * 0.032 + math.cos(p * 6.3) * 0.014) * SHAKE
 
-    cam_obj.location = (cx + sx, cy + sy, cz + sz)
-    look_target.location = (tx + sx * 0.4, ty, tz + sz * 0.4)
-    cam_obj.keyframe_insert("location", frame=f)
-    look_target.keyframe_insert("location", frame=f)
+        tx, ty, tz = target_loc
+        if RIG == "orbit-dolly":
+            ang = math.radians(-55 + ease * 110)
+            rad = 3.6
+            cx = tx + math.sin(ang) * rad
+            cy = ty - math.cos(ang) * rad
+            cz = 1.65 + math.sin(p * math.pi) * 0.18
+        elif RIG == "dramatic-push-in":
+            cx = tx + 0.25 * (1 - ease)
+            cy = ty - (4.2 - ease * 1.95)
+            cz = 1.62 - ease * 0.08
+        elif RIG == "crane-reveal":
+            cx = tx - 1.4 + ease * 2.2
+            cy = ty - (4.5 - ease * 0.8)
+            cz = 0.65 + ease * 2.35
+        elif RIG == "whip-pan-two-shot":
+            cx = 0.1
+            cy = ty - 3.4
+            cz = 1.58
+            tx = target_loc[0] + (alt_target[0] - target_loc[0]) * ease
+            ty = target_loc[1] + (alt_target[1] - target_loc[1]) * ease
+            tz = target_loc[2] + (alt_target[2] - target_loc[2]) * ease
+        elif RIG == "over-the-shoulder":
+            cx = alt_target[0] + 0.55
+            cy = alt_target[1] - 1.55
+            cz = 1.66
+        elif RIG == "first-person-pov":
+            cx = tx - 0.15 + math.sin(p * math.pi * 1.5) * 0.35
+            cy = ty - (3.8 - ease * 1.6)
+            cz = 1.68 + abs(math.sin(p * math.pi * 6.0)) * 0.045
+            tx = target_loc[0] + math.sin(p * math.pi * 2.0) * 0.55
+        else:
+            cx = tx - 0.45 + ease * 0.75
+            cy = ty - (4.4 - ease * 1.75)
+            cz = 1.62 + abs(math.sin(p * math.pi * 5.0)) * 0.04
+
+        cam_obj.location = (cx + sx, cy + sy, cz + sz)
+        look_target.location = (tx + sx * 0.4, ty, tz + sz * 0.4)
+        cam_obj.keyframe_insert("location", frame=f)
+        look_target.keyframe_insert("location", frame=f)
 
 ${normBlendPath ? `bpy.ops.wm.save_as_mainfile(filepath=r"${normBlendPath}")` : ""}
 bpy.ops.render.render(animation=True)
@@ -466,12 +490,21 @@ export function renderBlenderPrevizCore(
     fps = 24,
     handheld_shake = 0.35,
     custom_bpy = "",
+    custom_camera_track = null,
+    phone_session_id = "",
     offline_only = false,
   } = {}
 ) {
   fs.mkdirSync(mediaDir, { recursive: true });
   const preset = BLENDER_SCENE_PRESETS.find((s) => s.id === scene_id) || BLENDER_SCENE_PRESETS[0];
   const rig = BLENDER_CAMERA_RIGS.find((c) => c.id === camera_rig) || BLENDER_CAMERA_RIGS[0];
+  let resolvedTrack = Array.isArray(custom_camera_track) ? custom_camera_track : null;
+  if ((!resolvedTrack || resolvedTrack.length < 2) && phone_session_id) {
+    const sess = getPhoneCamSession(phone_session_id);
+    if (sess?.recorded_frames?.length >= 2) {
+      resolvedTrack = sess.recorded_frames;
+    }
+  }
   const stamp = crypto.randomBytes(4).toString("hex");
   const scriptFile = `blender_previz_${preset.id}_${stamp}.py`;
   const scriptPath = path.join(mediaDir, scriptFile);
@@ -490,6 +523,7 @@ export function renderBlenderPrevizCore(
     framesDir,
     blendOutPath: blendPath,
     customBpy: custom_bpy,
+    customCameraTrack: resolvedTrack,
   });
   fs.writeFileSync(scriptPath, scriptText, "utf8");
 

@@ -42,12 +42,15 @@ import {
   BLENDER_CAMERA_RIGS,
   BLENDER_SCENE_PRESETS,
   buildCantorArrangement,
+  buildLiveBlenderAddonScript,
+  buildPhoneCamMobileHtml,
   CAMERA_MOTIONS,
   CAPTION_STYLES,
   CINEMA_LOOK_PRESETS,
   compileTenBlockDirectorPrompt,
   composeHyperFramesPackage,
   convertBlenderToLiveActionCore,
+  createPhoneCamSession,
   DEFAULT_CAST,
   DEFAULT_ENHANCE_GRAPH,
   DEFAULT_RULES,
@@ -62,6 +65,7 @@ import {
   generateCharacterSheetCore,
   generateLocationSheetCore,
   getCreatorDna,
+  getPhoneCamSession,
   hydrateProject,
   HYPERFRAMES_PRESETS,
   ingestCustomAvatarVoice,
@@ -81,6 +85,7 @@ import {
   renderStudioShotCore,
   renderWan22TalkingTwinMp4,
   replaceTwinStudioBackdrop,
+  resetPhoneCamPose,
   runForgePitchArena,
   runFraymusBandSession,
   runReaEvidenceTeardown,
@@ -88,13 +93,16 @@ import {
   runVisualDag,
   saveCreatorDna,
   saveDigitalTwin,
+  savePhoneCamTake,
   SHAPED_MASK_PRESETS,
   SHEET_STYLE_PRESETS,
   stampProvenanceGlyph,
   stylizeFaceToDigitalTwin,
+  subscribePhoneCamEvents,
   subscribeProjectProgress,
   synthesizeAvatarSpeech,
   TWIN_STYLE_PRESETS,
+  updatePhoneCamPose,
   uploadStudioShotImageCore,
   verifyProvenanceGlyph,
   VIDEO_TRANSITIONS,
@@ -406,7 +414,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.3.0",
+          version: "3.4.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -458,6 +466,15 @@ export function createAppServer({
           event: busEvent,
           triggered_workflows: triggered,
         });
+      }
+
+      // Serve standalone Mobile Phone-to-Blender Cinema Viewfinder (v3.4.0)
+      if (method === "GET" && pathname === "/phone-cam") {
+        const sid = urlObj.searchParams.get("session") || "";
+        const sess = sid ? getPhoneCamSession(sid) : null;
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(buildPhoneCamMobileHtml(sid, sess?.scene_id || "podcast-studio"));
+        return;
       }
 
       // ------------------------------------------------- API Auth Guard
@@ -999,9 +1016,102 @@ export function createAppServer({
             fps: body?.fps || 24,
             handheld_shake: body?.handheld_shake ?? 0.35,
             custom_bpy: body?.custom_bpy || "",
+            custom_camera_track: Array.isArray(body?.custom_camera_track) ? body.custom_camera_track : null,
+            phone_session_id: body?.phone_session_id || "",
             offline_only: Boolean(body?.offline_only),
           });
           return sendJson(res, 201, result);
+        }
+
+        // Live LAN QR-Code Phone Gyro-to-Blender Handheld Camera Bridge (v3.4.0)
+        if (method === "POST" && pathname === "/api/media/blender/phone/session") {
+          const body = await readJsonBody(req);
+          const session = await createPhoneCamSession({
+            hostHeader: req.headers.host || "127.0.0.1:3002",
+            scene_id: body?.scene_id || "podcast-studio",
+            aspect: body?.aspect || "16:9",
+            lens_mm: body?.lens_mm || 35,
+          });
+          return sendJson(res, 201, session);
+        }
+        const phoneEventsMatch = pathname.match(/^\/api\/media\/blender\/phone\/([^/]+)\/events$/);
+        if (method === "GET" && phoneEventsMatch) {
+          const sid = decodeURIComponent(phoneEventsMatch[1]);
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          });
+          const sess = getPhoneCamSession(sid);
+          res.write(`data: ${JSON.stringify({ type: "connected", session_id: sid, pose: sess?.pose || null, frame_count: sess?.recorded_frames?.length || 0 })}\n\n`);
+          const unsub = subscribePhoneCamEvents(sid, (evt) => {
+            try {
+              res.write(`data: ${JSON.stringify(evt)}\n\n`);
+            } catch {
+              // ignore closed stream
+            }
+          });
+          const keepAlive = setInterval(() => {
+            try {
+              res.write(": ping\n\n");
+            } catch {
+              clearInterval(keepAlive);
+            }
+          }, 15_000);
+          req.on("close", () => {
+            clearInterval(keepAlive);
+            unsub();
+          });
+          return;
+        }
+        const phoneAddonMatch = pathname.match(/^\/api\/media\/blender\/phone\/([^/]+)\/addon\.py$/);
+        if (method === "GET" && phoneAddonMatch) {
+          const sid = decodeURIComponent(phoneAddonMatch[1]);
+          const host = req.headers.host || "127.0.0.1:3002";
+          const py = buildLiveBlenderAddonScript({ baseUrl: `http://${host}`, sessionId: sid });
+          res.writeHead(200, {
+            "Content-Type": "text/x-python; charset=utf-8",
+            "Content-Disposition": `attachment; filename="fraymus_phone_cam_${sid}.py"`,
+          });
+          res.end(py);
+          return;
+        }
+        const phonePoseMatch = pathname.match(/^\/api\/media\/blender\/phone\/([^/]+)\/pose$/);
+        if (method === "POST" && phonePoseMatch) {
+          const sid = decodeURIComponent(phonePoseMatch[1]);
+          const body = await readJsonBody(req);
+          const out = updatePhoneCamPose(sid, body || {});
+          if (!out) return sendJson(res, 404, { error: "Phone camera session not found" });
+          return sendJson(res, 200, out);
+        }
+        const phoneTakeMatch = pathname.match(/^\/api\/media\/blender\/phone\/([^/]+)\/take$/);
+        if (method === "POST" && phoneTakeMatch) {
+          const sid = decodeURIComponent(phoneTakeMatch[1]);
+          const body = await readJsonBody(req, 5_000_000);
+          const out = savePhoneCamTake(sid, body || {});
+          if (!out) return sendJson(res, 404, { error: "Phone camera session not found" });
+          db.createBusEvent({
+            event_type: "studio.blender.phone_take",
+            chain_run_id: "",
+            source_system: "forge",
+            severity: "success",
+            payload_summary: `Captured handheld Phone-Cam take (${out.frame_count} keyframes, ${out.duration_sec}s) for Blender 5.3.`,
+          });
+          return sendJson(res, 200, out);
+        }
+        const phoneResetMatch = pathname.match(/^\/api\/media\/blender\/phone\/([^/]+)\/reset$/);
+        if (method === "POST" && phoneResetMatch) {
+          const sid = decodeURIComponent(phoneResetMatch[1]);
+          const out = resetPhoneCamPose(sid);
+          if (!out) return sendJson(res, 404, { error: "Phone camera session not found" });
+          return sendJson(res, 200, out);
+        }
+        const phoneGetMatch = pathname.match(/^\/api\/media\/blender\/phone\/([^/]+)$/);
+        if (method === "GET" && phoneGetMatch) {
+          const sid = decodeURIComponent(phoneGetMatch[1]);
+          const sess = getPhoneCamSession(sid);
+          if (!sess) return sendJson(res, 404, { error: "Phone camera session not found" });
+          return sendJson(res, 200, sess);
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.3.0");
+    assert.equal(health.data.version, "3.4.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.3.0");
+    assert.equal(exp.data.version, "3.4.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -517,6 +517,53 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     const bibleList = await apiJson(srv.baseUrl, "/api/media/sheets");
     assert.equal(bibleList.status, 200);
     assert.ok(bibleList.data.items.length >= 2);
+
+    // v3.4.0: Live LAN QR-Code Phone Gyro-to-Blender Bridge, Mobile Viewfinder, Add-on & Phone-Take Script
+    const pSess = await apiJson(srv.baseUrl, "/api/media/blender/phone/session", {
+      method: "POST",
+      body: { scene_id: "podcast-studio", lens_mm: 50 },
+    });
+    assert.equal(pSess.status, 201);
+    assert.ok(pSess.data.qr_data_url.startsWith("data:image/png;base64,"));
+    assert.ok(pSess.data.lan_url.includes(`/phone-cam?session=${pSess.data.id}`));
+
+    const mobileHtmlRes = await fetch(`${srv.baseUrl}/phone-cam?session=${pSess.data.id}`);
+    assert.equal(mobileHtmlRes.status, 200);
+    const mobileHtml = await mobileHtmlRes.text();
+    assert.ok(mobileHtml.includes("FRAYMUS Phone-to-Blender Live Camera"));
+
+    const addonRes = await fetch(`${srv.baseUrl}/api/media/blender/phone/${pSess.data.id}/addon.py`);
+    assert.equal(addonRes.status, 200);
+    const addonPy = await addonRes.text();
+    assert.ok(addonPy.includes("bpy.app.timers"));
+
+    const pPose = await apiJson(srv.baseUrl, `/api/media/blender/phone/${pSess.data.id}/pose`, {
+      method: "POST",
+      body: { x: 0.4, y: -3.2, z: 1.65, rx: 87, ry: 1.2, rz: 12, lens_mm: 50, recording: true },
+    });
+    assert.equal(pPose.status, 200);
+    assert.equal(pPose.data.frame_count, 1);
+
+    const pTake = await apiJson(srv.baseUrl, `/api/media/blender/phone/${pSess.data.id}/take`, {
+      method: "POST",
+      body: {
+        frames: [
+          { t: 0, x: -1.0, y: -4.0, z: 1.62, rx: 88, ry: 0, rz: -15, lens_mm: 35 },
+          { t: 2, x: 0.8, y: -2.8, z: 1.66, rx: 89, ry: 1, rz: 14, lens_mm: 50 },
+        ],
+        duration_sec: 2,
+      },
+    });
+    assert.equal(pTake.status, 200);
+    assert.equal(pTake.data.frame_count, 2);
+
+    const phonePreviz = await apiJson(srv.baseUrl, "/api/media/blender/previz", {
+      method: "POST",
+      body: { scene_id: "podcast-studio", phone_session_id: pSess.data.id, duration_sec: 2, offline_only: true },
+    });
+    assert.equal(phonePreviz.status, 201);
+    assert.ok(phonePreviz.data.script_text.includes("PHONE_TRACK = ["));
+    assert.ok(phonePreviz.data.script_text.includes('"lens_mm":50'));
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

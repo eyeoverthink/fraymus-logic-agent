@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Camera,
@@ -7,8 +7,12 @@ import {
   Code2,
   Copy,
   Download,
+  ExternalLink,
   Film,
   Loader2,
+  QrCode,
+  RotateCcw,
+  Smartphone,
   Sparkles,
   Video,
   Wand2,
@@ -77,6 +81,155 @@ export default function BlenderPrevizPanel({ capabilities }) {
   const [compiling, setCompiling] = useState(false);
   const [compiledResult, setCompiledResult] = useState(null);
 
+  // 4. Live LAN QR-Code Phone Gyro-to-Blender Camera Bridge (v3.4.0)
+  const radarRef = useRef(null);
+  const phoneEsRef = useRef(null);
+  const [phoneSession, setPhoneSession] = useState(null);
+  const [phonePose, setPhonePose] = useState({ x: 0, y: -3.6, z: 1.62, rx: 88, ry: 0, rz: 0, lens_mm: 35, mode: "walking", recording: false });
+  const [phoneConnected, setPhoneConnected] = useState(false);
+  const [phoneFrames, setPhoneFrames] = useState([]);
+  const [startingPhone, setStartingPhone] = useState(false);
+
+  // Subscribe to live Phone-Cam SSE telemetry when a session is active
+  useEffect(() => {
+    if (phoneEsRef.current) {
+      phoneEsRef.current.close();
+      phoneEsRef.current = null;
+    }
+    if (!phoneSession?.id) return;
+
+    const es = new EventSource(`/api/media/blender/phone/${encodeURIComponent(phoneSession.id)}/events`);
+    phoneEsRef.current = es;
+    es.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.pose) setPhonePose(msg.pose);
+        if (msg.connected) setPhoneConnected(true);
+        if (msg.type === "take_saved" && Array.isArray(msg.frames)) {
+          setPhoneFrames(msg.frames);
+          toast.success(`Synced handheld Phone-Cam take (${msg.frames.length} keyframes)! Ready to render in Blender 5.3.`);
+        } else if (msg.type === "reset") {
+          setPhoneFrames([]);
+        }
+      } catch {
+        // ignore parse errors
+      }
+    };
+    return () => {
+      es.close();
+    };
+  }, [phoneSession?.id]);
+
+  // Draw live Top-Down 3D Camera Radar & Recorded Path Trail
+  useEffect(() => {
+    const canvas = radarRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.fillStyle = "#050812";
+    ctx.fillRect(0, 0, W, H);
+
+    // Grid
+    ctx.strokeStyle = "rgba(0,243,255,0.12)";
+    ctx.lineWidth = 1;
+    for (let x = 20; x < W; x += 28) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 20; y < H; y += 28) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+
+    const toPx = (wx, wy) => [W / 2 + wx * 30, H * 0.44 - wy * 26];
+
+    // Hero Subject marker at (0, 0.4)
+    const [sx, sy] = toPx(0, 0.4);
+    ctx.fillStyle = "#ffb800";
+    ctx.beginPath();
+    ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "10px Consolas, monospace";
+    ctx.fillText("SUBJECT", sx + 10, sy + 3);
+
+    // Recorded Phone-Cam Trail
+    if (phoneFrames.length >= 2) {
+      ctx.strokeStyle = "#00f3ff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      phoneFrames.forEach((f, idx) => {
+        const [px, py] = toPx(f.x, f.y);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+
+    // Live Camera Position & Frustum Cone
+    const [cx, cy] = toPx(phonePose.x, phonePose.y);
+    const yawRad = ((phonePose.rz || 0) * Math.PI) / 180;
+    const halfFov = Math.atan(18 / Math.max(18, phonePose.lens_mm || 35));
+    const coneLen = 46;
+    ctx.fillStyle = phonePose.recording ? "rgba(255,42,109,0.24)" : "rgba(0,243,255,0.22)";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - Math.sin(yawRad - halfFov) * coneLen, cy - Math.cos(yawRad - halfFov) * coneLen);
+    ctx.lineTo(cx - Math.sin(yawRad + halfFov) * coneLen, cy - Math.cos(yawRad + halfFov) * coneLen);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = phonePose.recording ? "#ff2a6d" : "#00f3ff";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#e0f2fe";
+    ctx.fillText(`CAM (${phonePose.lens_mm}mm)`, cx + 9, cy + 4);
+  }, [phonePose, phoneFrames]);
+
+  async function handleStartPhoneSession() {
+    setStartingPhone(true);
+    try {
+      const sess = await api.createPhoneCamSession({ scene_id: sceneId, aspect, lens_mm: Number(lensMm) || 35 });
+      setPhoneSession(sess);
+      setPhonePose(sess.pose);
+      setPhoneFrames([]);
+      setPhoneConnected(false);
+      toast.success("Phone-to-Blender QR Bridge ready! Scan on your Wi-Fi phone or open the viewfinder.");
+    } catch (err) {
+      toast.error(err?.message || "Could not start Phone-Cam session");
+    } finally {
+      setStartingPhone(false);
+    }
+  }
+
+  async function handleSimulateHumanTake() {
+    if (!phoneSession?.id) return;
+    // Generates an organic 60-keyframe handheld human walk + slight pan take for instant desktop testing
+    const frames = Array.from({ length: 60 }, (_, i) => {
+      const p = i / 59;
+      return {
+        t: Number((p * 3.0).toFixed(3)),
+        x: Number((-1.2 + p * 2.1 + Math.sin(p * 11) * 0.04).toFixed(3)),
+        y: Number((-4.0 + p * 1.4).toFixed(3)),
+        z: Number((1.62 + Math.abs(Math.sin(p * Math.PI * 6)) * 0.045).toFixed(3)),
+        rx: Number((88 + Math.sin(p * 4) * 2.5).toFixed(2)),
+        ry: Number((Math.sin(p * 7) * 1.4).toFixed(2)),
+        rz: Number((-18 + p * 34).toFixed(2)),
+        lens_mm: Number(lensMm) || 35,
+      };
+    });
+    const res = await api.savePhoneCamTake(phoneSession.id, { frames, duration_sec: 3.0 });
+    setPhoneFrames(res.frames || frames);
+    setPhonePose({ ...phonePose, ...frames[frames.length - 1], recording: false });
+    setPhoneConnected(true);
+  }
+
   function handleSelectScene(sc) {
     setSceneId(sc.id);
     if (sc.default_live_prompt) setLivePrompt(sc.default_live_prompt);
@@ -84,7 +237,7 @@ export default function BlenderPrevizPanel({ capabilities }) {
     if (sc.block_legend) setCastMapping(sc.block_legend);
   }
 
-  async function handleRenderPreviz() {
+  async function handleRenderPreviz(usePhoneTake = false) {
     setRenderingPreviz(true);
     try {
       const res = await api.renderBlenderPreviz({
@@ -95,6 +248,7 @@ export default function BlenderPrevizPanel({ capabilities }) {
         duration_sec: Number(durationSec) || 3,
         handheld_shake: Number(shake),
         custom_bpy: sceneId === "custom-bpy" ? customBpy : "",
+        phone_session_id: usePhoneTake && phoneSession?.id ? phoneSession.id : "",
       });
       setPrevizResult(res);
       if (res.keyframes?.length > 0) {
@@ -293,12 +447,114 @@ export default function BlenderPrevizPanel({ capabilities }) {
           <Button
             type="button"
             disabled={busy}
-            onClick={handleRenderPreviz}
+            onClick={() => handleRenderPreviz(false)}
             className="w-full gap-1.5 bg-amber-500 text-slate-950 hover:bg-amber-400 font-semibold"
           >
             {renderingPreviz ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
             Render Blender 5.3 3D Previz MP4 + Hero Keyframes ({durationSec}s @ 24fps)
           </Button>
+
+          {/* LIVE LAN QR-CODE PHONE GYRO-TO-BLENDER HANDHELD CAMERA DECK (v3.4.0) */}
+          <div className="rounded-xl border border-cyan-500/35 bg-slate-950/90 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-cyan-200 flex items-center gap-2">
+                <Smartphone className="w-4 h-4 text-cyan-400" />
+                Live LAN Phone-to-Blender Handheld Gyro Camera (Zero Cloud · Replicates Dec 4 iPhone Method)
+                {phoneConnected && (
+                  <Badge variant="outline" className="font-mono text-[10px] border-emerald-500/50 text-emerald-300">
+                    LIVE · {phoneFrames.length}f recorded
+                  </Badge>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={startingPhone}
+                  onClick={handleStartPhoneSession}
+                  className="h-8 gap-1.5 text-[11px] bg-cyan-500 text-slate-950 hover:bg-cyan-400 font-semibold"
+                >
+                  {startingPhone ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <QrCode className="w-3.5 h-3.5" />}
+                  {phoneSession ? "New QR Session" : "Start Phone-Cam QR Bridge"}
+                </Button>
+                {phoneSession && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleSimulateHumanTake}
+                      className="h-8 text-[11px] border-amber-500/40 text-amber-200 bg-amber-950/25 hover:bg-amber-900/35"
+                    >
+                      Record Test Human Arc Take
+                    </Button>
+                    <a
+                      href={phoneSession.addon_url}
+                      download
+                      className="inline-flex items-center gap-1 h-8 rounded-md border border-slate-700 bg-slate-900 px-2.5 text-[11px] text-slate-200 hover:bg-slate-800"
+                    >
+                      <Download className="w-3 h-3" /> Live Blender Add-on .py
+                    </a>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {phoneSession && (
+              <div className="grid gap-3 md:grid-cols-[150px_1fr] items-center">
+                <div className="rounded-lg bg-white p-1.5 w-[144px] mx-auto">
+                  <img src={phoneSession.qr_data_url} alt="Scan to open Phone Camera Viewfinder" className="w-full h-auto" />
+                </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-slate-300">
+                    <span>
+                      POS ({phonePose.x.toFixed(2)}, {phonePose.y.toFixed(2)}, {phonePose.z.toFixed(2)}) · ROT ({phonePose.rx.toFixed(0)}°, {phonePose.ry.toFixed(0)}°, {phonePose.rz.toFixed(0)}°) · {phonePose.lens_mm}mm
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={phoneSession.local_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-cyan-300 hover:underline"
+                      >
+                        Open Viewfinder <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => api.resetPhoneCamPose(phoneSession.id)}
+                        className="inline-flex items-center gap-1 text-slate-400 hover:text-white"
+                      >
+                        <RotateCcw className="w-3 h-3" /> Reset
+                      </button>
+                    </div>
+                  </div>
+                  <canvas
+                    ref={radarRef}
+                    width={520}
+                    height={148}
+                    className="w-full rounded-lg border border-cyan-500/30 bg-[#050812]"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-mono text-slate-400">
+                      LAN URL: <code>{phoneSession.lan_url}</code> (start server with <code>HOST=0.0.0.0</code> for Wi-Fi phone)
+                    </span>
+                    {phoneFrames.length >= 2 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => handleRenderPreviz(true)}
+                        className="h-7 gap-1.5 text-[11px] bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-semibold"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        Render Recorded Phone Take in Blender 5.3 ({phoneFrames.length}f)
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Previz Output: Video + 3 Clickable Keyframes */}
           {previzResult && (

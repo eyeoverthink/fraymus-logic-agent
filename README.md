@@ -1,12 +1,22 @@
-# FRAYMUS Logic Agent (`v3.3.0`)
+# FRAYMUS Logic Agent (`v3.4.0`)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 
-**100% sovereign local AI creative & engineering workstation: Cast & World Reference Bible (3-Panel `18% Neutral Gray` Character Turnaround Sheets with Real-Face-Locked Panel 3 + 4-Panel `16:9` Location Reference Sheets), Blender 5.3 Headless 3D Camera & Low-Poly Previz Studio (5 color-coded scenes + custom Claude/Copilot `bpy`, 7 cinema camera rigs `24–85mm`, Blender-to-RTX Live-Action `SDXL`/`Animagine XL` + `Wan 2.2 TI2V 5B`, and 10-Block Structured Director Prompt Compiler), Real-Face Digital Twin Talking-Head System (100% Face-Locked RTX Studio Backdrop Swap, Real-Voice Mic Acoustic Formant Lip-Sync, 60FPS photo-mesh jaw/lip-sync + landmark calibration, RTX `img2img` face-to-avatar conversion, RTX `Wan 2.2` neural talking-head MP4, and Real-Face Digital Twin PiP in Pro Video Studio mastered to `-14 LUFS`), Fraymus-Band listening-clock groove engine, GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
+**100% sovereign local AI creative & engineering workstation: Live LAN QR-Code Phone Gyro-to-Blender Handheld Camera Controller (zero-cloud Mobile Cinema Viewfinder `/phone-cam` with gyro/touch look, `WALK PAD` joystick, `24–135mm` zoom, live `REC` keyframing directly into Blender 5.3, Top-Down Camera Radar, and 1-click downloadable Blender 5.3 GUI Live Add-on `.py`), Cast & World Reference Bible (3-Panel `18% Neutral Gray` Character Turnaround Sheets with Real-Face-Locked Panel 3 + 4-Panel `16:9` Location Reference Sheets), Blender 5.3 Headless 3D Camera & Low-Poly Previz Studio (5 color-coded scenes + custom Claude/Copilot `bpy`, 7 cinema camera rigs `24–85mm`, Blender-to-RTX Live-Action `SDXL`/`Animagine XL` + `Wan 2.2 TI2V 5B`, and 10-Block Structured Director Prompt Compiler), Real-Face Digital Twin Talking-Head System (100% Face-Locked RTX Studio Backdrop Swap, Real-Voice Mic Acoustic Formant Lip-Sync, 60FPS photo-mesh jaw/lip-sync + landmark calibration, RTX `img2img` face-to-avatar conversion, RTX `Wan 2.2` neural talking-head MP4, and Real-Face Digital Twin PiP in Pro Video Studio mastered to `-14 LUFS`), Fraymus-Band listening-clock groove engine, GlyphSmith invisible Ed25519 emoji steganography, Creator DNA + FORGE Pitch Arena, Hypit video deconstructor, PhotoCraft Canvas editor, `<shaped-player>` transparent WebGL exporter, REA teardown, local Ollama multi-model Fleet auto-wiring, 1-tap approvals, and offline Ed25519 receipts on local SQLite.**
 
 Zero cloud lock-in. Zero proprietary backend SDKs. Runs offline out of the box or routes individual agent slots across **local Blender 5.3, local Ollama (`127.0.0.1:11434`), local ComfyUI RTX GPU (`127.0.0.1:8188`), OpenAI, Anthropic, Google Gemini, OpenRouter**, **VoiceStudio / PhotoCraft MCP**, or any OpenAI-compatible server.
+
+---
+
+## Live LAN Phone Gyro-to-Blender Handheld Camera (`v3.4.0`)
+
+### 1. Desktop QR Bridge, Live Top-Down Camera Radar Trail & Real Blender 5.3 Phone-Take Render (`/media`)
+![Live LAN Phone-to-Blender QR Deck and Blender 5.3 Render](docs/screenshots/39-phone-cam-qr-radar-blender-take.png)
+
+### 2. Zero-App Standalone Mobile Cinema Viewfinder (`/phone-cam?session=...` — Gyro, Walk Pad, `24–135mm` & `REC`)
+![Mobile Cinema Viewfinder](docs/screenshots/40-mobile-phone-cam-viewfinder.png)
 
 ---
 
@@ -283,7 +293,13 @@ Open **http://127.0.0.1:3001** (or double-click `start-fraymus.bat` on Windows).
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`3.3.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`3.4.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /phone-cam` | Zero-install Mobile Cinema Viewfinder HTML5 app (Gyroscope + Touch Look + Walk Pad + `24–135mm` + `REC`) |
+| `POST /api/media/blender/phone/session` | Create a LAN QR-Code Phone-to-Blender camera session with auto-detected Wi-Fi IPv4 and offline PNG QR |
+| `GET /api/media/blender/phone/:id/events` | Real-time SSE stream of live phone camera pose, lens zoom, and recorded take updates |
+| `POST /api/media/blender/phone/:id/pose` | Stream 20Hz live `(x, y, z, rx, ry, rz, lens_mm)` camera telemetry from the mobile viewfinder |
+| `POST /api/media/blender/phone/:id/take` | Commit a recorded human camera take (or synthetic arc test take) for direct Blender 5.3 keyframing |
+| `GET /api/media/blender/phone/:id/addon.py` | Download 1-click Live Blender 5.3 GUI Add-on (`bpy.app.timers` 20Hz poller) pre-wired to the active session |
 | `GET /api/media/sheets` | List all saved Cast & World Reference Bible sheets (Character + Location) |
 | `POST /api/media/sheets/character` | Generate 3-Panel `18% Neutral Gray` Character Sheet (`1524×768`) with optional Real-Face-Locked Panel 3 |
 | `POST /api/media/sheets/location` | Generate 4-Panel `16:9` Location Reference Sheet (`1536×864`, 1 wide + 3 material close-ups) |
