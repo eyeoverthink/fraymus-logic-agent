@@ -107,6 +107,20 @@ export function getPhoneCamSession(sessionId) {
   return sessions.get(sessionId) || null;
 }
 
+export function listPhoneCamSessions() {
+  return Array.from(sessions.values())
+    .map((s) => ({
+      id: s.id,
+      scene_id: s.scene_id,
+      aspect: s.aspect,
+      lan_url: s.lan_url,
+      connected: s.connected,
+      recorded_count: Array.isArray(s.recorded_frames) ? s.recorded_frames.length : 0,
+      created_at: s.created_at,
+    }))
+    .reverse();
+}
+
 export function updatePhoneCamPose(sessionId, patch = {}) {
   const session = sessions.get(sessionId);
   if (!session) return null;

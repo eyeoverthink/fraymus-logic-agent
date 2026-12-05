@@ -42,6 +42,7 @@ import {
   BLENDER_CAMERA_RIGS,
   BLENDER_SCENE_PRESETS,
   buildCantorArrangement,
+  assembleCinemaCutCore,
   buildLiveBlenderAddonScript,
   buildPhoneCamMobileHtml,
   CAMERA_MOTIONS,
@@ -50,10 +51,12 @@ import {
   compileTenBlockDirectorPrompt,
   composeHyperFramesPackage,
   convertBlenderToLiveActionCore,
+  createCinemaSequenceCore,
   createPhoneCamSession,
   DEFAULT_CAST,
   DEFAULT_ENHANCE_GRAPH,
   DEFAULT_RULES,
+  deleteCinemaSequence,
   deleteDigitalTwin,
   deleteWorldBibleSheet,
   detectMediaCapabilities,
@@ -64,6 +67,7 @@ import {
   generateAvatarPortrait,
   generateCharacterSheetCore,
   generateLocationSheetCore,
+  getCinemaStudioContext,
   getCreatorDna,
   getPhoneCamSession,
   hydrateProject,
@@ -82,6 +86,7 @@ import {
   renderAllStudioShotsCore,
   renderAvatarBroadcastMp4,
   renderBlenderPrevizCore,
+  renderCinemaShotCore,
   renderStudioShotCore,
   renderWan22TalkingTwinMp4,
   replaceTwinStudioBackdrop,
@@ -98,6 +103,7 @@ import {
   SHEET_STYLE_PRESETS,
   stampProvenanceGlyph,
   stylizeFaceToDigitalTwin,
+  subscribeCinemaEvents,
   subscribePhoneCamEvents,
   subscribeProjectProgress,
   synthesizeAvatarSpeech,
@@ -414,7 +420,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "3.4.0",
+          version: "3.5.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1112,6 +1118,80 @@ export function createAppServer({
           const sess = getPhoneCamSession(sid);
           if (!sess) return sendJson(res, 404, { error: "Phone camera session not found" });
           return sendJson(res, 200, sess);
+        }
+
+        // Cast-Locked Multi-Shot Cinema Sequencer & Director's Cut Studio (v3.5.0)
+        if (method === "GET" && pathname === "/api/media/cinema/sequences") {
+          return sendJson(res, 200, getCinemaStudioContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/cinema/sequences") {
+          const body = await readJsonBody(req);
+          const seq = await createCinemaSequenceCore(db, mediaDir, body || {});
+          return sendJson(res, 201, { sequence: seq });
+        }
+        const cinemaEventsMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/events$/);
+        if (method === "GET" && cinemaEventsMatch) {
+          const seqId = decodeURIComponent(cinemaEventsMatch[1]);
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          });
+          res.write(`data: ${JSON.stringify({ stage: "connected", sequence_id: seqId })}\n\n`);
+          const unsub = subscribeCinemaEvents(seqId, (evt) => {
+            try {
+              res.write(`data: ${JSON.stringify(evt)}\n\n`);
+            } catch {
+              // ignore closed
+            }
+          });
+          const keepAlive = setInterval(() => {
+            try {
+              res.write(": ping\n\n");
+            } catch {
+              // ignore
+            }
+          }, 15_000);
+          req.on("close", () => {
+            clearInterval(keepAlive);
+            unsub();
+          });
+          return;
+        }
+        const cinemaShotRenderMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/shots\/(\d+)\/render$/);
+        if (method === "POST" && cinemaShotRenderMatch) {
+          const seqId = decodeURIComponent(cinemaShotRenderMatch[1]);
+          const shotIdx = Number(cinemaShotRenderMatch[2]);
+          const body = await readJsonBody(req);
+          const out = await renderCinemaShotCore(db, mediaDir, {
+            sequenceId: seqId,
+            shotIndex: shotIdx,
+            mode: body?.mode || "full-shot",
+            animate_wan22: Boolean(body?.animate_wan22),
+            denoise: body?.denoise,
+            live_prompt: body?.live_prompt || "",
+            narration: body?.narration,
+            phone_session_id: body?.phone_session_id,
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 200, out);
+        }
+        const cinemaAssembleMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/assemble$/);
+        if (method === "POST" && cinemaAssembleMatch) {
+          const seqId = decodeURIComponent(cinemaAssembleMatch[1]);
+          const body = await readJsonBody(req);
+          const out = await assembleCinemaCutCore(db, mediaDir, {
+            sequenceId: seqId,
+            render_missing_shots: body?.render_missing_shots !== false,
+            use_rtx_for_missing: body?.use_rtx_for_missing !== false,
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 200, out);
+        }
+        const cinemaDeleteMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)$/);
+        if (method === "DELETE" && cinemaDeleteMatch) {
+          const seqId = decodeURIComponent(cinemaDeleteMatch[1]);
+          return sendJson(res, 200, deleteCinemaSequence(db, seqId));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "3.4.0");
+    assert.equal(health.data.version, "3.5.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "3.4.0");
+    assert.equal(exp.data.version, "3.5.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -564,6 +564,55 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(phonePreviz.status, 201);
     assert.ok(phonePreviz.data.script_text.includes("PHONE_TRACK = ["));
     assert.ok(phonePreviz.data.script_text.includes('"lens_mm":50'));
+
+    // v3.5.0: Cast-Locked Multi-Shot Cinema Sequencer & Director's Cut Assembly
+    const cinCtx = await apiJson(srv.baseUrl, "/api/media/cinema/sequences");
+    assert.equal(cinCtx.status, 200);
+    assert.ok(Array.isArray(cinCtx.data.templates) && cinCtx.data.templates.length >= 4);
+    assert.ok(cinCtx.data.phone_sessions.some((p) => p.id === pSess.data.id));
+
+    const cinCreate = await apiJson(srv.baseUrl, "/api/media/cinema/sequences", {
+      method: "POST",
+      body: {
+        template_id: "sovereign-manifesto-3shot",
+        title: "E2E Sovereign Cinema Test",
+        aspect: "16:9",
+        audio_mode: "fraymus-band",
+        cinemascope: true,
+        character_sheet_id: charSheet.data.sheet.id,
+        location_sheet_id: locSheet.data.sheet.id,
+        phone_session_id: pSess.data.id,
+      },
+    });
+    assert.equal(cinCreate.status, 201);
+    const seqId = cinCreate.data.sequence.id;
+    assert.equal(cinCreate.data.sequence.shots.length, 3);
+    assert.equal(cinCreate.data.sequence.locks.character_sheet_id, charSheet.data.sheet.id);
+    assert.equal(cinCreate.data.sequence.locks.location_sheet_id, locSheet.data.sheet.id);
+    assert.equal(cinCreate.data.sequence.shots[0].phone_session_id, pSess.data.id);
+    assert.ok(cinCreate.data.sequence.shots[0].ten_block_prompt.includes("[GOAL]"));
+
+    const cinShot1 = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/shots/1/render`, {
+      method: "POST",
+      body: { mode: "full-shot", offline_only: true },
+    });
+    assert.equal(cinShot1.status, 200);
+    assert.equal(cinShot1.data.shot.index, 1);
+
+    const cinCut = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}/assemble`, {
+      method: "POST",
+      body: { render_missing_shots: true, use_rtx_for_missing: false, offline_only: true },
+    });
+    assert.equal(cinCut.status, 200);
+    assert.ok(cinCut.data.sequence.master_video_url.startsWith("/api/media-files/"));
+    assert.ok(cinCut.data.sequence.edl_url.startsWith("/api/media-files/"));
+    assert.equal(cinCut.data.sequence.master_meta.cinemascope, true);
+    assert.equal(cinCut.data.sequence.master_meta.has_music, true);
+    assert.equal(cinCut.data.edl.schema, "fraymus.cinema.edl/v1");
+
+    const cinDel = await apiJson(srv.baseUrl, `/api/media/cinema/sequences/${seqId}`, { method: "DELETE" });
+    assert.equal(cinDel.status, 200);
+    assert.equal(cinDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

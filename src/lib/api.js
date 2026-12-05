@@ -204,6 +204,22 @@ export const api = {
   resetPhoneCamPose: (id) =>
     request(`/api/media/blender/phone/${encodeURIComponent(id)}/reset`, { method: "POST" }),
 
+  // Cast-Locked Multi-Shot Cinema Sequencer & Director's Cut Studio (v3.5.0)
+  listCinemaSequences: () => request("/api/media/cinema/sequences"),
+  createCinemaSequence: (payload) => request("/api/media/cinema/sequences", { method: "POST", body: payload }),
+  deleteCinemaSequence: (id) =>
+    request(`/api/media/cinema/sequences/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  renderCinemaShot: (sequenceId, shotIndex, payload = {}) =>
+    request(`/api/media/cinema/sequences/${encodeURIComponent(sequenceId)}/shots/${shotIndex}/render`, {
+      method: "POST",
+      body: payload,
+    }),
+  assembleCinemaCut: (sequenceId, payload = {}) =>
+    request(`/api/media/cinema/sequences/${encodeURIComponent(sequenceId)}/assemble`, {
+      method: "POST",
+      body: payload,
+    }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

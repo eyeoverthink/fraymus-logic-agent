@@ -37,6 +37,7 @@ import HypitReaShapedPanel from "@/components/media/HypitReaShapedPanel";
 import BroadcastBandGlyphPanel from "@/components/media/BroadcastBandGlyphPanel";
 import BlenderPrevizPanel from "@/components/media/BlenderPrevizPanel";
 import WorldBiblePanel from "@/components/media/WorldBiblePanel";
+import CinemaSequencerPanel from "@/components/media/CinemaSequencerPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -349,7 +350,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v3.4
+              FORGE Pro Studio · v3.5
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -410,6 +411,9 @@ export default function MediaForgePage() {
           <TabsTrigger value="worldbible" className="text-xs gap-1.5">
             <BookOpen className="w-3.5 h-3.5" /> Cast &amp; World Bible
           </TabsTrigger>
+          <TabsTrigger value="cinema" className="text-xs gap-1.5">
+            <Clapperboard className="w-3.5 h-3.5" /> Cinema Sequencer
+          </TabsTrigger>
           <TabsTrigger value="kits" className="text-xs gap-1.5">
             <Wand2 className="w-3.5 h-3.5" /> Media Kits
           </TabsTrigger>
@@ -440,6 +444,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: CAST & WORLD REFERENCE BIBLE */}
         <TabsContent value="worldbible" className="space-y-5">
           <WorldBiblePanel capabilities={capabilities} />
+        </TabsContent>
+
+        {/* ================================================= TAB: CAST-LOCKED MULTI-SHOT CINEMA SEQUENCER (v3.5.0) */}
+        <TabsContent value="cinema" className="space-y-5">
+          <CinemaSequencerPanel />
         </TabsContent>
 
         {/* ================================================= TAB: FORGE PITCH ARENA & CREATOR DNA */}
