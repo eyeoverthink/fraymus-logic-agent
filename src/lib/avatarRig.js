@@ -31,14 +31,16 @@ export const AVATAR_RIGS = [
 ];
 
 export const DEFAULT_FACE_LANDMARKS = {
-  cropY: 0.45,
-  eyesY: 0.52,
-  eyeSpan: 0.25,
-  mouthX: 0.51,
-  mouthY: 0.72,
-  mouthW: 0.22,
-  jawDrop: 1.0,
-  eyewearMode: false,
+  cropY: 0.5,
+  faceCenterX: 0.535,
+  faceCenterY: 0.565,
+  eyesY: 0.555,
+  eyeSpan: 0.2,
+  mouthX: 0.545,
+  mouthY: 0.722,
+  mouthW: 0.172,
+  jawDrop: 1.12,
+  eyewearMode: true,
   showGuides: false,
 };
 
@@ -367,68 +369,95 @@ export function drawAvatarRig(
     // Base real-face photograph
     ctx.drawImage(customImage, sx, sy, sw, sh, x0, y0, cardW, cardH);
 
-    // Mouth & Jaw Pixel Deformation synced to 7-shape Viseme Lip-Sync!
-    const mx = x0 + cardW * lm.mouthX;
-    const my = y0 + cardH * lm.mouthY;
-    const mw = cardW * lm.mouthW * (0.82 + wideAmt * 0.34 - roundAmt * 0.28);
-    const dropPx = openAmt * (cardH * 0.056) * (lm.jawDrop ?? 1.0);
+    // Pixel-locked landmark projection (stays 100% aligned across any crop/aspect!)
+    const mx = x0 + ((lm.mouthX * iw - sx) / sw) * cardW;
+    const my = y0 + ((lm.mouthY * ih - sy) / sh) * cardH;
+    const mw = ((lm.mouthW * iw) / sw) * cardW * (0.86 + wideAmt * 0.24 - roundAmt * 0.24);
+    const halfW = mw * 0.5;
+    const dropPx = openAmt * (cardH * 0.056) * (lm.jawDrop ?? 1.12);
 
-    if (dropPx > 1.2) {
-      // 1. Shaded photorealistic oral cavity behind the parting lips
-      const cavH = Math.max(3, dropPx * 0.92);
-      const cavGrad = ctx.createRadialGradient(mx, my + cavH * 0.35, 1, mx, my + cavH * 0.35, mw * 0.65);
-      cavGrad.addColorStop(0, "rgba(22, 8, 12, 0.95)");
-      cavGrad.addColorStop(0.75, "rgba(42, 16, 20, 0.88)");
-      cavGrad.addColorStop(1, "rgba(42, 16, 20, 0)");
-      ctx.fillStyle = cavGrad;
-      ctx.beginPath();
-      ctx.ellipse(mx, my + cavH * 0.42, mw * 0.56, cavH * 0.72, 0, 0, Math.PI * 2);
-      ctx.fill();
+    if (dropPx > 0.9) {
+      // 1. 16-Strip Continuous Feathered Jaw / Chin / Goatee Mesh Warp (zero hard seams!)
+      const jawSpanW = mw * 2.15;
+      const jawDepthH = cardH * 0.2;
+      const strips = 16;
+      const stripDstW = jawSpanW / strips;
+      const srcMouthY = sy + ((my - y0) / cardH) * sh;
+      const srcJawH = (jawDepthH / cardH) * sh;
 
-      // Subtle natural upper teeth gleam for open/wide vowels (AA / EE / FF / TH)
-      if (openAmt > 0.24 && roundAmt < 0.72) {
-        ctx.fillStyle = "rgba(245, 240, 232, 0.78)";
-        ctx.beginPath();
-        ctx.ellipse(mx, my + Math.min(3.5, cavH * 0.24), mw * 0.36, Math.min(2.8, cavH * 0.24), 0, 0, Math.PI * 2);
-        ctx.fill();
+      for (let s = 0; s < strips; s++) {
+        const u = ((s + 0.5) / strips) * 2 - 1; // -1..+1 across jaw width
+        const weight = Math.pow(Math.cos(u * Math.PI * 0.5), 1.55);
+        const d = dropPx * weight;
+        if (d < 0.25) continue;
+        const dstX = mx - jawSpanW * 0.5 + s * stripDstW;
+        const srcX = sx + ((dstX - x0) / cardW) * sw;
+        const srcW = (stripDstW / cardW) * sw;
+        if (srcX < 0 || srcX + srcW > iw || srcMouthY >= ih - 4) continue;
+        ctx.drawImage(
+          customImage,
+          srcX,
+          srcMouthY,
+          Math.max(1, srcW),
+          Math.max(2, Math.min(ih - srcMouthY, srcJawH)),
+          dstX - 0.35,
+          my + d * 0.88,
+          stripDstW + 0.7,
+          Math.max(4, jawDepthH - d * 0.12)
+        );
       }
 
-      // 2. Real-Photo Jaw / Chin / Beard Patch translated smoothly downward!
-      const jawPatchW = mw * 1.95;
-      const jawPatchH = cardH * 0.22;
-      const srcMouthY = sy + sh * lm.mouthY;
-      const srcJawX = sx + sw * lm.mouthX - (jawPatchW / cardW) * (sw / 2);
-      const srcJawW = (jawPatchW / cardW) * sw;
-      const srcJawH = (jawPatchH / cardH) * sh;
-
+      // 2. Anatomically Curved Lip-Parting Cavity (tucked strictly below mustache / inside lip corners!)
       ctx.save();
       ctx.beginPath();
-      // Smooth curved jaw-hinge mask below the parting lower lip
-      ctx.moveTo(mx - jawPatchW * 0.5, my + dropPx * 0.35);
-      ctx.quadraticCurveTo(mx, my + dropPx * 0.95, mx + jawPatchW * 0.5, my + dropPx * 0.35);
-      ctx.lineTo(mx + jawPatchW * 0.46, my + jawPatchH + dropPx);
-      ctx.quadraticCurveTo(mx, my + jawPatchH + dropPx * 1.18, mx - jawPatchW * 0.46, my + jawPatchH + dropPx);
+      ctx.moveTo(mx - halfW, my + 0.5);
+      ctx.quadraticCurveTo(mx, my - Math.min(2.0, dropPx * 0.14), mx + halfW, my + 0.5);
+      ctx.quadraticCurveTo(mx, my + dropPx * 1.15, mx - halfW, my + 0.5);
       ctx.closePath();
       ctx.clip();
 
-      ctx.drawImage(
-        customImage,
-        Math.max(0, srcJawX),
-        Math.min(ih - 4, srcMouthY),
-        Math.max(4, Math.min(iw - srcJawX, srcJawW)),
-        Math.max(4, Math.min(ih - srcMouthY, srcJawH)),
-        mx - jawPatchW * 0.5,
-        my + dropPx * 0.78,
-        jawPatchW,
-        jawPatchH + dropPx * 0.18
-      );
+      const cavGrad = ctx.createLinearGradient(mx, my - 1, mx, my + dropPx * 1.15);
+      cavGrad.addColorStop(0, "rgba(18, 6, 9, 0.96)");
+      cavGrad.addColorStop(0.65, "rgba(44, 15, 20, 0.92)");
+      cavGrad.addColorStop(1, "rgba(74, 28, 30, 0.85)");
+      ctx.fillStyle = cavGrad;
+      ctx.fillRect(mx - halfW - 2, my - 4, mw + 4, dropPx * 1.35 + 6);
+
+      // Subtle natural upper teeth gleam tucked along upper lip line
+      if (openAmt > 0.22 && roundAmt < 0.72) {
+        ctx.fillStyle = "rgba(244, 236, 224, 0.82)";
+        ctx.beginPath();
+        ctx.ellipse(mx, my + Math.min(2.4, dropPx * 0.22), halfW * 0.68, Math.min(2.4, dropPx * 0.24), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle lower-lip rim highlight inside lower edge
+      ctx.strokeStyle = "rgba(196, 128, 102, 0.42)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(mx - halfW * 0.8, my + 0.8);
+      ctx.quadraticCurveTo(mx, my + dropPx * 1.1, mx + halfW * 0.8, my + 0.8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle animated glasses/studio glint sweep for liveliness
+    if (lm.eyewearMode) {
+      const ey = y0 + ((lm.eyesY * ih - sy) / sh) * cardH;
+      const glintAlpha = 0.08 + 0.12 * Math.max(0, Math.sin(t * 1.8));
+      const eOff = ((lm.eyeSpan ?? 0.2) * iw / sw) * cardW * 0.5;
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 245, 220, ${glintAlpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(mx - eOff + Math.sin(t * 0.9) * 3, ey - 2, 7, 2.2, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(mx + eOff + Math.sin(t * 0.9) * 3, ey - 2, 7, 2.2, -0.35, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
     // Natural Eyelid Blink Overlay (automatically disabled in sunglasses/eyewearMode)
     if (blink && !lm.eyewearMode) {
-      const ey = y0 + cardH * lm.eyesY;
-      const eOff = cardW * (lm.eyeSpan ?? 0.25) * 0.5;
+      const ey = y0 + ((lm.eyesY * ih - sy) / sh) * cardH;
+      const eOff = ((lm.eyeSpan ?? 0.2) * iw / sw) * cardW * 0.5;
       ctx.fillStyle = "rgba(74, 48, 36, 0.88)";
       for (const ex of [mx - eOff, mx + eOff]) {
         ctx.beginPath();
@@ -445,8 +474,8 @@ export function drawAvatarRig(
 
     // Optional Landmark Calibration Guides (visible when user toggles Calibrate Face)
     if (lm.showGuides) {
-      const ey = y0 + cardH * lm.eyesY;
-      const eOff = cardW * (lm.eyeSpan ?? 0.25) * 0.5;
+      const ey = y0 + ((lm.eyesY * ih - sy) / sh) * cardH;
+      const eOff = ((lm.eyeSpan ?? 0.2) * iw / sw) * cardW * 0.5;
       ctx.strokeStyle = "#00f3ff";
       ctx.lineWidth = 1.4;
       ctx.setLineDash([4, 3]);

@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v4.3.0`)
+# FRAYMUS Logic Agent (`v4.4.0`)
 
-[![Release: v4.3.0](https://img.shields.io/badge/release-v4.3.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v4.4.0](https://img.shields.io/badge/release-v4.4.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -11,10 +11,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v4.3.0` Different
+## What Makes FRAYMUS `v4.4.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Pixel-Locked Stylized Moving Digital Twin & Zero-Halo Corner PiP (`v4.4.0`)** | Projects facial landmarks directly from source image pixel coordinates across any aspect ratio or zoom, animates the lower lip/chin/goatee with a **16-strip cosine-feathered continuous jaw mesh warp** + **anatomically curved lip-parting cavity**, adds organic head sway/nod, breathing zoom & eyewear glint sweep, centers portraits cleanly inside circular corner PiP badges, and eliminates green fringe with post-clip ring strokes + FFmpeg **`despill=type=green`**! |
 | **Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio (`v4.3.0`)** | OBS-free local television Control Room with **Dual `PVW` (Green Tally) / `PGM` (Red ON AIR) Monitors**, **4-Camera Multiview Tally Deck**, **5 Broadcast Layouts** (`Full Program`, `Host PiP`, `50/50 Split`, `2×2 Quad Multiview`, `Keynote OTS Box`), live `CUT PVW → PGM`, multi-cue Switching Rundown, real FFmpeg-burned **`LIVE STUDIO` Bug + Network Watermark + Lower-Third Chyron + Smooth Scrolling Bottom Ticker**, **`-14 LUFS` EBU R128 Program MP4**, **GlyphSmith Ed25519 Seal**, and downloadable **Switching EDL JSON**! |
 | **Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio (`v4.2.0`)** | 3-channel local DAW mastering console combining **CH 1 Dialogue/VO** (`edge-tts-neural` + 85Hz HPF + 3.2kHz EQ + compressor), **CH 2 Music Bed** (`Fraymus-Band` / `ACE-Step 1.5` / Vault audio) with real FFmpeg **`sidechaincompress` auto-ducking** (`Light -4 dB` / `Broadcast -9 dB` / `Cinema -14 dB`), and **CH 3 Procedural 44.1kHz Stereo Foley SFX** (`Turbofan Jet Spool`, `Cinema Riser & Boom`, `Studio Room Tone`, `Kinetic Whoosh`, `Neo-Noir Rain`), rendered with **EBU R128 loudness normalization (`-14 / -16 / -23 / -10 LUFS`)**, **4-lane real PCM SVG waveform analysis**, **GlyphSmith Ed25519 stamping**, and 1-click **MP4 video re-mux**! |
 | **Sovereign Premiere Delivery Portal, Rich `/approve` Video Review & 1-Click `.zip` Release Kit (`v4.1.0`)** | Reviewing a queued production in **`/approve`** renders a playable `16:9` master video preview and **1-click Approve-to-Publish**: hashes all deliverables (`SHA-256`), signs the manifest with **Ed25519 + GlyphSmith**, builds a pure-Node.js **Release Kit `.zip`** (`16:9`/`9:16`/`1:1` MP4s + Thumbnail + `.glb`/`.blend` + Three.js HTML + Captions + Verify Manifest), launches a zero-login **Client Screening Room (`/premiere/:slug`)** with live **Offline SHA-256/Ed25519 Verification** & **Client Sign-Off**, logs an Engagement handoff, and streams live **SSE 6-stage telemetry** during builds! |
@@ -65,7 +66,17 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio (`v4.3.0`)
+### 1. Pixel-Locked Stylized Moving Digital Twin & Zero-Halo Corner PiP (`v4.4.0`)
+
+#### Pro Video Studio Master (`1280×720 @ 30fps · -14.5 LUFS`) with Centered, Lip-Synced Stylized Digital Twin Corner PiP
+![Stylized Moving Digital Twin Corner PiP v4.4.0](docs/screenshots/55-stylized-digital-twin-pip-v44.png)
+
+#### Close-Up 30FPS Viseme Verification (Closed → Open `AA` → Open `OH` — 16-Strip Continuous Jaw/Goatee Warp & Curved Lip Aperture)
+![Digital Twin 16-Strip Continuous Lip-Sync Triptych v4.4.0](docs/screenshots/56-digital-twin-lip-sync-triptych-v44.png)
+
+---
+
+### 2. Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio (`v4.3.0`)
 
 #### Recorded 4-Cue Multi-Cam Program MP4 (`1280×720 · 30FPS · 12s · -13.7 LUFS` — FFmpeg Burned `LIVE STUDIO` Bug + Lower-Third Chyron + Cyan Host PiP + Scrolling Ticker + Switching EDL)
 ![Multi-Camera Virtual Set Broadcast Switcher & Live Chyrons v4.3.0](docs/screenshots/54-virtual-broadcast-switcher-chyrons-v43.png)
@@ -236,7 +247,7 @@ node scripts/dev.js
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`4.3.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`4.4.0`), active provider, and SVA-Gate `fx_id` |
 | `GET /api/media/switcher/context` | Load 5 broadcast layouts, 4 default cues, Media Vault cameras/audio & saved broadcast recordings |
 | `POST /api/media/switcher/record` | Switch & record a multi-cue `1280×720` `30fps` Broadcast Program MP4 with chyrons, LIVE bug, ticker, `-14 LUFS` audio & EDL JSON |
 | `DELETE /api/media/switcher/recordings/:id` | Delete a recorded Multi-Cam Broadcast Program |

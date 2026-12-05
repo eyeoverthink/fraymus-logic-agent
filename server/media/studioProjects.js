@@ -780,7 +780,7 @@ export async function assembleStudioProjectCore(
     const padY = Math.round(geom.outH * (project.aspect === "9:16" ? 0.22 : 0.05));
     const ovX = avatarPip === "bottom-left" ? `${padX}` : `main_w-overlay_w-${padX}`;
     const ovY = `main_h-overlay_h-${padY}`;
-    vFilters.push(`[${pipIdx}:v]colorkey=0x00ff00:0.25:0.12[pip_rgba]`);
+    vFilters.push(`[${pipIdx}:v]colorkey=0x00ff00:0.28:0.10,despill=type=green[pip_rgba]`);
     vFilters.push(`${prevV}[pip_rgba]overlay=${ovX}:${ovY}:shortest=1[vpip]`);
     prevV = "[vpip]";
   }

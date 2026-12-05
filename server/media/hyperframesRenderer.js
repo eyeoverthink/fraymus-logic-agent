@@ -449,7 +449,15 @@ export async function renderHyperFramesToMp4({
     } catch {
       // ignore
     }
-    fs.rmSync(framesDir, { recursive: true, force: true });
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    try {
+      fs.rmSync(framesDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 80 });
+    } catch {
+      // ignore Windows temp-dir cleanup race
+    }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 80 });
+    } catch {
+      // ignore Chrome Windows profile lock race
+    }
   }
 }

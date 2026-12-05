@@ -61,6 +61,28 @@ export const TWIN_STYLE_PRESETS = [
 
 function buildDefaultSeedTwins(mediaDir) {
   const seeds = [];
+  if (mediaDir && fs.existsSync(path.join(mediaDir, "twin_stylized_vaughn_signature.jpg"))) {
+    seeds.push({
+      id: "twin_stylized_vaughn_signature",
+      name: "Vaughn Scott · Stylized Signature Twin",
+      role: "SOVEREIGN AI DIRECTOR",
+      image_url: "/api/media-files/twin_stylized_vaughn_signature.jpg",
+      source: "stylized:signature",
+      landmarks: {
+        cropY: 0.5,
+        faceCenterX: 0.535,
+        faceCenterY: 0.565,
+        eyesY: 0.555,
+        eyeSpan: 0.2,
+        mouthX: 0.545,
+        mouthY: 0.722,
+        mouthW: 0.172,
+        jawDrop: 1.12,
+        eyewearMode: true,
+      },
+      created_at: new Date().toISOString(),
+    });
+  }
   if (mediaDir && fs.existsSync(path.join(mediaDir, "twin_vaughn_studio.jpg"))) {
     seeds.push({
       id: "twin_vaughn_studio",
@@ -70,13 +92,15 @@ function buildDefaultSeedTwins(mediaDir) {
       source: "real-photo",
       landmarks: {
         cropY: 0.45,
+        faceCenterX: 0.5,
+        faceCenterY: 0.54,
         eyesY: 0.54,
-        eyeSpan: 0.25,
-        mouthX: 0.52,
-        mouthY: 0.725,
-        mouthW: 0.22,
-        jawDrop: 1.0,
-        eyewearMode: false,
+        eyeSpan: 0.22,
+        mouthX: 0.5,
+        mouthY: 0.71,
+        mouthW: 0.175,
+        jawDrop: 0.88,
+        eyewearMode: true,
       },
       created_at: new Date().toISOString(),
     });
@@ -114,12 +138,13 @@ export function listDigitalTwins(db, mediaDir) {
     stored = [];
   }
 
-  // Merge auto-seeded real photos if not already present
+  // Merge auto-seeded real/stylized twins (put primary stylized signature twin at front when newly added!)
   const seeds = buildDefaultSeedTwins(mediaDir);
   let changed = false;
   for (const s of seeds) {
     if (!stored.some((item) => item.id === s.id)) {
-      stored.push(s);
+      if (s.id === "twin_stylized_vaughn_signature") stored.unshift(s);
+      else stored.push(s);
       changed = true;
     }
   }
@@ -834,16 +859,13 @@ function drawStage(t, energy) {
   if (CFG.pipMode) {
     ctx.fillStyle = '#00ff00';
     ctx.fillRect(0, 0, W, H);
-    // Circular studio badge backdrop
-    const r = Math.min(W, H) * 0.46;
+    // Circular studio badge backdrop (outer ring is drawn AFTER clip closes so zero green edge bleeds!)
+    const r = Math.min(W, H) * 0.455;
     ctx.save();
     ctx.beginPath();
     ctx.arc(W/2, H/2, r, 0, Math.PI*2);
     ctx.fillStyle = '#070b14';
     ctx.fill();
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = accent;
-    ctx.stroke();
     ctx.clip();
     const bg = ctx.createRadialGradient(W/2, H*0.42, 10, W/2, H*0.42, r);
     bg.addColorStop(0, accent + '30');
@@ -916,97 +938,160 @@ function drawStage(t, energy) {
 
 function drawAvatar(t, energy, viseme) {
   const cx = CFG.pipMode ? W/2 : (W > H ? W*0.64 : W*0.5);
-  const cy = CFG.pipMode ? H*0.54 : (W > H ? H*0.44 : H*0.48);
-  const scale = CFG.pipMode ? Math.min(W,H)/215 : Math.min(W,H)/350;
+  const cy = CFG.pipMode ? H*0.50 : (W > H ? H*0.44 : H*0.48);
+  const scale = CFG.pipMode ? 1.0 : Math.min(W,H)/350;
   const blinkPhase = t % 3.9;
   const blink = blinkPhase > 3.74 && blinkPhase < 3.87;
   const gazeX = Math.sin(t*0.7)*3.2 + Math.sin(t*2.1)*1.1;
   const gazeY = Math.cos(t*0.55)*1.6;
-  const bobY = Math.sin(t*2.2)*3.5 - energy*7 - (viseme.emphasis||0)*5;
-  const tilt = Math.sin(t*1.3)*0.032 + (CFG.emotion==='skeptical'?0.065:0);
-  const openAmt = viseme.shape !== 'SIL' ? Math.max(viseme.open, energy*0.85) : Math.min(1, energy*1.5);
+  const bobY = Math.sin(t*2.2)*(CFG.pipMode ? 2.4 : 3.5) - energy*(CFG.pipMode ? 4.2 : 7) - (viseme.emphasis||0)*(CFG.pipMode ? 3.0 : 5);
+  const swayX = CFG.pipMode ? Math.sin(t*1.15)*2.2 : Math.sin(t*1.15)*3.2;
+  const tilt = Math.sin(t*1.35)*0.028 + (viseme.emphasis||0)*0.014 + (CFG.emotion==='skeptical'?0.065:0);
+  const openAmt = viseme.shape !== 'SIL' ? Math.max(viseme.open, energy*0.85) : Math.min(1, energy*1.4);
   const wideAmt = viseme.wide || 0.6;
   const roundAmt = viseme.round || 0;
 
   ctx.save();
-  ctx.translate(cx, cy + bobY*scale);
+  ctx.translate(cx + swayX*scale, cy + bobY*scale);
   ctx.rotate(tilt);
-  ctx.scale(scale, scale);
+  const breathZoom = 1 + Math.sin(t*2.1)*0.011 + energy*0.022;
+  ctx.scale(scale * breathZoom, scale * breathZoom);
 
   if (CFG.rig === 'digital-twin' && portraitImg && portraitImg.complete && portraitImg.naturalWidth > 0) {
     const lm = CFG.landmarks || {};
-    const cardW = 196, cardH = 248, x0 = -cardW/2, y0 = -cardH/2 - 4;
     const iw = portraitImg.naturalWidth, ih = portraitImg.naturalHeight;
-    const targetAspect = cardW / cardH, srcAspect = iw / ih;
-    let sx = 0, sy = 0, sw = iw, sh = ih;
-    if (srcAspect > targetAspect) { sw = ih * targetAspect; sx = (iw - sw) / 2; }
-    else { sh = iw / targetAspect; sy = Math.max(0, Math.min(ih - sh, (ih - sh) * (lm.cropY ?? 0.45))); }
+    let drawW, drawH, x0, y0, sx, sy, sw, sh;
 
-    ctx.save();
-    ctx.shadowColor = accent; ctx.shadowBlur = 24 + energy*26;
-    ctx.fillStyle = '#080c16'; ctx.strokeStyle = accent; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.roundRect(x0-3, y0-3, cardW+6, cardH+6, 22); ctx.fill(); ctx.stroke();
-    ctx.restore();
+    if (CFG.pipMode) {
+      // Edge-to-edge circular PiP framing centered directly on the Twin's face!
+      const pipSide = Math.min(W, H) * 0.96;
+      drawW = pipSide;
+      drawH = pipSide;
+      x0 = -pipSide / 2;
+      y0 = -pipSide / 2;
+      const faceCx = (lm.faceCenterX ?? lm.mouthX ?? 0.535) * iw;
+      const faceCy = (lm.faceCenterY ?? 0.565) * ih;
+      const cropSpan = Math.min(iw, ih) * 0.86;
+      sw = cropSpan;
+      sh = cropSpan;
+      sx = Math.max(0, Math.min(iw - sw, faceCx - sw * 0.5));
+      sy = Math.max(0, Math.min(ih - sh, faceCy - sh * 0.5));
+    } else {
+      drawW = 196;
+      drawH = 248;
+      x0 = -drawW / 2;
+      y0 = -drawH / 2 - 4;
+      const targetAspect = drawW / drawH, srcAspect = iw / ih;
+      sx = 0; sy = 0; sw = iw; sh = ih;
+      if (srcAspect > targetAspect) { sw = ih * targetAspect; sx = (iw - sw) / 2; }
+      else { sh = iw / targetAspect; sy = Math.max(0, Math.min(ih - sh, (ih - sh) * (lm.cropY ?? 0.5))); }
 
-    ctx.save();
-    ctx.beginPath(); ctx.roundRect(x0, y0, cardW, cardH, 19); ctx.clip();
-    ctx.drawImage(portraitImg, sx, sy, sw, sh, x0, y0, cardW, cardH);
-
-    const mx = x0 + cardW * (lm.mouthX ?? 0.51);
-    const my = y0 + cardH * (lm.mouthY ?? 0.72);
-    const mw = cardW * (lm.mouthW ?? 0.22) * (0.82 + wideAmt*0.34 - roundAmt*0.28);
-    const dropPx = openAmt * (cardH * 0.056) * (lm.jawDrop ?? 1.0);
-
-    if (dropPx > 1.2) {
-      const cavH = Math.max(3, dropPx * 0.92);
-      const cavGrad = ctx.createRadialGradient(mx, my + cavH*0.35, 1, mx, my + cavH*0.35, mw*0.65);
-      cavGrad.addColorStop(0, 'rgba(22,8,12,0.95)');
-      cavGrad.addColorStop(0.75, 'rgba(42,16,20,0.88)');
-      cavGrad.addColorStop(1, 'rgba(42,16,20,0)');
-      ctx.fillStyle = cavGrad;
-      ctx.beginPath(); ctx.ellipse(mx, my + cavH*0.42, mw*0.56, cavH*0.72, 0, 0, Math.PI*2); ctx.fill();
-      if (openAmt > 0.24 && roundAmt < 0.72) {
-        ctx.fillStyle = 'rgba(245,240,232,0.78)';
-        ctx.beginPath(); ctx.ellipse(mx, my + Math.min(3.5, cavH*0.24), mw*0.36, Math.min(2.8, cavH*0.24), 0, 0, Math.PI*2); ctx.fill();
-      }
-      const jawPatchW = mw * 1.95, jawPatchH = cardH * 0.22;
-      const srcMouthY = sy + sh * (lm.mouthY ?? 0.72);
-      const srcJawX = sx + sw * (lm.mouthX ?? 0.51) - (jawPatchW / cardW) * (sw / 2);
-      const srcJawW = (jawPatchW / cardW) * sw;
-      const srcJawH = (jawPatchH / cardH) * sh;
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(mx - jawPatchW*0.5, my + dropPx*0.35);
-      ctx.quadraticCurveTo(mx, my + dropPx*0.95, mx + jawPatchW*0.5, my + dropPx*0.35);
-      ctx.lineTo(mx + jawPatchW*0.46, my + jawPatchH + dropPx);
-      ctx.quadraticCurveTo(mx, my + jawPatchH + dropPx*1.18, mx - jawPatchW*0.46, my + jawPatchH + dropPx);
-      ctx.closePath();
-      ctx.clip();
-      ctx.drawImage(
-        portraitImg,
-        Math.max(0, srcJawX), Math.min(ih - 4, srcMouthY),
-        Math.max(4, Math.min(iw - srcJawX, srcJawW)), Math.max(4, Math.min(ih - srcMouthY, srcJawH)),
-        mx - jawPatchW*0.5, my + dropPx*0.78, jawPatchW, jawPatchH + dropPx*0.18
-      );
+      ctx.shadowColor = accent; ctx.shadowBlur = 24 + energy*26;
+      ctx.fillStyle = '#080c16'; ctx.strokeStyle = accent; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.roundRect(x0-3, y0-3, drawW+6, drawH+6, 22); ctx.fill(); ctx.stroke();
       ctx.restore();
     }
 
+    ctx.save();
+    if (!CFG.pipMode) {
+      ctx.beginPath(); ctx.roundRect(x0, y0, drawW, drawH, 19); ctx.clip();
+    }
+    ctx.drawImage(portraitImg, sx, sy, sw, sh, x0, y0, drawW, drawH);
+
+    // Pixel-locked landmark projection (stays 100% locked across card mode & circular PiP!)
+    const mx = x0 + (((lm.mouthX ?? 0.545) * iw - sx) / sw) * drawW;
+    const my = y0 + (((lm.mouthY ?? 0.722) * ih - sy) / sh) * drawH;
+    const mw = (((lm.mouthW ?? 0.172) * iw) / sw) * drawW * (0.86 + wideAmt*0.24 - roundAmt*0.24);
+    const halfW = mw * 0.5;
+    const dropPx = openAmt * (drawH * 0.056) * (lm.jawDrop ?? 1.12);
+
+    if (dropPx > 0.9) {
+      // 1. 16-Strip Continuous Feathered Jaw / Chin / Goatee Mesh Warp (zero hard cut seams!)
+      const jawSpanW = mw * 2.15;
+      const jawDepthH = drawH * 0.20;
+      const strips = 16;
+      const stripDstW = jawSpanW / strips;
+      const srcMouthY = sy + ((my - y0) / drawH) * sh;
+      const srcJawH = (jawDepthH / drawH) * sh;
+
+      for (let s = 0; s < strips; s++) {
+        const u = ((s + 0.5) / strips) * 2 - 1;
+        const weight = Math.pow(Math.cos(u * Math.PI * 0.5), 1.55);
+        const d = dropPx * weight;
+        if (d < 0.25) continue;
+        const dstX = mx - jawSpanW*0.5 + s*stripDstW;
+        const srcX = sx + ((dstX - x0) / drawW) * sw;
+        const srcW = (stripDstW / drawW) * sw;
+        if (srcX < 0 || srcX + srcW > iw || srcMouthY >= ih - 4) continue;
+        ctx.drawImage(
+          portraitImg,
+          srcX, srcMouthY,
+          Math.max(1, srcW), Math.max(2, Math.min(ih - srcMouthY, srcJawH)),
+          dstX - 0.35, my + d*0.88, stripDstW + 0.7, Math.max(4, jawDepthH - d*0.12)
+        );
+      }
+
+      // 2. Anatomically Curved Lip-Parting Cavity (tucked strictly under mustache / inside lip corners!)
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(mx - halfW, my + 0.5);
+      ctx.quadraticCurveTo(mx, my - Math.min(2.0, dropPx*0.14), mx + halfW, my + 0.5);
+      ctx.quadraticCurveTo(mx, my + dropPx*1.15, mx - halfW, my + 0.5);
+      ctx.closePath();
+      ctx.clip();
+
+      const cavGrad = ctx.createLinearGradient(mx, my - 1, mx, my + dropPx*1.15);
+      cavGrad.addColorStop(0, 'rgba(18,6,9,0.96)');
+      cavGrad.addColorStop(0.65, 'rgba(44,15,20,0.92)');
+      cavGrad.addColorStop(1, 'rgba(74,28,30,0.85)');
+      ctx.fillStyle = cavGrad;
+      ctx.fillRect(mx - halfW - 2, my - 4, mw + 4, dropPx*1.35 + 6);
+
+      if (openAmt > 0.22 && roundAmt < 0.72) {
+        ctx.fillStyle = 'rgba(244,236,224,0.82)';
+        ctx.beginPath();
+        ctx.ellipse(mx, my + Math.min(2.4, dropPx*0.22), halfW*0.68, Math.min(2.4, dropPx*0.24), 0, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(196,128,102,0.42)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(mx - halfW*0.8, my + 0.8);
+      ctx.quadraticCurveTo(mx, my + dropPx*1.1, mx + halfW*0.8, my + 0.8);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (lm.eyewearMode) {
+      const ey = y0 + (((lm.eyesY ?? 0.555) * ih - sy) / sh) * drawH;
+      const eOff = (((lm.eyeSpan ?? 0.2) * iw) / sw) * drawW * 0.5;
+      const glintAlpha = 0.08 + 0.12 * Math.max(0, Math.sin(t*1.8));
+      ctx.fillStyle = 'rgba(255,245,220,' + glintAlpha.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.ellipse(mx - eOff + Math.sin(t*0.9)*3, ey - 2, 7, 2.2, -0.35, 0, Math.PI*2);
+      ctx.ellipse(mx + eOff + Math.sin(t*0.9)*3, ey - 2, 7, 2.2, -0.35, 0, Math.PI*2);
+      ctx.fill();
+    }
+
     if (blink && !lm.eyewearMode) {
-      const ey = y0 + cardH * (lm.eyesY ?? 0.52);
-      const eOff = cardW * (lm.eyeSpan ?? 0.25) * 0.5;
+      const ey = y0 + (((lm.eyesY ?? 0.555) * ih - sy) / sh) * drawH;
+      const eOff = (((lm.eyeSpan ?? 0.2) * iw) / sw) * drawW * 0.5;
       ctx.fillStyle = 'rgba(74,48,36,0.88)';
       for (const ex of [mx - eOff, mx + eOff]) {
-        ctx.beginPath(); ctx.ellipse(ex, ey, cardW*0.085, cardH*0.022, 0, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ex, ey, drawW*0.085, drawH*0.022, 0, 0, Math.PI*2); ctx.fill();
       }
     }
 
-    const vig = ctx.createLinearGradient(0, y0 + cardH*0.72, 0, y0 + cardH);
-    vig.addColorStop(0, 'rgba(5,8,16,0)'); vig.addColorStop(1, 'rgba(5,8,16,0.88)');
-    ctx.fillStyle = vig; ctx.fillRect(x0, y0 + cardH*0.72, cardW, cardH*0.28);
-    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Consolas, monospace';
-    ctx.fillText(((CFG.nameplate && CFG.nameplate.name) || 'DIGITAL TWIN').toUpperCase().slice(0,22), x0+12, y0+cardH-22);
-    ctx.fillStyle = accent; ctx.font = '10px Consolas, monospace';
-    ctx.fillText(((CFG.nameplate && CFG.nameplate.role) || ('LIVE VISEME · ' + viseme.shape)).slice(0,26), x0+12, y0+cardH-9);
+    if (!CFG.pipMode) {
+      const vig = ctx.createLinearGradient(0, y0 + drawH*0.72, 0, y0 + drawH);
+      vig.addColorStop(0, 'rgba(5,8,16,0)'); vig.addColorStop(1, 'rgba(5,8,16,0.88)');
+      ctx.fillStyle = vig; ctx.fillRect(x0, y0 + drawH*0.72, drawW, drawH*0.28);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 11px Consolas, monospace';
+      ctx.fillText(((CFG.nameplate && CFG.nameplate.name) || 'DIGITAL TWIN').toUpperCase().slice(0,22), x0+12, y0+drawH-22);
+      ctx.fillStyle = accent; ctx.font = '10px Consolas, monospace';
+      ctx.fillText(((CFG.nameplate && CFG.nameplate.role) || ('LIVE VISEME · ' + viseme.shape)).slice(0,26), x0+12, y0+drawH-9);
+    }
     ctx.restore();
     ctx.restore();
     return;
@@ -1138,6 +1223,20 @@ function renderAt(t) {
     ctx.fillText('30FPS LIP-SYNC · ' + viseme.shape, W - 210, 44);
   } else {
     ctx.restore(); // close pip circular clip
+    // Draw crisp dark hairline + audio-reactive outer studio ring AFTER closing clip (zero green edge bleed!)
+    const r = Math.min(W, H) * 0.455;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W/2, H/2, r + 1.5, 0, Math.PI*2);
+    ctx.lineWidth = 4.5 + energy * 2.2;
+    ctx.strokeStyle = '#070b14';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(W/2, H/2, r, 0, Math.PI*2);
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = accent;
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
