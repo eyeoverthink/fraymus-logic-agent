@@ -4,12 +4,14 @@ import {
   CheckCircle2,
   Cpu,
   Download,
+  ExternalLink,
   FileText,
   Film,
   Globe,
   Languages,
   Loader2,
   Music2,
+  Rocket,
   ShieldCheck,
   Sparkles,
   Subtitles,
@@ -45,6 +47,7 @@ function fmtBytes(bytes = 0) {
 export default function GlobalDubbingPanel() {
   const [loading, setLoading] = useState(true);
   const [dubbing, setDubbing] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   const [languages, setLanguages] = useState([]);
   const [ollamaOnline, setOllamaOnline] = useState(false);
@@ -137,6 +140,32 @@ export default function GlobalDubbingPanel() {
       toast.success("Deleted global dub pack");
     } catch (err) {
       toast.error(err?.message || "Failed to delete dub pack");
+    }
+  }
+
+  async function handlePublishMultilingualPremiere() {
+    if (!activeRun?.id) return;
+    setPublishing(true);
+    try {
+      const res = await api.publishPremierePortal({
+        dub_run_id: activeRun.id,
+        client_name: "Global Premiere Audience",
+        notes: `Multilingual Screening Room (${(activeRun.releases || []).map((x) => x.flag).join(" / ")}) published from Global Auto-Dubbing Studio.`,
+      });
+      const p = res.portal;
+      const patched = {
+        ...activeRun,
+        premiere_id: p.id,
+        premiere_slug: p.slug,
+        premiere_url: p.premiere_url,
+      };
+      setActiveRun(patched);
+      setRuns((prev) => prev.map((r) => (r.id === activeRun.id ? patched : r)));
+      toast.success(`Published Multilingual Premiere Screening Room at ${p.premiere_url}!`);
+    } catch (err) {
+      toast.error(err?.message || "Failed to publish Multilingual Premiere Portal");
+    } finally {
+      setPublishing(false);
     }
   }
 
@@ -383,14 +412,43 @@ export default function GlobalDubbingPanel() {
                 </CardDescription>
               </div>
 
-              <a
-                href={activeRun.zip_url}
-                download
-                className="inline-flex items-center gap-2 rounded-md bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 shadow-xs"
-              >
-                <Archive className="w-4 h-4" />
-                Download Global Release .zip ({fmtBytes(activeRun.zip_bytes)})
-              </a>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handlePublishMultilingualPremiere}
+                  disabled={publishing}
+                  className="gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-xs h-9"
+                >
+                  {publishing ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Rocket className="w-3.5 h-3.5" />
+                  )}
+                  {activeRun.premiere_url
+                    ? "Republish Multilingual Screening Room"
+                    : "Publish Multilingual Premiere (v4.8)"}
+                </Button>
+                {activeRun.premiere_url && (
+                  <a
+                    href={activeRun.premiere_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/50 bg-emerald-500/15 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:opacity-90"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Open {activeRun.premiere_url}
+                  </a>
+                )}
+                <a
+                  href={activeRun.zip_url}
+                  download
+                  className="inline-flex items-center gap-2 rounded-md bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:opacity-90 shadow-xs"
+                >
+                  <Archive className="w-4 h-4" />
+                  Download Global Release .zip ({fmtBytes(activeRun.zip_bytes)})
+                </a>
+              </div>
             </div>
           </CardHeader>
 

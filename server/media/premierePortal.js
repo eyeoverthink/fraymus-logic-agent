@@ -160,6 +160,41 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+function srtToWebVtt(srtText = "") {
+  const clean = String(srtText || "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .trim();
+  if (!clean) return "WEBVTT\n\n";
+  const body = clean.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+  return `WEBVTT\n\n${body}\n`;
+}
+
+function readSavedDubRuns(db) {
+  const settings = db?.getSettings?.() || {};
+  try {
+    const parsed = JSON.parse(settings.global_dub_runs_json || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function updateSavedDubRun(db, dubId, patch) {
+  const existing = readSavedDubRuns(db);
+  let changed = false;
+  const next = existing.map((r) => {
+    if (r.id === dubId) {
+      changed = true;
+      return { ...r, ...patch };
+    }
+    return r;
+  });
+  if (changed && db?.setSettings) {
+    db.setSettings({ global_dub_runs_json: JSON.stringify(next) });
+  }
+}
+
 // ========================================================================= Persistence (SQLite kv settings)
 export function listPremierePortals(db) {
   const settings = db?.getSettings?.() || {};
@@ -198,13 +233,45 @@ export function deletePremierePortal(db, idOrSlug) {
 export function publishPremierePortalCore(
   db,
   mediaDir,
-  { run_id = "", client_name = "Sovereign Client", notes = "", create_engagement = true } = {}
+  { run_id = "", dub_run_id = "", client_name = "Sovereign Client", notes = "", create_engagement = true } = {}
 ) {
   fs.mkdirSync(mediaDir, { recursive: true });
   const runs = listAutonomousFilmRuns(db);
-  const run = run_id ? runs.find((r) => r.id === run_id) : runs[0];
+  const dubRuns = readSavedDubRuns(db);
+  const dubRun = dub_run_id ? dubRuns.find((d) => d.id === dub_run_id) : null;
+
+  let run = run_id ? runs.find((r) => r.id === run_id) : !dubRun ? runs[0] : null;
+  let isDubOnly = false;
+
+  if (!run && dubRun) {
+    isDubOnly = true;
+    run = {
+      id: dubRun.id,
+      title: dubRun.title || "Global Multi-Language Premiere",
+      brief: dubRun.source_script || "",
+      production_mode: "global-multilanguage-dub",
+      mode_name: "Global Multi-Language Auto-Dubbing Premiere (v4.8)",
+      master_video_url: dubRun.source_video_url || dubRun.releases?.[0]?.video_url || "",
+      social_pack: {
+        youtube_16x9_url: dubRun.source_video_url || dubRun.releases?.[0]?.video_url || "",
+        social_captions: {
+          youtube: `${dubRun.title} — Available in ${(dubRun.releases || []).map((x) => x.name).join(", ")}.\n${dubRun.source_script || ""}`,
+          reels: `${dubRun.title} (${(dubRun.releases || []).map((x) => x.flag).join(" / ")}) · 100% Local Sovereign Studio`,
+          linkedin: `${dubRun.title} — Translated & voiced locally via Ollama + native neural voices, sealed with Ed25519.`,
+        },
+      },
+      extra_assets: {},
+      stages: [],
+      total_duration_ms: dubRun.total_duration_ms || 0,
+    };
+  }
+
   if (!run) {
-    const err = new Error(`Autonomous film run "${run_id || "latest"}" not found`);
+    const err = new Error(
+      dub_run_id
+        ? `Global dub run "${dub_run_id}" not found`
+        : `Autonomous film run "${run_id || "latest"}" not found`
+    );
     err.status = 404;
     throw err;
   }
@@ -213,6 +280,36 @@ export function publishPremierePortalCore(
   const slug = `${slugify(run.title)}-${shortHex}`;
   const premiereId = `prem_${shortHex}${crypto.randomBytes(2).toString("hex")}`;
   const publishedAt = new Date().toISOString();
+
+  // Build WebVTT tracks for any attached localized releases (v4.8.0 Multilingual Screening Room)
+  const localizedReleases = (dubRun?.releases || []).map((rel) => {
+    let vttUrl = "";
+    const srtFname = mediaUrlToFilename(rel.srt_url);
+    if (srtFname) {
+      const srtPath = path.join(mediaDir, srtFname);
+      if (fs.existsSync(srtPath)) {
+        const vttFname = srtFname.replace(/\.srt$/i, ".vtt");
+        const vttPath = path.join(mediaDir, vttFname);
+        fs.writeFileSync(vttPath, srtToWebVtt(fs.readFileSync(srtPath, "utf8")), "utf8");
+        vttUrl = `/api/media-files/${vttFname}`;
+      }
+    }
+    return {
+      code: rel.code,
+      name: rel.name,
+      flag: rel.flag,
+      voice: rel.voice,
+      translator: rel.translator,
+      translated_script: rel.translated_script,
+      video_url: rel.video_url,
+      audio_url: rel.audio_url,
+      srt_url: rel.srt_url,
+      vtt_url: vttUrl,
+      duration_sec: rel.duration_sec,
+      measured_lufs: rel.measured_lufs,
+      bytes: rel.bytes,
+    };
+  });
 
   // Gather & hash all real deliverable files present on disk
   const candidateDeliverables = [
@@ -224,6 +321,29 @@ export function publishPremierePortalCore(
     { key: "webgl_glb", label: "WebGL 3D Model (.glb)", zipName: "06_model_webgl.glb", url: run.extra_assets?.glb_url },
     { key: "blender_blend", label: "Master Blender Scene (.blend)", zipName: "07_blender_master.blend", url: run.extra_assets?.blend_url },
     { key: "dossier_json", label: "Premiere Dossier JSON", zipName: "PREMIERE_DOSSIER.json", url: run.dossier_url },
+    ...localizedReleases.flatMap((rel) => {
+      const codeUp = String(rel.code || "xx").toUpperCase();
+      return [
+        {
+          key: `dub_${rel.code}_mp4`,
+          label: `${rel.name} Dubbed Master MP4`,
+          zipName: `localized/${codeUp}_${rel.code}_dubbed_master.mp4`,
+          url: rel.video_url,
+        },
+        {
+          key: `dub_${rel.code}_srt`,
+          label: `${rel.name} Subtitles (.srt)`,
+          zipName: `localized/${codeUp}_${rel.code}_subtitles.srt`,
+          url: rel.srt_url,
+        },
+        {
+          key: `dub_${rel.code}_vtt`,
+          label: `${rel.name} WebVTT Captions (.vtt)`,
+          zipName: `localized/${codeUp}_${rel.code}_subtitles.vtt`,
+          url: rel.vtt_url,
+        },
+      ];
+    }),
   ];
 
   const zipEntries = [];
@@ -363,6 +483,7 @@ export function publishPremierePortalCore(
     id: premiereId,
     slug,
     run_id: run.id,
+    dub_run_id: dubRun?.id || "",
     title: run.title,
     brief: run.brief,
     production_mode: run.production_mode,
@@ -376,6 +497,7 @@ export function publishPremierePortalCore(
     master_video_url: run.master_video_url,
     social_pack: run.social_pack,
     extra_assets: run.extra_assets || {},
+    localized_releases: localizedReleases,
     stages: run.stages || [],
     total_duration_ms: run.total_duration_ms || 0,
     files: fileHashes,
@@ -398,15 +520,24 @@ export function publishPremierePortalCore(
 
   savePremierePortal(db, portal);
 
-  // Link published Premiere back onto the source Autonomous Film Run
-  updateAutonomousFilmRun(db, run.id, {
-    status: "published",
-    premiere_id: premiereId,
-    premiere_slug: slug,
-    premiere_url: `/premiere/${slug}`,
-    release_zip_url: zipUrl,
-    published_at: publishedAt,
-  });
+  // Link published Premiere back onto source run or dub pack
+  if (!isDubOnly) {
+    updateAutonomousFilmRun(db, run.id, {
+      status: "published",
+      premiere_id: premiereId,
+      premiere_slug: slug,
+      premiere_url: `/premiere/${slug}`,
+      release_zip_url: zipUrl,
+      published_at: publishedAt,
+    });
+  }
+  if (dubRun?.id) {
+    updateSavedDubRun(db, dubRun.id, {
+      premiere_id: premiereId,
+      premiere_slug: slug,
+      premiere_url: `/premiere/${slug}`,
+    });
+  }
 
   if (db?.createBusEvent) {
     db.createBusEvent({
@@ -531,11 +662,53 @@ export function recordPremiereFeedbackCore(
 export function buildPremierePortalHtml(portal) {
   const captions = portal.social_pack?.social_captions || {};
   const hasThreeJs = Boolean(portal.extra_assets?.standalone_html_url);
-  const ytUrl = escapeHtml(portal.social_pack?.youtube_16x9_url || portal.master_video_url || "");
+  const localized = Array.isArray(portal.localized_releases) ? portal.localized_releases : [];
+  const hasLocalized = localized.length > 0;
+  const defaultLoc = hasLocalized ? localized[0] : null;
+  const ytUrl = escapeHtml(
+    (portal.production_mode === "global-multilanguage-dub" && defaultLoc?.video_url) ||
+      portal.social_pack?.youtube_16x9_url ||
+      portal.master_video_url ||
+      ""
+  );
+  const origUrl = escapeHtml(portal.social_pack?.youtube_16x9_url || portal.master_video_url || "");
   const reelsUrl = escapeHtml(portal.social_pack?.shorts_9x16_url || "");
   const sqUrl = escapeHtml(portal.social_pack?.linkedin_1x1_url || "");
   const thumbUrl = escapeHtml(portal.social_pack?.thumbnail_url || "");
-  const zipKb = (Number(portal.release_zip_bytes || 0) / 1024).toFixed(1);
+  const zipSizeLabel =
+    Number(portal.release_zip_bytes || 0) >= 1024 * 1024
+      ? `${(Number(portal.release_zip_bytes) / (1024 * 1024)).toFixed(2)} MB`
+      : `${(Number(portal.release_zip_bytes || 0) / 1024).toFixed(1)} KB`;
+
+  const langButtonsHtml = hasLocalized
+    ? [
+        ...localized.map(
+          (rel, idx) =>
+            `<button class="lang-btn ${idx === 0 ? "active" : ""}" type="button" data-lang="${escapeHtml(rel.code)}"><span class="flag">${escapeHtml(rel.flag)}</span>${escapeHtml(rel.name)}</button>`
+        ),
+        origUrl && origUrl !== escapeHtml(defaultLoc?.video_url || "")
+          ? `<button class="lang-btn" type="button" data-lang="orig"><span class="flag">EN</span>Original Master</button>`
+          : "",
+      ].join("")
+    : "";
+
+  const langMiniCardsHtml = hasLocalized
+    ? localized
+        .map(
+          (rel) => `
+          <div class="mini lang-mini" data-lang-card="${escapeHtml(rel.code)}">
+            <div class="lbl">
+              <span>${escapeHtml(rel.flag)} · ${escapeHtml(rel.name)}</span>
+              <span>
+                <a href="${escapeHtml(rel.video_url)}" download style="color:var(--emerald);margin-right:6px;">MP4</a>
+                ${rel.srt_url ? `<a href="${escapeHtml(rel.srt_url)}" download style="color:var(--cyan);">SRT</a>` : ""}
+              </span>
+            </div>
+            <video src="${escapeHtml(rel.video_url)}" muted playsinline preload="metadata"></video>
+          </div>`
+        )
+        .join("")
+    : "";
 
   const feedbackHtml = (portal.feedback || [])
     .map(
@@ -586,6 +759,17 @@ export function buildPremierePortalHtml(portal) {
     .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
     .tab { background:#0f172a; border:1px solid var(--border); color:var(--muted); border-radius:9px; padding:7px 12px; font-size:12px; font-weight:600; cursor:pointer; }
     .tab.active { background:rgba(245,158,11,0.18); border-color:var(--amber); color:#fde68a; }
+    .lang-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; margin-bottom:12px; border-radius:12px; background:#070d1d; border:1px solid rgba(16,185,129,0.35); }
+    .lang-pills { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .lang-btn { display:inline-flex; align-items:center; gap:6px; background:#0f172a; border:1px solid var(--border); color:var(--muted); border-radius:999px; padding:5px 11px; font-size:12px; font-weight:600; cursor:pointer; }
+    .lang-btn .flag { font-family:ui-monospace,monospace; font-size:10px; font-weight:800; padding:1px 5px; border-radius:4px; background:rgba(148,163,184,0.18); color:var(--text); }
+    .lang-btn.active { background:rgba(16,185,129,0.2); border-color:var(--emerald); color:#a7f3d0; }
+    .lang-btn.active .flag { background:var(--emerald); color:#022c22; }
+    .cc-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 11px; border-radius:999px; font-size:11px; font-weight:700; cursor:pointer; border:1px solid rgba(34,211,238,0.45); background:rgba(34,211,238,0.14); color:#a5f3fc; font-family:ui-monospace,monospace; }
+    .cc-btn.off { border-color:var(--border); background:#0f172a; color:var(--muted); }
+    .lang-meta { margin-top:10px; padding:11px 13px; border-radius:11px; background:#070d1d; border:1px solid var(--border); font-size:12px; }
+    .lang-meta-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
+    .lang-script { color:#e2e8f0; line-height:1.5; margin:0; font-size:13px; }
     .stage-box { background:#020617; border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:360px; }
     .stage-box video, .stage-box img { max-width:100%; max-height:480px; width:100%; display:block; }
     .strip { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-top:16px; }
@@ -613,18 +797,19 @@ export function buildPremierePortalHtml(portal) {
   <div class="wrap">
     <header class="top">
       <div>
-        <div class="eyebrow">FRAYMUS v4.1 · SOVEREIGN PREMIERE SCREENING ROOM · ${escapeHtml(portal.client_name)}</div>
+        <div class="eyebrow">FRAYMUS v4.8 · SOVEREIGN ${hasLocalized ? "MULTILINGUAL " : ""}PREMIERE SCREENING ROOM · ${escapeHtml(portal.client_name)}</div>
         <h1>${escapeHtml(portal.title)}</h1>
         <p class="sub">${escapeHtml(portal.brief || "")}</p>
         <div class="badges">
           <span class="pill pill-green">✓ ED25519 VERIFIED RELEASE</span>
+          ${hasLocalized ? `<span class="pill pill-green">🌐 ${localized.length} LANGUAGES READY</span>` : ""}
           <span class="pill pill-indigo">GlyphSmith ${escapeHtml(portal.fx_id)}</span>
           <span class="pill pill-amber">${escapeHtml(portal.files.length)} SHA-256 Sealed Files</span>
           <span class="pill" id="client-status-pill">Status: ${escapeHtml(portal.client_status)}</span>
         </div>
       </div>
       <div class="actions">
-        <a class="btn btn-primary" href="${escapeHtml(portal.release_zip_url)}" download>⬇ Download Full Release Kit .zip (${zipKb} KB)</a>
+        <a class="btn btn-primary" href="${escapeHtml(portal.release_zip_url)}" download>⬇ Download Full Release Kit .zip (${zipSizeLabel})</a>
         ${hasThreeJs ? `<a class="btn btn-cyan" href="${escapeHtml(portal.extra_assets.standalone_html_url)}" target="_blank" rel="noreferrer">◈ Open Interactive 3D Three.js Showcase ↗</a>` : ""}
         <a class="btn btn-ghost" href="${escapeHtml(portal.manifest_url)}" download>Verify Manifest JSON</a>
       </div>
@@ -633,27 +818,58 @@ export function buildPremierePortalHtml(portal) {
     <div class="grid-main">
       <section class="card">
         <h2>
-          <span>Multi-Platform Premiere Theater</span>
+          <span>${hasLocalized ? "Multilingual Global Premiere Theater" : "Multi-Platform Premiere Theater"}</span>
           <span style="font-size:11px;color:var(--muted);font-family:ui-monospace,monospace;">${escapeHtml(portal.id)}</span>
         </h2>
-        <div class="tabs">
-          <button class="tab active" type="button" data-view="yt">16:9 YouTube Master</button>
-          <button class="tab" type="button" data-view="reels">9:16 Shorts / Reels</button>
-          <button class="tab" type="button" data-view="sq">1:1 LinkedIn / X</button>
-          <button class="tab" type="button" data-view="thumb">1280×720 Thumbnail</button>
-        </div>
+        ${
+          hasLocalized
+            ? `<div class="lang-bar">
+                <div class="lang-pills" id="lang-pills">${langButtonsHtml}</div>
+                <button type="button" id="cc-toggle" class="cc-btn">CC ON · WebVTT</button>
+              </div>`
+            : `<div class="tabs">
+                <button class="tab active" type="button" data-view="yt">16:9 YouTube Master</button>
+                <button class="tab" type="button" data-view="reels">9:16 Shorts / Reels</button>
+                <button class="tab" type="button" data-view="sq">1:1 LinkedIn / X</button>
+                <button class="tab" type="button" data-view="thumb">1280×720 Thumbnail</button>
+              </div>`
+        }
         <div class="stage-box" id="stage-box">
-          <video id="main-video" src="${ytUrl}" poster="${thumbUrl}" controls playsinline></video>
+          <video id="main-video" src="${ytUrl}" poster="${thumbUrl}" controls playsinline crossorigin="anonymous">
+            ${defaultLoc?.vtt_url ? `<track id="main-track" kind="subtitles" srclang="${escapeHtml(defaultLoc.code)}" label="${escapeHtml(defaultLoc.name)}" src="${escapeHtml(defaultLoc.vtt_url)}" default />` : ""}
+          </video>
         </div>
 
+        ${
+          hasLocalized && defaultLoc
+            ? `<div class="lang-meta" id="lang-meta">
+                <div class="lang-meta-head">
+                  <div>
+                    <strong id="lang-meta-title">${escapeHtml(defaultLoc.flag)} · ${escapeHtml(defaultLoc.name)}</strong>
+                    <span id="lang-meta-tech" style="margin-left:8px;font-family:ui-monospace,monospace;font-size:11px;color:var(--muted);">${escapeHtml(defaultLoc.voice)} · ${escapeHtml(defaultLoc.translator)} · ${Number(defaultLoc.measured_lufs ?? -14).toFixed(1)} LUFS</span>
+                  </div>
+                  <div style="display:flex;gap:8px;">
+                    <a id="lang-dl-mp4" class="tab" href="${escapeHtml(defaultLoc.video_url)}" download style="text-decoration:none;color:var(--emerald);">⬇ MP4</a>
+                    ${defaultLoc.srt_url ? `<a id="lang-dl-srt" class="tab" href="${escapeHtml(defaultLoc.srt_url)}" download style="text-decoration:none;color:var(--cyan);">⬇ SRT</a>` : ""}
+                  </div>
+                </div>
+                <p class="lang-script" id="lang-meta-script">${escapeHtml(defaultLoc.translated_script || "")}</p>
+              </div>`
+            : ""
+        }
+
         <div class="strip">
-          <div class="mini">
-            <div class="lbl"><span>16:9 YouTube</span><a href="${ytUrl}" download style="color:var(--emerald)">MP4</a></div>
-            <video src="${ytUrl}" muted playsinline preload="metadata"></video>
-          </div>
-          ${reelsUrl ? `<div class="mini"><div class="lbl"><span>9:16 Reels</span><a href="${reelsUrl}" download style="color:var(--emerald)">MP4</a></div><video src="${reelsUrl}" muted playsinline preload="metadata"></video></div>` : ""}
-          ${sqUrl ? `<div class="mini"><div class="lbl"><span>1:1 Feed</span><a href="${sqUrl}" download style="color:var(--emerald)">MP4</a></div><video src="${sqUrl}" muted playsinline preload="metadata"></video></div>` : ""}
-          ${thumbUrl ? `<div class="mini"><div class="lbl"><span>Thumbnail</span><a href="${thumbUrl}" download style="color:var(--emerald)">IMG</a></div><img src="${thumbUrl}" alt="Thumbnail" /></div>` : ""}
+          ${
+            hasLocalized
+              ? langMiniCardsHtml
+              : `<div class="mini">
+                  <div class="lbl"><span>16:9 YouTube</span><a href="${ytUrl}" download style="color:var(--emerald)">MP4</a></div>
+                  <video src="${ytUrl}" muted playsinline preload="metadata"></video>
+                </div>
+                ${reelsUrl ? `<div class="mini"><div class="lbl"><span>9:16 Reels</span><a href="${reelsUrl}" download style="color:var(--emerald)">MP4</a></div><video src="${reelsUrl}" muted playsinline preload="metadata"></video></div>` : ""}
+                ${sqUrl ? `<div class="mini"><div class="lbl"><span>1:1 Feed</span><a href="${sqUrl}" download style="color:var(--emerald)">MP4</a></div><video src="${sqUrl}" muted playsinline preload="metadata"></video></div>` : ""}
+                ${thumbUrl ? `<div class="mini"><div class="lbl"><span>Thumbnail</span><a href="${thumbUrl}" download style="color:var(--emerald)">IMG</a></div><img src="${thumbUrl}" alt="Thumbnail" /></div>` : ""}`
+          }
         </div>
       </section>
 
@@ -720,7 +936,89 @@ export function buildPremierePortalHtml(portal) {
       sq: { type: "video", url: ${JSON.stringify(portal.social_pack?.linkedin_1x1_url || "")} },
       thumb: { type: "img", url: ${JSON.stringify(portal.social_pack?.thumbnail_url || "")} }
     };
+    const LOCALIZED = ${JSON.stringify(localized)};
+    const ORIG_SOURCE = {
+      code: "orig",
+      flag: "EN",
+      name: "Original Master",
+      voice: "Original Broadcast Mix",
+      translator: "source",
+      measured_lufs: -14,
+      video_url: ${JSON.stringify(portal.social_pack?.youtube_16x9_url || portal.master_video_url || "")},
+      srt_url: "",
+      vtt_url: "",
+      translated_script: ${JSON.stringify(portal.brief || "")}
+    };
+    let ccEnabled = true;
+
     const stageBox = document.getElementById("stage-box");
+    function applyCcMode(vid) {
+      if (!vid || !vid.textTracks) return;
+      for (let i = 0; i < vid.textTracks.length; i++) {
+        vid.textTracks[i].mode = ccEnabled ? "showing" : "hidden";
+      }
+    }
+
+    function switchLanguage(code) {
+      const target = code === "orig" ? ORIG_SOURCE : LOCALIZED.find((l) => l.code === code);
+      if (!target || !target.video_url) return;
+      document.querySelectorAll(".lang-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.lang === code);
+      });
+      const prevVid = stageBox.querySelector("video");
+      const prevTime = prevVid && Number.isFinite(prevVid.currentTime) ? prevVid.currentTime : 0;
+      const wasPlaying = prevVid && !prevVid.paused;
+      const trackHtml = target.vtt_url
+        ? '<track kind="subtitles" srclang="' + target.code + '" label="' + target.name + '" src="' + target.vtt_url + '" default />'
+        : "";
+      stageBox.innerHTML = '<video id="main-video" src="' + target.video_url + '" controls playsinline crossorigin="anonymous">' + trackHtml + '</video>';
+      const nextVid = stageBox.querySelector("video");
+      if (nextVid) {
+        nextVid.addEventListener("loadedmetadata", () => {
+          if (prevTime > 0 && prevTime < (nextVid.duration || 999)) {
+            try { nextVid.currentTime = prevTime; } catch {}
+          }
+          applyCcMode(nextVid);
+          if (wasPlaying) nextVid.play().catch(() => {});
+        }, { once: true });
+      }
+      const metaTitle = document.getElementById("lang-meta-title");
+      const metaTech = document.getElementById("lang-meta-tech");
+      const metaScript = document.getElementById("lang-meta-script");
+      const dlMp4 = document.getElementById("lang-dl-mp4");
+      const dlSrt = document.getElementById("lang-dl-srt");
+      if (metaTitle) metaTitle.textContent = target.flag + " · " + target.name;
+      if (metaTech) metaTech.textContent = target.voice + " · " + target.translator + " · " + Number(target.measured_lufs ?? -14).toFixed(1) + " LUFS";
+      if (metaScript) metaScript.textContent = target.translated_script || "";
+      if (dlMp4) dlMp4.href = target.video_url;
+      if (dlSrt) {
+        if (target.srt_url) { dlSrt.href = target.srt_url; dlSrt.style.display = "inline-flex"; }
+        else { dlSrt.style.display = "none"; }
+      }
+    }
+
+    document.querySelectorAll(".lang-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchLanguage(btn.dataset.lang));
+    });
+    document.querySelectorAll(".lang-mini").forEach((card) => {
+      card.style.cursor = "pointer";
+      card.addEventListener("click", (e) => {
+        if (e.target.tagName === "A") return;
+        switchLanguage(card.dataset.langCard);
+      });
+    });
+    const ccToggleBtn = document.getElementById("cc-toggle");
+    if (ccToggleBtn) {
+      const initialVid = document.getElementById("main-video");
+      if (initialVid) initialVid.addEventListener("loadedmetadata", () => applyCcMode(initialVid), { once: true });
+      ccToggleBtn.addEventListener("click", () => {
+        ccEnabled = !ccEnabled;
+        ccToggleBtn.classList.toggle("off", !ccEnabled);
+        ccToggleBtn.textContent = ccEnabled ? "CC ON · WebVTT" : "CC OFF";
+        applyCcMode(stageBox.querySelector("video"));
+      });
+    }
+
     document.querySelectorAll(".tabs .tab").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".tabs .tab").forEach((b) => b.classList.remove("active"));

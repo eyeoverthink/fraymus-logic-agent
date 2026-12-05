@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "4.7.0");
+    assert.equal(health.data.version, "4.8.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "4.7.0");
+    assert.equal(exp.data.version, "4.8.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1048,6 +1048,44 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(dubZipBytes[1], 0x4b); // K
     assert.equal(dubZipBytes[2], 0x03);
     assert.equal(dubZipBytes[3], 0x04);
+
+    // v4.8.0: Multilingual Premiere Screening Room (/premiere/:slug with In-Player Language Switcher & WebVTT Captions)
+    const mlPub = await apiJson(srv.baseUrl, "/api/media/premieres/publish", {
+      method: "POST",
+      body: {
+        dub_run_id: dubRun.data.run.id,
+        client_name: "Global E2E Audience",
+      },
+    });
+    assert.equal(mlPub.status, 201);
+    assert.equal(mlPub.data.portal.localized_releases.length, 2);
+    assert.ok(mlPub.data.portal.localized_releases.every((r) => r.vtt_url && r.vtt_url.endsWith(".vtt")));
+
+    const mlHtmlRes = await fetch(`${srv.baseUrl}${mlPub.data.portal.premiere_url}`);
+    assert.equal(mlHtmlRes.status, 200);
+    const mlHtml = await mlHtmlRes.text();
+    assert.ok(mlHtml.includes("Multilingual Global Premiere Theater"));
+    assert.ok(mlHtml.includes("CC ON · WebVTT"));
+    assert.ok(mlHtml.includes('data-lang="es"'));
+    assert.ok(mlHtml.includes('data-lang="fr"'));
+
+    const vttRes = await fetch(`${srv.baseUrl}${mlPub.data.portal.localized_releases[0].vtt_url}`);
+    assert.equal(vttRes.status, 200);
+    const vttText = await vttRes.text();
+    assert.ok(vttText.startsWith("WEBVTT"));
+
+    const mlVer = await apiJson(srv.baseUrl, `/api/media/premieres/${mlPub.data.portal.slug}/verify`, {
+      method: "POST",
+    });
+    assert.equal(mlVer.status, 200);
+    assert.equal(mlVer.data.ok, true);
+    assert.ok(mlVer.data.checked_count >= 6);
+
+    const mlDel = await apiJson(srv.baseUrl, `/api/media/premieres/${mlPub.data.portal.slug}`, {
+      method: "DELETE",
+    });
+    assert.equal(mlDel.status, 200);
+    assert.equal(mlDel.data.deleted, true);
 
     const dubDel = await apiJson(srv.baseUrl, `/api/media/dubbing/${dubRun.data.run.id}`, {
       method: "DELETE",
