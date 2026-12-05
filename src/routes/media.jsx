@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
   Box,
+  Calendar,
   CheckCircle2,
   Clapperboard,
   Cpu,
@@ -54,6 +55,7 @@ import VirtualSwitcherPanel from "@/components/media/VirtualSwitcherPanel";
 import GlobalDubbingPanel from "@/components/media/GlobalDubbingPanel";
 import ViralClipExtractorPanel from "@/components/media/ViralClipExtractorPanel";
 import PixelExplainerPanel from "@/components/media/PixelExplainerPanel";
+import ChannelBatchPanel from "@/components/media/ChannelBatchPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -366,7 +368,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v5.1
+              FORGE Pro Studio · v5.2
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -426,6 +428,9 @@ export default function MediaForgePage() {
           </TabsTrigger>
           <TabsTrigger value="pixel-explainer" className="text-xs gap-1.5 font-semibold">
             <Gamepad2 className="w-3.5 h-3.5 text-lime-500" /> 8-Bit Retro Explainer (v5.1)
+          </TabsTrigger>
+          <TabsTrigger value="channel-batch" className="text-xs gap-1.5 font-semibold">
+            <Calendar className="w-3.5 h-3.5 text-sky-500" /> Channel Batch Autopilot (v5.2)
           </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
@@ -502,6 +507,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: 8-BIT RETRO GAME EDUTAINMENT & LAST-FRAME CHAIN (v5.1.0) */}
         <TabsContent value="pixel-explainer" className="space-y-5">
           <PixelExplainerPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: FACELESS CHANNEL BATCH AUTOPILOT (v5.2.0) */}
+        <TabsContent value="channel-batch" className="space-y-5">
+          <ChannelBatchPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

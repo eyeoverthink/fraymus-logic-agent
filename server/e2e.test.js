@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "5.1.0");
+    assert.equal(health.data.version, "5.2.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "5.1.0");
+    assert.equal(exp.data.version, "5.2.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1200,6 +1200,47 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(pxDel.status, 200);
     assert.equal(pxDel.data.deleted, true);
+
+    // v5.2.0: 1-Click Faceless Channel Batch Factory & Content Calendar Autopilot
+    const cbCtx = await apiJson(srv.baseUrl, "/api/media/channel-batch/context");
+    assert.equal(cbCtx.status, 200);
+    assert.equal(cbCtx.data.cadences.length, 3);
+
+    const cbRun = await apiJson(srv.baseUrl, "/api/media/channel-batch/run", {
+      method: "POST",
+      body: {
+        channel_name: "E2E 8-Bit Science Lab",
+        idea_ids: ["idea-barcode-scanner", "idea-octopus-camo"],
+        cadence: "mwf-3",
+        duration_sec: 10,
+        aspect: "9:16",
+        offline_only: true,
+      },
+    });
+    assert.equal(cbRun.status, 201);
+    assert.equal(cbRun.data.batch.episodes.length, 2);
+    assert.ok(cbRun.data.batch.csv_url.endsWith("_UPLOAD_SCHEDULE.csv"));
+    assert.ok(cbRun.data.batch.zip_url.endsWith(".zip"));
+    assert.ok(cbRun.data.batch.fx_id);
+
+    const csvRes = await fetch(`${srv.baseUrl}${cbRun.data.batch.csv_url}`);
+    assert.equal(csvRes.status, 200);
+    const csvText = await csvRes.text();
+    assert.ok(csvText.includes("Publish_Date") && csvText.includes("Day 1") && csvText.includes("Day 2"));
+
+    const cbZipRes = await fetch(`${srv.baseUrl}${cbRun.data.batch.zip_url}`);
+    assert.equal(cbZipRes.status, 200);
+    const cbZipBytes = new Uint8Array(await cbZipRes.arrayBuffer());
+    assert.equal(cbZipBytes[0], 0x50);
+    assert.equal(cbZipBytes[1], 0x4b);
+    assert.equal(cbZipBytes[2], 0x03);
+    assert.equal(cbZipBytes[3], 0x04);
+
+    const cbDel = await apiJson(srv.baseUrl, `/api/media/channel-batch/${cbRun.data.batch.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(cbDel.status, 200);
+    assert.equal(cbDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

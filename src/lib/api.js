@@ -301,6 +301,12 @@ export const api = {
   deletePixelExplainerRun: (id) =>
     request(`/api/media/pixel-explainer/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.2.0 — 1-Click Faceless Channel Batch Factory & Content Calendar Autopilot
+  getChannelBatchContext: () => request("/api/media/channel-batch/context"),
+  runChannelBatch: (payload) => request("/api/media/channel-batch/run", { method: "POST", body: payload }),
+  deleteChannelBatch: (id) =>
+    request(`/api/media/channel-batch/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

@@ -63,6 +63,7 @@ import {
   deleteAutonomousFilmRun,
   deleteAudioMaster,
   deleteBroadcastRecording,
+  deleteChannelBatch,
   deleteCinemaSequence,
   deleteDigitalTwin,
   deleteGlobalDubRun,
@@ -90,6 +91,7 @@ import {
   generateTwinNeuralLoopCore,
   getAudioMasteringContext,
   getAutonomousFilmContext,
+  getChannelBatchContext,
   getCinemaStudioContext,
   getCreatorDna,
   getDistributionContext,
@@ -133,6 +135,7 @@ import {
   resetPhoneCamPose,
   runAutonomousFilmAgentCore,
   runBlindJudgeAuditCore,
+  runChannelBatchCore,
   runForgePitchArena,
   runFraymusBandSession,
   runReaEvidenceTeardown,
@@ -146,6 +149,7 @@ import {
   stampProvenanceGlyph,
   stylizeFaceToDigitalTwin,
   subscribeAutonomousFilmEvents,
+  subscribeChannelBatchEvents,
   subscribeCinemaEvents,
   subscribePhoneCamEvents,
   subscribeProjectProgress,
@@ -185,6 +189,7 @@ const MIME_TYPES = {
   ".srt": "text/plain; charset=utf-8",
   ".vtt": "text/vtt; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
   ".mp3": "audio/mpeg",
@@ -475,7 +480,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.1.0",
+          version: "5.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1542,6 +1547,39 @@ export function createAppServer({
         if (method === "DELETE" && pxDelMatch) {
           const id = decodeURIComponent(pxDelMatch[1]);
           return sendJson(res, 200, deletePixelExplainerRun(db, id));
+        }
+
+        // FRAYMUS v5.2.0 — 1-Click Faceless Channel Batch Factory & Content Calendar Autopilot
+        if (method === "GET" && pathname === "/api/media/channel-batch/context") {
+          return sendJson(res, 200, getChannelBatchContext(db));
+        }
+        if (method === "POST" && pathname === "/api/media/channel-batch/run") {
+          const body = await readJsonBody(req);
+          const out = await runChannelBatchCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const batchEvtMatch = pathname.match(/^\/api\/media\/channel-batch\/([^/]+)\/events$/);
+        if (method === "GET" && batchEvtMatch) {
+          const bId = decodeURIComponent(batchEvtMatch[1]);
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          });
+          res.write(`data: ${JSON.stringify({ stage: "connected", batch_id: bId })}\n\n`);
+          const unsub = subscribeChannelBatchEvents(bId, (evt) => {
+            try { res.write(`data: ${JSON.stringify(evt)}\n\n`); } catch { /* ignore */ }
+          });
+          const ka = setInterval(() => {
+            try { res.write(": ping\n\n"); } catch { /* ignore */ }
+          }, 15_000);
+          req.on("close", () => { clearInterval(ka); unsub(); });
+          return;
+        }
+        const batchDelMatch = pathname.match(/^\/api\/media\/channel-batch\/([^/]+)$/);
+        if (method === "DELETE" && batchDelMatch) {
+          const id = decodeURIComponent(batchDelMatch[1]);
+          return sendJson(res, 200, deleteChannelBatch(db, id));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);
