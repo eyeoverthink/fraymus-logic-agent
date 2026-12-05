@@ -63,11 +63,12 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
   const [captionStyle, setCaptionStyle] = useState("gold-karaoke");
   const [shotCount, setShotCount] = useState(6);
 
-  // v2.9.0 - v3.1.0 Broadcast Assembly Controls (Transitions, Soundtrack Engine, Real-Face Digital Twin PiP)
+  // v2.9.0 - v4.5.0 Broadcast Assembly Controls (Transitions, Soundtrack Engine, Digital Twin PiP & RTX Wan 2.2 Neural Motion)
   const [transition, setTransition] = useState("fade");
   const [musicSource, setMusicSource] = useState("ace-step");
   const [avatarPip, setAvatarPip] = useState("off");
   const [avatarRig, setAvatarRig] = useState("cyber-host");
+  const [avatarMotion, setAvatarMotion] = useState("wan22-neural");
   const [twins, setTwins] = useState([]);
 
   useEffect(() => {
@@ -309,10 +310,14 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
         avatar_pip: avatarPip,
         avatar_rig: isTwin ? "digital-twin" : avatarRig,
         avatar_twin_id: isTwin ? String(avatarRig).slice(5) : "",
+        avatar_motion: isTwin ? avatarMotion : "jaw-warp",
       });
       syncProjectInList(res.project);
+      if (isTwin && avatarMotion === "wan22-neural") {
+        api.listDigitalTwins().then((t) => setTwins(t.items || [])).catch(() => {});
+      }
       toast.success(
-        `Broadcast Master ready (${res.ebur128?.integrated_lufs ?? -14} LUFS · ${transition} cuts${avatarPip !== "off" ? ` + ${isTwin ? "Real-Face Twin" : avatarRig} PiP` : ""})`
+        `Broadcast Master ready (${res.ebur128?.integrated_lufs ?? -14} LUFS · ${transition} cuts${avatarPip !== "off" ? ` + ${isTwin ? (avatarMotion === "wan22-neural" ? "RTX Wan 2.2 Neural Twin" : "Real-Face Twin") : avatarRig} PiP` : ""})`
       );
     } catch (err) {
       toast.error(err?.message || "Master assembly failed");
@@ -555,8 +560,8 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
           </CardHeader>
 
           <CardContent className="space-y-5">
-            {/* v2.9.0 Broadcast Compositor Strip: Cinema Transitions, Soundtrack Engine & Lip-Synced Avatar PiP */}
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4 rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs">
+            {/* v2.9.0 - v4.5.0 Broadcast Compositor Strip: Cinema Transitions, Soundtrack, Digital Twin PiP & RTX Wan 2.2 Motion */}
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5 rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs">
               <div className="space-y-1">
                 <label className="text-[10px] font-mono uppercase text-muted-foreground">Shot Transition (xfade)</label>
                 <select
@@ -610,12 +615,24 @@ export default function ProVideoStudio({ capabilities, incomingBrief = null }) {
                 >
                   {twins.map((tw) => (
                     <option key={tw.id} value={`twin:${tw.id}`}>
-                      Real-Face Twin: {tw.name}
+                      {tw.neural_loop_url ? "⚡ " : ""}Twin: {tw.name}
                     </option>
                   ))}
                   <option value="cyber-host">EyeOverthink Cyber-Host</option>
                   <option value="holo-oracle">Chandra Holo-Oracle</option>
                   <option value="pixel-retro">LooseScrew Retro-8</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-mono uppercase text-muted-foreground">PiP Motion Engine (v4.5)</label>
+                <select
+                  value={avatarMotion}
+                  onChange={(e) => setAvatarMotion(e.target.value)}
+                  disabled={busy || avatarPip === "off" || !String(avatarRig || "").startsWith("twin:")}
+                  className="w-full h-8 rounded-md border border-input bg-card px-2 text-xs"
+                >
+                  <option value="wan22-neural">RTX Wan 2.2 Neural AI Video (Full Motion)</option>
+                  <option value="jaw-warp">30fps Syllable Lip-Sync Jaw-Warp (Instant)</option>
                 </select>
               </div>
             </div>

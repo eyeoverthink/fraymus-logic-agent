@@ -181,6 +181,8 @@ export const api = {
   listDigitalTwins: () => request("/api/media/avatar/twins"),
   saveDigitalTwin: (payload) => request("/api/media/avatar/twins", { method: "POST", body: payload }),
   deleteDigitalTwin: (id) => request(`/api/media/avatar/twins/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  generateTwinNeuralLoop: (id, payload = {}) =>
+    request(`/api/media/avatar/twins/${encodeURIComponent(id)}/neural-loop`, { method: "POST", body: payload }),
   stylizeDigitalTwin: (payload) => request("/api/media/avatar/stylize", { method: "POST", body: payload }),
   swapTwinBackdrop: (payload) => request("/api/media/avatar/backdrop", { method: "POST", body: payload }),
   uploadCustomAvatarVoice: (payload) => request("/api/media/avatar/voice-upload", { method: "POST", body: payload }),

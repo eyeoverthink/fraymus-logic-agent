@@ -80,6 +80,7 @@ import {
   generateLocationSheetCore,
   generateMultiAngleCoverageCore,
   generateOrthoFlatSheetCore,
+  generateTwinNeuralLoopCore,
   getAudioMasteringContext,
   getAutonomousFilmContext,
   getCinemaStudioContext,
@@ -460,7 +461,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "4.4.0",
+          version: "4.5.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1022,6 +1023,18 @@ export function createAppServer({
             landmarks: body?.landmarks || null,
           });
           return sendJson(res, 201, saved);
+        }
+        const twinNeuralLoopMatch = pathname.match(/^\/api\/media\/avatar\/twins\/([^/]+)\/neural-loop$/);
+        if (method === "POST" && twinNeuralLoopMatch) {
+          const twinId = decodeURIComponent(twinNeuralLoopMatch[1]);
+          const body = await readJsonBody(req);
+          const out = await generateTwinNeuralLoopCore(db, mediaDir, {
+            twin_id: twinId,
+            motion_prompt: body?.motion_prompt || "",
+            force_regenerate: Boolean(body?.force_regenerate),
+            offline_only: Boolean(body?.offline_only),
+          });
+          return sendJson(res, 201, out);
         }
         const twinDelMatch = pathname.match(/^\/api\/media\/avatar\/twins\/([^/]+)$/);
         if (method === "DELETE" && twinDelMatch) {
@@ -1614,6 +1627,7 @@ export function createAppServer({
             avatarRig: body?.avatar_rig || "cyber-host",
             avatarEmotion: body?.avatar_emotion || "neutral",
             avatarTwinId: body?.avatar_twin_id || "",
+            avatarMotion: body?.avatar_motion || "jaw-warp",
           });
           return sendJson(res, 200, result);
         }

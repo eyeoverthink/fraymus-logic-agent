@@ -1531,7 +1531,6 @@ export async function renderAvatarBroadcastMp4(
     ebur128,
   };
 }
-
 /**
  * TRUE LOCAL GPU NEURAL TALKING-HEAD DIGITAL TWIN (v3.0.0)
  * Feeds the user's ACTUAL face photo (or stylized digital twin) into local RTX 5070 Wan 2.2 TI2V 5B I2V,
@@ -1747,3 +1746,263 @@ export async function renderWan22TalkingTwinMp4(
     ebur128,
   };
 }
+
+/**
+ * Generates (and caches per Digital Twin in SQLite) a seamless 6-second forward+reverse boomerang
+ * neural talking-head loop using local RTX 5070 Wan 2.2 TI2V 5B!
+ * Reusable across all future Pro Video Studio circular PiP overlays with zero wait. (v4.5.0)
+ */
+export async function generateTwinNeuralLoopCore(
+  db,
+  mediaDir,
+  { twin_id = "", motion_prompt = "", force_regenerate = false, offline_only = false } = {}
+) {
+  fs.mkdirSync(mediaDir, { recursive: true });
+  const twins = listDigitalTwins(db, mediaDir);
+  const twin = (twin_id ? twins.find((t) => t.id === twin_id) : twins[0]) || null;
+  if (!twin) {
+    const err = new Error(`Digital Twin "${twin_id || "default"}" not found`);
+    err.status = 404;
+    throw err;
+  }
+
+  // Return cached loop instantaneously if already generated and still on disk
+  if (!force_regenerate && twin.neural_loop_url) {
+    const cachedPath = path.join(mediaDir, path.basename(twin.neural_loop_url));
+    if (fs.existsSync(cachedPath) && fs.statSync(cachedPath).size > 2000) {
+      return {
+        twin,
+        items: twins,
+        neural_loop_url: twin.neural_loop_url,
+        neural_loop_path: cachedPath,
+        provider: twin.neural_loop_provider || "cached",
+        cached: true,
+      };
+    }
+  }
+
+  const srcPath = twin.image_url ? path.join(mediaDir, path.basename(twin.image_url)) : "";
+  if (!srcPath || !fs.existsSync(srcPath)) {
+    const err = new Error("Digital Twin portrait image file is missing on disk");
+    err.status = 404;
+    throw err;
+  }
+
+  const stamp = crypto.randomBytes(4).toString("hex");
+  const lm = { ...DEFAULT_FACE_LANDMARKS, ...(twin.landmarks || {}) };
+  const prepImg = path.join(mediaDir, `twin_nloop_prep_${stamp}.png`);
+  const rawClip = path.join(mediaDir, `twin_nloop_raw_${stamp}.mp4`);
+  const finalFile = `twin_neural_loop_${twin.id}_${stamp}.mp4`;
+  const finalPath = path.join(mediaDir, finalFile);
+
+  // 1. Face-centered 640x640 square crop anchored on (faceCenterX, faceCenterY)
+  let iw = 768;
+  let ih = 960;
+  try {
+    const dimOut = execFileSync(
+      "ffprobe",
+      ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", srcPath],
+      { encoding: "utf8" }
+    ).trim();
+    const parts = dimOut.split(",").map(Number);
+    if (parts[0] > 0 && parts[1] > 0) {
+      iw = parts[0];
+      ih = parts[1];
+    }
+  } catch {
+    // keep default dims
+  }
+  const faceCx = Math.round((lm.faceCenterX ?? lm.mouthX ?? 0.535) * iw);
+  const faceCy = Math.round((lm.faceCenterY ?? 0.565) * ih);
+  const cropSpan = Math.round(Math.min(iw, ih) * 0.88);
+  const cropX = Math.max(0, Math.min(iw - cropSpan, Math.round(faceCx - cropSpan * 0.5)));
+  const cropY = Math.max(0, Math.min(ih - cropSpan, Math.round(faceCy - cropSpan * 0.5)));
+
+  execFileSync(
+    "ffmpeg",
+    [
+      "-y",
+      "-i",
+      srcPath,
+      "-vf",
+      `crop=${cropSpan}:${cropSpan}:${cropX}:${cropY},scale=640:640:flags=lanczos`,
+      "-frames:v",
+      "1",
+      prepImg,
+    ],
+    { stdio: "pipe", timeout: 20_000 }
+  );
+
+  let provider = "offline-animated-portrait";
+  const comfy =
+    !offline_only && process.env.NODE_ENV !== "test" && process.env.FRAYMUS_OFFLINE_MEDIA !== "1"
+      ? await probeComfyUI()
+      : { online: false, hasWan22: false };
+
+  try {
+    if (comfy.online && comfy.hasWan22) {
+      const prompt =
+        String(motion_prompt || "").trim() ||
+        "smooth animated talking-head portrait of the exact same man wearing a brown fedora hat, dark glasses, mustache and goatee, speaking warmly and naturally directly to camera, subtle realistic mouth movement and jaw articulation while talking, natural eye blinking behind glasses, gentle expressive head nods and breathing shoulders, locked studio camera, preserving exact stylized graphic-novel cel-shaded art style and warm golden bokeh background, sharp focus, 24fps";
+      await generateWan22Video({
+        prompt,
+        negativePrompt:
+          "morphed face, identity change, distorted mouth, extra teeth, blurry, melting skin, camera pan, zoom out, watermark, text, glitch, artifacts",
+        startImagePath: prepImg,
+        width: 640,
+        height: 640,
+        length: 73,
+        fps: 24,
+        steps: 20,
+        cfg: 5.0,
+        outPath: rawClip,
+      });
+      provider = "comfyui-wan22-ti2v-5b";
+    } else {
+      // Deterministic offline animated motion loop for unit/E2E tests or GPU-offline machines
+      execFileSync(
+        "ffmpeg",
+        [
+          "-y",
+          "-loop",
+          "1",
+          "-t",
+          "2",
+          "-i",
+          prepImg,
+          "-vf",
+          "scale=680:680,crop=640:640:'20+sin(t*3)*8':'20+cos(t*2.4)*6',fps=24,format=yuv420p",
+          "-c:v",
+          "libx264",
+          "-preset",
+          "veryfast",
+          "-crf",
+          "20",
+          "-pix_fmt",
+          "yuv420p",
+          rawClip,
+        ],
+        { stdio: "pipe", timeout: 25_000 }
+      );
+    }
+
+    // 2. Build seamless forward + reverse boomerang MP4 (zero jump cuts when looped over long videos!)
+    execFileSync(
+      "ffmpeg",
+      [
+        "-y",
+        "-i",
+        rawClip,
+        "-filter_complex",
+        "[0:v]split=2[f][r0];[r0]reverse,trim=start_frame=1,setpts=PTS-STARTPTS[r];[f][r]concat=n=2:v=1:a=0,fps=30,format=yuv420p[out]",
+        "-map",
+        "[out]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        finalPath,
+      ],
+      { stdio: "pipe", timeout: 60_000 }
+    );
+  } finally {
+    for (const tmp of [prepImg, rawClip]) {
+      try {
+        if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  const neuralLoopUrl = `/api/media-files/${finalFile}`;
+  const updatedTwin = {
+    ...twin,
+    neural_loop_url: neuralLoopUrl,
+    neural_loop_provider: provider,
+    neural_loop_updated_at: new Date().toISOString(),
+  };
+  const nextList = twins.map((t) => (t.id === twin.id ? updatedTwin : t));
+  if (db?.setSettings) {
+    db.setSettings({ digital_twins_json: JSON.stringify(nextList) });
+  }
+
+  if (db?.createBusEvent) {
+    db.createBusEvent({
+      event_type: "studio.twin.neural_loop_ready",
+      chain_run_id: "",
+      source_system: "forge",
+      severity: "success",
+      payload_summary: `Cached seamless neural talking loop for "${twin.name}" (${provider}) -> ${neuralLoopUrl}.`,
+    });
+  }
+
+  return {
+    twin: updatedTwin,
+    items: nextList,
+    neural_loop_url: neuralLoopUrl,
+    neural_loop_path: finalPath,
+    provider,
+    cached: false,
+  };
+}
+
+/**
+ * Generates 1-frame anti-aliased circular alpha mask + glowing broadcast ring PNGs (~30ms)
+ * for pure-RGBA FFmpeg `alphamerge` PiP compositing (zero green screen, zero halo!). (v4.5.0)
+ */
+export function buildCircularAlphaPipAssets(mediaDir, { size = 240, accentRgb = [0, 243, 255] } = {}) {
+  fs.mkdirSync(mediaDir, { recursive: true });
+  const s = Math.max(120, Math.min(480, Math.round(size / 2) * 2));
+  const c = (s / 2).toFixed(1);
+  const r = s * 0.465;
+  const stamp = crypto.randomBytes(3).toString("hex");
+  const maskPath = path.join(mediaDir, `pip_alpha_mask_${stamp}.png`);
+  const ringPath = path.join(mediaDir, `pip_alpha_ring_${stamp}.png`);
+  const [ar, ag, ab] = accentRgb;
+
+  // 1. Smooth anti-aliased circular grayscale alpha mask
+  execFileSync(
+    "ffmpeg",
+    [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      `color=c=black:s=${s}x${s}:d=0.1`,
+      "-vf",
+      `format=gray,geq=lum='clip(255*(${(r - 1.5).toFixed(1)}-hypot(X-${c},Y-${c}))/1.8,0,255)'`,
+      "-frames:v",
+      "1",
+      maskPath,
+    ],
+    { stdio: "pipe", timeout: 15_000 }
+  );
+
+  // 2. Crisp dark obsidian outer hairline + glowing cyan inner studio ring (RGBA)
+  execFileSync(
+    "ffmpeg",
+    [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      `color=c=black@0.0:s=${s}x${s}:d=0.1`,
+      "-vf",
+      `format=rgba,geq=r='if(gt(hypot(X-${c},Y-${c}),${(r - 4.6).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.4).toFixed(1)}),${ar},7)':g='if(gt(hypot(X-${c},Y-${c}),${(r - 4.6).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.4).toFixed(1)}),${ag},11)':b='if(gt(hypot(X-${c},Y-${c}),${(r - 4.6).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.4).toFixed(1)}),${ab},20)':a='if(gt(hypot(X-${c},Y-${c}),${(r - 5.0).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r + 0.8).toFixed(1)}),255,0)'`,
+      "-frames:v",
+      "1",
+      ringPath,
+    ],
+    { stdio: "pipe", timeout: 15_000 }
+  );
+
+  return { size: s, maskPath, ringPath };
+}
+
