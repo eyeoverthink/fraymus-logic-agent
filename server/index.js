@@ -461,7 +461,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "4.5.0",
+          version: "4.6.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1030,6 +1030,7 @@ export function createAppServer({
           const body = await readJsonBody(req);
           const out = await generateTwinNeuralLoopCore(db, mediaDir, {
             twin_id: twinId,
+            state: body?.state || "talking",
             motion_prompt: body?.motion_prompt || "",
             force_regenerate: Boolean(body?.force_regenerate),
             offline_only: Boolean(body?.offline_only),

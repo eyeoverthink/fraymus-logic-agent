@@ -38,6 +38,7 @@ export default function AutonomousFilmAgentPanel() {
   const [finishId, setFinishId] = useState("35mm-kodak-halation");
   const [verticalMode, setVerticalMode] = useState("blur-frame");
   const [fastMode, setFastMode] = useState(true);
+  const [includeNeuralTwinPip, setIncludeNeuralTwinPip] = useState(true);
   const [requireApproval, setRequireApproval] = useState(true);
   const [clientName, setClientName] = useState("ORRIN Aerospace Client");
 
@@ -125,6 +126,7 @@ export default function AutonomousFilmAgentPanel() {
         finish_id: finishId,
         vertical_mode: verticalMode,
         fast_mode: fastMode,
+        include_neural_twin_pip: includeNeuralTwinPip,
         require_approval: requireApproval,
       });
       setActiveRun(res.run);
@@ -435,6 +437,15 @@ export default function AutonomousFilmAgentPanel() {
                   className="rounded border-slate-600"
                 />
                 Fast Iteration Mode (480p / Blender Direct)
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeNeuralTwinPip}
+                  onChange={(e) => setIncludeNeuralTwinPip(e.target.checked)}
+                  className="rounded border-slate-600"
+                />
+                Burn RTX Neural Twin Corner PiP (v4.6)
               </label>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input

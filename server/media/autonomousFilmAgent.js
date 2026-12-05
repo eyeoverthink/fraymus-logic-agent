@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
+import { overlayNeuralTwinPipOnVideoCore } from "./avatarEngine.js";
 import { auditPartsSpec, buildBlenderByPartsCore, PARTS_PRESETS } from "./blenderByParts.js";
 import { probeBlender } from "./blenderStudio.js";
 import {
@@ -148,6 +149,7 @@ export async function runAutonomousFilmAgentCore(
     finish_id = "35mm-kodak-halation",
     vertical_mode = "blur-frame",
     fast_mode = true,
+    include_neural_twin_pip = false,
     require_approval = false,
     offline_only = false,
   } = {}
@@ -346,6 +348,24 @@ export async function runAutonomousFilmAgentCore(
       `Mastered ${cut.sequence.master_meta?.resolution} · ${cut.sequence.master_meta?.duration_sec}s · ${cut.sequence.master_meta?.integrated_lufs} LUFS · Ed25519 ${verifyReport?.ok ? "VERIFIED" : "SEALED"}.`,
       sTime
     );
+  }
+
+  // Optional v4.6.0: Burn cached RTX Wan 2.2 Neural Moving Digital Twin in pure-alpha circular corner PiP!
+  if (include_neural_twin_pip && masterVideoUrl) {
+    try {
+      const pipOut = await overlayNeuralTwinPipOnVideoCore(db, mediaDir, {
+        source_video_url: masterVideoUrl,
+        position: "bottom-right",
+        offline_only,
+      });
+      masterVideoUrl = pipOut.video_url;
+      extraAssets = {
+        ...extraAssets,
+        neural_twin_pip: { twin_id: pipOut.twin_id, twin_name: pipOut.twin_name, provider: pipOut.provider },
+      };
+    } catch {
+      // Keep run proceeding cleanly even if no twin photo exists in ephemeral DB
+    }
   }
 
   // ------------------------------------------------------------------ STAGE 5: 1-Click Social Multi-Export Pack

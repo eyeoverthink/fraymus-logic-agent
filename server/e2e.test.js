@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "4.5.0");
+    assert.equal(health.data.version, "4.6.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "4.5.0");
+    assert.equal(exp.data.version, "4.6.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -996,6 +996,28 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(nLoop2.status, 201);
     assert.equal(nLoop2.data.cached, true);
     assert.equal(nLoop2.data.neural_loop_url, nLoop1.data.neural_loop_url);
+
+    // v4.6.0: Dual-State Idle/Blink Loop + Switcher Neural Twin Auto-Routing
+    const nIdle = await apiJson(srv.baseUrl, `/api/media/avatar/twins/${twinSave.data.twin.id}/neural-loop`, {
+      method: "POST",
+      body: { state: "idle", offline_only: true },
+    });
+    assert.equal(nIdle.status, 201);
+    assert.equal(nIdle.data.state, "idle");
+    assert.ok(nIdle.data.neural_idle_url.endsWith(".mp4"));
+
+    const nBoth = await apiJson(srv.baseUrl, `/api/media/avatar/twins/${twinSave.data.twin.id}/neural-loop`, {
+      method: "POST",
+      body: { state: "both", offline_only: true },
+    });
+    assert.equal(nBoth.status, 201);
+    assert.equal(nBoth.data.cached, true);
+    assert.equal(nBoth.data.neural_loop_url, nLoop1.data.neural_loop_url);
+    assert.equal(nBoth.data.neural_idle_url, nIdle.data.neural_idle_url);
+
+    const swCtx2 = await apiJson(srv.baseUrl, "/api/media/switcher/context");
+    assert.equal(swCtx2.status, 200);
+    assert.equal(swCtx2.data.neural_twin_loop_url, nLoop1.data.neural_loop_url);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

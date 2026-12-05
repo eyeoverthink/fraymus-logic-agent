@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { listDigitalTwins } from "./avatarEngine.js";
 import { runFraymusBandSession } from "./fraymusBand.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { listAvailableBackdropVideos } from "./showrunnerStudio.js";
@@ -166,11 +167,15 @@ export function deleteBroadcastRecording(db, id) {
 export function getVirtualSwitcherContext(db, mediaDir) {
   const videos = listAvailableBackdropVideos(mediaDir);
   const audio = listAvailableAudioFiles(mediaDir);
+  const twins = listDigitalTwins(db, mediaDir);
+  const neuralTwin = twins.find((t) => t.neural_loop_url) || null;
   return {
     layouts: SWITCHER_LAYOUTS,
     default_cues: DEFAULT_SWITCHER_CUES,
     available_videos: videos,
     available_audio: audio,
+    neural_twin_loop_url: neuralTwin?.neural_loop_url || "",
+    neural_twin_name: neuralTwin?.name || "",
     recordings: listBroadcastRecordings(db),
   };
 }

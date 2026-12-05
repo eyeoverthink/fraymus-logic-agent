@@ -1748,15 +1748,91 @@ export async function renderWan22TalkingTwinMp4(
 }
 
 /**
- * Generates (and caches per Digital Twin in SQLite) a seamless 6-second forward+reverse boomerang
- * neural talking-head loop using local RTX 5070 Wan 2.2 TI2V 5B!
- * Reusable across all future Pro Video Studio circular PiP overlays with zero wait. (v4.5.0)
+ * Compiles word-level speech timings ([{ word, start, end }]) into contiguous speaking spans
+ * and an FFmpeg `enable` expression so a Dual-State Neural Twin switches cleanly between
+ * Active Talking (speech spans) and Calm Idle/Blink (pauses, intro, outro)! (v4.6.0)
+ */
+export function buildSpeechActivityExpression(
+  timings = [],
+  { padSec = 0.12, bridgeGapSec = 0.28, durationSec = 0 } = {}
+) {
+  const raw = (Array.isArray(timings) ? timings : [])
+    .map((w) => ({
+      start: Math.max(0, (Number(w?.start) || 0) - padSec),
+      end: Math.max(0.05, (Number(w?.end) || 0) + padSec),
+    }))
+    .filter((s) => s.end > s.start)
+    .sort((a, b) => a.start - b.start);
+
+  const merged = [];
+  for (const s of raw) {
+    const prev = merged[merged.length - 1];
+    if (prev && s.start <= prev.end + bridgeGapSec) {
+      prev.end = Math.max(prev.end, s.end);
+    } else {
+      merged.push({ ...s });
+    }
+  }
+
+  // Cap to max 24 spans for crisp FFmpeg expression size
+  const spans = merged.slice(0, 24).map((s) => ({
+    start: Number(s.start.toFixed(2)),
+    end: Number(s.end.toFixed(2)),
+  }));
+  const speakingSec = Number(spans.reduce((acc, s) => acc + (s.end - s.start), 0).toFixed(2));
+  const totalSec = Math.max(speakingSec, Number(durationSec) || 0);
+  const idleSec = Number(Math.max(0, totalSec - speakingSec).toFixed(2));
+  const expr =
+    spans.length > 0
+      ? spans.map((s) => `between(t,${s.start.toFixed(2)},${s.end.toFixed(2)})`).join("+")
+      : "gte(t,0)";
+
+  return { spans, span_count: spans.length, speaking_sec: speakingSec, idle_sec: idleSec, expr };
+}
+
+/**
+ * Generates (and caches per Digital Twin in SQLite) seamless 6-second forward+reverse boomerang
+ * neural motion loops using local RTX 5070 Wan 2.2 TI2V 5B!
+ * Supports state: "talking" (active speech), "idle" (closed-mouth calm blink/listening), or "both"! (v4.5.0 - v4.6.0)
  */
 export async function generateTwinNeuralLoopCore(
   db,
   mediaDir,
-  { twin_id = "", motion_prompt = "", force_regenerate = false, offline_only = false } = {}
+  { twin_id = "", state = "talking", motion_prompt = "", force_regenerate = false, offline_only = false } = {}
 ) {
+  if (state === "both") {
+    const talkingRes = await generateTwinNeuralLoopCore(db, mediaDir, {
+      twin_id,
+      state: "talking",
+      motion_prompt,
+      force_regenerate,
+      offline_only,
+    });
+    const idleRes = await generateTwinNeuralLoopCore(db, mediaDir, {
+      twin_id: talkingRes.twin.id,
+      state: "idle",
+      motion_prompt: "",
+      force_regenerate,
+      offline_only,
+    });
+    return {
+      twin: idleRes.twin,
+      items: idleRes.items,
+      state: "both",
+      neural_loop_url: talkingRes.neural_loop_url,
+      neural_loop_path: talkingRes.neural_loop_path,
+      neural_idle_url: idleRes.neural_idle_url,
+      neural_idle_path: idleRes.neural_idle_path,
+      provider: talkingRes.provider,
+      cached: Boolean(talkingRes.cached && idleRes.cached),
+    };
+  }
+
+  const isIdle = state === "idle";
+  const urlField = isIdle ? "neural_idle_url" : "neural_loop_url";
+  const provField = isIdle ? "neural_idle_provider" : "neural_loop_provider";
+  const tsField = isIdle ? "neural_idle_updated_at" : "neural_loop_updated_at";
+
   fs.mkdirSync(mediaDir, { recursive: true });
   const twins = listDigitalTwins(db, mediaDir);
   const twin = (twin_id ? twins.find((t) => t.id === twin_id) : twins[0]) || null;
@@ -1767,15 +1843,18 @@ export async function generateTwinNeuralLoopCore(
   }
 
   // Return cached loop instantaneously if already generated and still on disk
-  if (!force_regenerate && twin.neural_loop_url) {
-    const cachedPath = path.join(mediaDir, path.basename(twin.neural_loop_url));
+  if (!force_regenerate && twin[urlField]) {
+    const cachedPath = path.join(mediaDir, path.basename(twin[urlField]));
     if (fs.existsSync(cachedPath) && fs.statSync(cachedPath).size > 2000) {
       return {
         twin,
         items: twins,
-        neural_loop_url: twin.neural_loop_url,
-        neural_loop_path: cachedPath,
-        provider: twin.neural_loop_provider || "cached",
+        state: isIdle ? "idle" : "talking",
+        neural_loop_url: twin.neural_loop_url || "",
+        neural_idle_url: twin.neural_idle_url || "",
+        [urlField]: twin[urlField],
+        [isIdle ? "neural_idle_path" : "neural_loop_path"]: cachedPath,
+        provider: twin[provField] || "cached",
         cached: true,
       };
     }
@@ -1792,7 +1871,7 @@ export async function generateTwinNeuralLoopCore(
   const lm = { ...DEFAULT_FACE_LANDMARKS, ...(twin.landmarks || {}) };
   const prepImg = path.join(mediaDir, `twin_nloop_prep_${stamp}.png`);
   const rawClip = path.join(mediaDir, `twin_nloop_raw_${stamp}.mp4`);
-  const finalFile = `twin_neural_loop_${twin.id}_${stamp}.mp4`;
+  const finalFile = `twin_neural_${isIdle ? "idle" : "loop"}_${twin.id}_${stamp}.mp4`;
   const finalPath = path.join(mediaDir, finalFile);
 
   // 1. Face-centered 640x640 square crop anchored on (faceCenterX, faceCenterY)
@@ -1833,7 +1912,7 @@ export async function generateTwinNeuralLoopCore(
     { stdio: "pipe", timeout: 20_000 }
   );
 
-  let provider = "offline-animated-portrait";
+  let provider = isIdle ? "offline-idle-portrait" : "offline-animated-portrait";
   const comfy =
     !offline_only && process.env.NODE_ENV !== "test" && process.env.FRAYMUS_OFFLINE_MEDIA !== "1"
       ? await probeComfyUI()
@@ -1841,13 +1920,15 @@ export async function generateTwinNeuralLoopCore(
 
   try {
     if (comfy.online && comfy.hasWan22) {
-      const prompt =
-        String(motion_prompt || "").trim() ||
-        "smooth animated talking-head portrait of the exact same man wearing a brown fedora hat, dark glasses, mustache and goatee, speaking warmly and naturally directly to camera, subtle realistic mouth movement and jaw articulation while talking, natural eye blinking behind glasses, gentle expressive head nods and breathing shoulders, locked studio camera, preserving exact stylized graphic-novel cel-shaded art style and warm golden bokeh background, sharp focus, 24fps";
+      const defaultPrompt = isIdle
+        ? "calm listening portrait of the exact same man wearing a brown fedora hat, dark glasses, mustache and goatee, mouth gently closed in a relaxed confident expression, natural subtle eye blinking behind glasses, slow gentle breathing shoulders and tiny attentive head micro-nods, locked studio camera, preserving exact stylized graphic-novel cel-shaded art style and warm golden bokeh background, sharp focus, 24fps"
+        : "smooth animated talking-head portrait of the exact same man wearing a brown fedora hat, dark glasses, mustache and goatee, speaking warmly and naturally directly to camera, subtle realistic mouth movement and jaw articulation while talking, natural eye blinking behind glasses, gentle expressive head nods and breathing shoulders, locked studio camera, preserving exact stylized graphic-novel cel-shaded art style and warm golden bokeh background, sharp focus, 24fps";
+      const prompt = String(motion_prompt || "").trim() || defaultPrompt;
       await generateWan22Video({
         prompt,
-        negativePrompt:
-          "morphed face, identity change, distorted mouth, extra teeth, blurry, melting skin, camera pan, zoom out, watermark, text, glitch, artifacts",
+        negativePrompt: isIdle
+          ? "open mouth, talking, shouting, morphed face, identity change, blurry, melting skin, camera pan, zoom out, watermark, text, glitch"
+          : "morphed face, identity change, distorted mouth, extra teeth, blurry, melting skin, camera pan, zoom out, watermark, text, glitch, artifacts",
         startImagePath: prepImg,
         width: 640,
         height: 640,
@@ -1860,6 +1941,9 @@ export async function generateTwinNeuralLoopCore(
       provider = "comfyui-wan22-ti2v-5b";
     } else {
       // Deterministic offline animated motion loop for unit/E2E tests or GPU-offline machines
+      const cropExpr = isIdle
+        ? "scale=660:660,crop=640:640:'10+sin(t*1.4)*3':'10+cos(t*1.2)*2',fps=24,format=yuv420p"
+        : "scale=680:680,crop=640:640:'20+sin(t*3)*8':'20+cos(t*2.4)*6',fps=24,format=yuv420p";
       execFileSync(
         "ffmpeg",
         [
@@ -1871,7 +1955,7 @@ export async function generateTwinNeuralLoopCore(
           "-i",
           prepImg,
           "-vf",
-          "scale=680:680,crop=640:640:'20+sin(t*3)*8':'20+cos(t*2.4)*6',fps=24,format=yuv420p",
+          cropExpr,
           "-c:v",
           "libx264",
           "-preset",
@@ -1921,12 +2005,12 @@ export async function generateTwinNeuralLoopCore(
     }
   }
 
-  const neuralLoopUrl = `/api/media-files/${finalFile}`;
+  const loopUrl = `/api/media-files/${finalFile}`;
   const updatedTwin = {
     ...twin,
-    neural_loop_url: neuralLoopUrl,
-    neural_loop_provider: provider,
-    neural_loop_updated_at: new Date().toISOString(),
+    [urlField]: loopUrl,
+    [provField]: provider,
+    [tsField]: new Date().toISOString(),
   };
   const nextList = twins.map((t) => (t.id === twin.id ? updatedTwin : t));
   if (db?.setSettings) {
@@ -1939,33 +2023,41 @@ export async function generateTwinNeuralLoopCore(
       chain_run_id: "",
       source_system: "forge",
       severity: "success",
-      payload_summary: `Cached seamless neural talking loop for "${twin.name}" (${provider}) -> ${neuralLoopUrl}.`,
+      payload_summary: `Cached seamless neural ${isIdle ? "idle/blink" : "talking"} loop for "${twin.name}" (${provider}) -> ${loopUrl}.`,
     });
   }
 
   return {
     twin: updatedTwin,
     items: nextList,
-    neural_loop_url: neuralLoopUrl,
-    neural_loop_path: finalPath,
+    state: isIdle ? "idle" : "talking",
+    neural_loop_url: updatedTwin.neural_loop_url || "",
+    neural_idle_url: updatedTwin.neural_idle_url || "",
+    [urlField]: loopUrl,
+    [isIdle ? "neural_idle_path" : "neural_loop_path"]: finalPath,
     provider,
     cached: false,
   };
 }
 
 /**
- * Generates 1-frame anti-aliased circular alpha mask + glowing broadcast ring PNGs (~30ms)
- * for pure-RGBA FFmpeg `alphamerge` PiP compositing (zero green screen, zero halo!). (v4.5.0)
+ * Generates 1-frame anti-aliased circular alpha mask + Idle (cyan) & Speaking (gold halo) broadcast ring PNGs (~40ms)
+ * for pure-RGBA FFmpeg `alphamerge` PiP compositing (zero green screen, zero halo!). (v4.5.0 - v4.6.0)
  */
-export function buildCircularAlphaPipAssets(mediaDir, { size = 240, accentRgb = [0, 243, 255] } = {}) {
+export function buildCircularAlphaPipAssets(
+  mediaDir,
+  { size = 240, accentRgb = [0, 243, 255], activeRgb = [255, 184, 0] } = {}
+) {
   fs.mkdirSync(mediaDir, { recursive: true });
   const s = Math.max(120, Math.min(480, Math.round(size / 2) * 2));
   const c = (s / 2).toFixed(1);
-  const r = s * 0.465;
+  const r = s * 0.455;
   const stamp = crypto.randomBytes(3).toString("hex");
   const maskPath = path.join(mediaDir, `pip_alpha_mask_${stamp}.png`);
   const ringPath = path.join(mediaDir, `pip_alpha_ring_${stamp}.png`);
+  const activeRingPath = path.join(mediaDir, `pip_alpha_active_${stamp}.png`);
   const [ar, ag, ab] = accentRgb;
+  const [sr, sg, sb] = activeRgb;
 
   // 1. Smooth anti-aliased circular grayscale alpha mask
   execFileSync(
@@ -1985,7 +2077,7 @@ export function buildCircularAlphaPipAssets(mediaDir, { size = 240, accentRgb = 
     { stdio: "pipe", timeout: 15_000 }
   );
 
-  // 2. Crisp dark obsidian outer hairline + glowing cyan inner studio ring (RGBA)
+  // 2. Calm Idle/Listening Ring: crisp dark obsidian outer hairline + cyan inner studio ring (RGBA)
   execFileSync(
     "ffmpeg",
     [
@@ -1995,7 +2087,7 @@ export function buildCircularAlphaPipAssets(mediaDir, { size = 240, accentRgb = 
       "-i",
       `color=c=black@0.0:s=${s}x${s}:d=0.1`,
       "-vf",
-      `format=rgba,geq=r='if(gt(hypot(X-${c},Y-${c}),${(r - 4.6).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.4).toFixed(1)}),${ar},7)':g='if(gt(hypot(X-${c},Y-${c}),${(r - 4.6).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.4).toFixed(1)}),${ag},11)':b='if(gt(hypot(X-${c},Y-${c}),${(r - 4.6).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.4).toFixed(1)}),${ab},20)':a='if(gt(hypot(X-${c},Y-${c}),${(r - 5.0).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r + 0.8).toFixed(1)}),255,0)'`,
+      `format=rgba,geq=r='if(gt(hypot(X-${c},Y-${c}),${(r - 4.4).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.2).toFixed(1)}),${ar},7)':g='if(gt(hypot(X-${c},Y-${c}),${(r - 4.4).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.2).toFixed(1)}),${ag},11)':b='if(gt(hypot(X-${c},Y-${c}),${(r - 4.4).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 1.2).toFixed(1)}),${ab},20)':a='if(gt(hypot(X-${c},Y-${c}),${(r - 4.8).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r + 0.8).toFixed(1)}),255,0)'`,
       "-frames:v",
       "1",
       ringPath,
@@ -2003,6 +2095,124 @@ export function buildCircularAlphaPipAssets(mediaDir, { size = 240, accentRgb = 
     { stdio: "pipe", timeout: 15_000 }
   );
 
-  return { size: s, maskPath, ringPath };
+  // 3. Active Speaking Halo Ring: luminous gold/amber rim + soft outer glow aura (RGBA, toggled on speech!)
+  execFileSync(
+    "ffmpeg",
+    [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      `color=c=black@0.0:s=${s}x${s}:d=0.1`,
+      "-vf",
+      `format=rgba,geq=r='${sr}':g='${sg}':b='${sb}':a='if(gt(hypot(X-${c},Y-${c}),${(r - 5.2).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r - 0.6).toFixed(1)}),255,if(gt(hypot(X-${c},Y-${c}),${(r - 0.6).toFixed(1)})*lte(hypot(X-${c},Y-${c}),${(r + 5.5).toFixed(1)}),clip(185*(1-(hypot(X-${c},Y-${c})-${(r - 0.6).toFixed(1)})/6.1),0,185),0))'`,
+      "-frames:v",
+      "1",
+      activeRingPath,
+    ],
+    { stdio: "pipe", timeout: 15_000 }
+  );
+
+  return { size: s, maskPath, ringPath, activeRingPath };
+}
+
+/**
+ * Composites a cached RTX Wan 2.2 Neural Moving Digital Twin in a pure-RGBA circular corner PiP
+ * directly onto ANY mastered MP4 (used by Autonomous Film Director v4.6!).
+ */
+export async function overlayNeuralTwinPipOnVideoCore(
+  db,
+  mediaDir,
+  { source_video_url = "", twin_id = "", position = "bottom-right", offline_only = false } = {}
+) {
+  const srcFile = source_video_url ? path.basename(String(source_video_url)) : "";
+  const srcPath = srcFile ? path.join(mediaDir, srcFile) : "";
+  if (!srcPath || !fs.existsSync(srcPath)) {
+    throw new Error("Source video not found for Neural Twin PiP overlay");
+  }
+  const nRes = await generateTwinNeuralLoopCore(db, mediaDir, { twin_id, state: "talking", offline_only });
+  const loopPath = nRes.neural_loop_path;
+  const vProbe = ffprobeVideo(srcPath);
+  const vDur = Math.max(1, Number(vProbe?.format?.duration) || 4);
+  const vStream = (vProbe?.streams || []).find((s) => s.codec_type === "video") || {};
+  const outW = Number(vStream.width) || 1280;
+  const outH = Number(vStream.height) || 720;
+  const nProbe = ffprobeVideo(loopPath);
+  const nDur = Math.max(0.5, Number(nProbe?.format?.duration) || 4);
+  const loops = Math.min(25, Math.ceil(vDur / nDur));
+
+  const pipSize = Math.max(160, Math.min(240, Math.round(Math.min(outW, outH) * 0.28)));
+  const assets = buildCircularAlphaPipAssets(mediaDir, { size: pipSize });
+  const stamp = crypto.randomBytes(4).toString("hex");
+  const outFile = `neural_pip_${stamp}.mp4`;
+  const outPath = path.join(mediaDir, outFile);
+  const padX = Math.round(outW * 0.035);
+  const padY = Math.round(outH * 0.045);
+  const ovX = position === "bottom-left" ? `${padX}` : `main_w-overlay_w-${padX}`;
+  const ovY = `main_h-overlay_h-${padY}`;
+
+  try {
+    execFileSync(
+      "ffmpeg",
+      [
+        "-y",
+        "-i",
+        srcPath,
+        "-stream_loop",
+        String(loops),
+        "-i",
+        loopPath,
+        "-loop",
+        "1",
+        "-t",
+        vDur.toFixed(2),
+        "-i",
+        assets.maskPath,
+        "-loop",
+        "1",
+        "-t",
+        vDur.toFixed(2),
+        "-i",
+        assets.ringPath,
+        "-filter_complex",
+        `[1:v]fps=30,scale=${assets.size}:${assets.size}:force_original_aspect_ratio=increase,crop=${assets.size}:${assets.size},format=rgba[sq];[2:v]format=gray[m];[sq][m]alphamerge[cut];[cut][3:v]overlay=0:0:shortest=1[pip];[0:v][pip]overlay=${ovX}:${ovY}:shortest=1,format=yuv420p[out]`,
+        "-map",
+        "[out]",
+        "-map",
+        "0:a?",
+        "-t",
+        vDur.toFixed(2),
+        "-c:v",
+        "libx264",
+        "-preset",
+        "fast",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "copy",
+        "-movflags",
+        "+faststart",
+        outPath,
+      ],
+      { stdio: "pipe", timeout: 90_000 }
+    );
+  } finally {
+    for (const tmp of [assets.maskPath, assets.ringPath, assets.activeRingPath]) {
+      try {
+        if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  return {
+    video_url: `/api/media-files/${outFile}`,
+    twin_id: nRes.twin.id,
+    twin_name: nRes.twin.name,
+    provider: nRes.provider,
+  };
 }
 

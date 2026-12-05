@@ -128,9 +128,13 @@ export default function VirtualSwitcherPanel() {
       setCtx(data);
       const vids = data.available_videos || [];
       if (vids.length > 0) {
-        // Pick up to 4 distinct videos (preferring mastered cinema, 16:9 social, twin/episode, broll)
-        const picks = [0, 1, 2, 3].map((i) => vids[i % vids.length]?.url || "");
-        setCamUrls(picks);
+        // Auto-route cached RTX Wan 2.2 Neural Moving Digital Twin straight to CAM 2 (Host PiP Camera!)
+        const cam1 = vids.find((v) => !v.filename.startsWith("twin_neural_"))?.url || vids[0]?.url || "";
+        const cam2 = data.neural_twin_loop_url || vids[1 % vids.length]?.url || cam1;
+        const rest = vids.filter((v) => v.url !== cam1 && v.url !== cam2);
+        const cam3 = rest[0]?.url || vids[2 % vids.length]?.url || cam1;
+        const cam4 = rest[1]?.url || vids[3 % vids.length]?.url || cam2;
+        setCamUrls([cam1, cam2, cam3, cam4]);
       }
       const bestAudio =
         (data.available_audio || []).find((a) => a.filename.includes("_master_stereo")) ||

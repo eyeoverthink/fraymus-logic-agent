@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v4.5.0`)
+# FRAYMUS Logic Agent (`v4.6.0`)
 
-[![Release: v4.5.0](https://img.shields.io/badge/release-v4.5.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v4.6.0](https://img.shields.io/badge/release-v4.6.0-f59e0b.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -11,10 +11,11 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 ---
 
-## What Makes FRAYMUS `v4.5.0` Different
+## What Makes FRAYMUS `v4.6.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Speech-Reactive Dual-State RTX Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo, `v4.6.0`)** | Generates & caches **two seamless RTX `Wan 2.2 TI2V 5B` states (`⚡⚡ Dual`)** per Digital Twin — **Active Talking** + **Calm Closed-Mouth Idle/Blink** — compiles exact voiceover word timings into FFmpeg `between(t,s,e)` speech spans so your twin **talks with a luminous gold speaking halo ring while you speak and shifts to calm blinking in a cyan ring during pauses**, PLUS auto-routes your moving neural twin to **`CAM 2`** in Live Virtual Switcher and adds 1-click **Neural Twin PiP** to Autonomous Film Director! |
 | **Local RTX `Wan 2.2 TI2V 5B` Neural Moving Digital Twin Corner PiP (`v4.5.0`)** | Generates a **cached 6s forward+reverse seamless boomerang neural talking-head loop** (`640×640`, real AI blinking behind glasses, expressive head nods, natural mouth & jaw articulation) directly on your local **RTX 5070 ComfyUI (`wan2.2_ti2v_5B_fp16`)**, caches it per Digital Twin for instant zero-wait reuse (`⚡`), and composites it into Pro Video Studio Master MP4s via **1-frame pure-RGBA FFmpeg `alphamerge` + studio ring** (zero green screen, zero halo, zero jump cuts)! |
 | **Pixel-Locked Stylized Moving Digital Twin & Zero-Halo Corner PiP (`v4.4.0`)** | Projects facial landmarks directly from source image pixel coordinates across any aspect ratio or zoom, animates the lower lip/chin/goatee with a **16-strip cosine-feathered continuous jaw mesh warp** + **anatomically curved lip-parting cavity**, adds organic head sway/nod, breathing zoom & eyewear glint sweep, centers portraits cleanly inside circular corner PiP badges, and eliminates green fringe with post-clip ring strokes + FFmpeg **`despill=type=green`**! |
 | **Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio (`v4.3.0`)** | OBS-free local television Control Room with **Dual `PVW` (Green Tally) / `PGM` (Red ON AIR) Monitors**, **4-Camera Multiview Tally Deck**, **5 Broadcast Layouts** (`Full Program`, `Host PiP`, `50/50 Split`, `2×2 Quad Multiview`, `Keynote OTS Box`), live `CUT PVW → PGM`, multi-cue Switching Rundown, real FFmpeg-burned **`LIVE STUDIO` Bug + Network Watermark + Lower-Third Chyron + Smooth Scrolling Bottom Ticker**, **`-14 LUFS` EBU R128 Program MP4**, **GlyphSmith Ed25519 Seal**, and downloadable **Switching EDL JSON**! |
@@ -67,7 +68,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Local RTX `Wan 2.2 TI2V 5B` Neural Moving Digital Twin Corner PiP (`v4.5.0`)
+### 1. Speech-Reactive Dual-State RTX Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo, `v4.6.0`)
+
+#### Pro Video Studio Master (`1280×720 @ 30fps · -14.5 LUFS`) with `⚡⚡ Dual` Speech-Reactive RTX `Wan 2.2` Twin & Luminous Gold Speaking Halo Ring
+![Speech-Reactive Dual-State RTX Neural Twin with Gold Speaking Halo v4.6.0](docs/screenshots/59-speech-reactive-dual-state-twin-halo-v46.png)
+
+---
+
+### 2. Local RTX `Wan 2.2 TI2V 5B` Neural Moving Digital Twin Corner PiP (`v4.5.0`)
 
 #### Pro Video Studio Master (`1280×720 @ 30fps · -14.5 LUFS`) with Cached `⚡ RTX Wan 2.2 Neural AI Video` Pure-Alpha Circular Corner PiP
 ![RTX Wan 2.2 Neural Moving Digital Twin Corner PiP v4.5.0](docs/screenshots/57-wan22-neural-twin-pip-v45.png)
@@ -258,8 +266,8 @@ node scripts/dev.js
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`4.5.0`), active provider, and SVA-Gate `fx_id` |
-| `POST /api/media/avatar/twins/:id/neural-loop` | Generate & cache a seamless 6s boomerang `RTX Wan 2.2 TI2V 5B` neural talking-head loop for instant pure-alpha circular PiP reuse |
+| `GET /api/health` | Runtime health, version (`4.6.0`), active provider, and SVA-Gate `fx_id` |
+| `POST /api/media/avatar/twins/:id/neural-loop` | Generate & cache seamless 6s boomerang `RTX Wan 2.2 TI2V 5B` loops (`state: "talking" \| "idle" \| "both"`) for speech-reactive dual-state PiP & Switcher `CAM 2` |
 | `GET /api/media/switcher/context` | Load 5 broadcast layouts, 4 default cues, Media Vault cameras/audio & saved broadcast recordings |
 | `POST /api/media/switcher/record` | Switch & record a multi-cue `1280×720` `30fps` Broadcast Program MP4 with chyrons, LIVE bug, ticker, `-14 LUFS` audio & EDL JSON |
 | `DELETE /api/media/switcher/recordings/:id` | Delete a recorded Multi-Cam Broadcast Program |

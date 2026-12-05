@@ -18,6 +18,7 @@ import {
 } from "./comfyClient.js";
 import {
   buildCircularAlphaPipAssets,
+  buildSpeechActivityExpression,
   generateTwinNeuralLoopCore,
   listDigitalTwins,
   renderAvatarPipClip,
@@ -515,7 +516,7 @@ export async function assembleStudioProjectCore(
     avatarRig = "cyber-host",
     avatarEmotion = "neutral",
     avatarTwinId = "",
-    avatarMotion = "jaw-warp", // "jaw-warp" | "wan22-neural"
+    avatarMotion = "jaw-warp", // "jaw-warp" | "wan22-neural" | "wan22-reactive"
   }
 ) {
   const validTransition = VIDEO_TRANSITIONS.some((t) => t.id === transition) ? transition : "fade";
@@ -737,8 +738,11 @@ export async function assembleStudioProjectCore(
   // 5b. Optional Lip-Synced Animated Avatar / Real-Face Digital Twin Picture-in-Picture (PiP) Badge
   let pipClipPath = "";
   let neuralLoopPath = "";
+  let neuralIdlePath = "";
   let neuralLoopCount = 0;
+  let neuralIdleLoopCount = 0;
   let neuralPipAssets = null;
+  let speechActivity = null;
   let activePipMotion = "jaw-warp";
   const usePip = avatarPip === "bottom-right" || avatarPip === "bottom-left";
   let pipTwin = null;
@@ -749,21 +753,41 @@ export async function assembleStudioProjectCore(
     }
     const pipSize = Math.max(190, Math.min(270, Math.round(Math.min(geom.outW, geom.outH) * 0.28)));
 
-    if (avatarMotion === "wan22-neural" && pipTwin) {
+    if ((avatarMotion === "wan22-neural" || avatarMotion === "wan22-reactive") && pipTwin) {
+      const wantDual = avatarMotion === "wan22-reactive";
       emitProjectProgress(project.id, {
         stage: "avatar_pip",
         percent: 86,
-        message: pipTwin.neural_loop_url
+        message: wantDual
+          ? `Compositing Speech-Reactive Dual-State RTX Wan 2.2 Twin PiP (${pipTwin.name} · Talking + Idle/Blink + Speaking Halo)...`
+          : pipTwin.neural_loop_url
           ? `Loading cached RTX Wan 2.2 Neural Moving Twin PiP (${pipTwin.name})...`
           : `Generating RTX Wan 2.2 Neural Talking Loop for ${pipTwin.name} (cached for instant reuse)...`,
       });
-      const nRes = await generateTwinNeuralLoopCore(db, mediaDir, { twin_id: pipTwin.id });
+      const nRes = await generateTwinNeuralLoopCore(db, mediaDir, {
+        twin_id: pipTwin.id,
+        state: wantDual ? "both" : "talking",
+      });
       neuralLoopPath = nRes.neural_loop_path;
       const nProbe = ffprobeVideo(neuralLoopPath);
       const nDur = Number(nProbe?.format?.duration) || 4.0;
       neuralLoopCount = Math.min(25, Math.ceil(totalDur / Math.max(0.5, nDur)));
-      neuralPipAssets = buildCircularAlphaPipAssets(mediaDir, { size: pipSize, accentRgb: [0, 243, 255] });
-      activePipMotion = `wan22-neural (${nRes.provider})`;
+
+      if (wantDual && nRes.neural_idle_path && fs.existsSync(nRes.neural_idle_path)) {
+        neuralIdlePath = nRes.neural_idle_path;
+        const iProbe = ffprobeVideo(neuralIdlePath);
+        const iDur = Number(iProbe?.format?.duration) || 4.0;
+        neuralIdleLoopCount = Math.min(25, Math.ceil(totalDur / Math.max(0.5, iDur)));
+        speechActivity = buildSpeechActivityExpression(vo.timings, { durationSec: totalDur });
+        activePipMotion = `wan22-reactive (${nRes.provider} · ${speechActivity.span_count} spans)`;
+      } else {
+        activePipMotion = `wan22-neural (${nRes.provider})`;
+      }
+      neuralPipAssets = buildCircularAlphaPipAssets(mediaDir, {
+        size: pipSize,
+        accentRgb: [0, 243, 255],
+        activeRgb: [255, 184, 0],
+      });
     } else {
       const effectivePipRig = pipTwin ? "digital-twin" : avatarRig;
       emitProjectProgress(project.id, {
@@ -802,12 +826,35 @@ export async function assembleStudioProjectCore(
   const hasMusic = Boolean(musicPath && fs.existsSync(musicPath));
   const musicIdx = hasMusic ? nextIdx++ : -1;
   const hasNeuralPip = Boolean(neuralLoopPath && neuralPipAssets && fs.existsSync(neuralLoopPath));
+  const hasDualReactive = Boolean(hasNeuralPip && neuralIdlePath && fs.existsSync(neuralIdlePath) && speechActivity);
   const pipIdx = !hasNeuralPip && pipClipPath && fs.existsSync(pipClipPath) ? nextIdx++ : -1;
   const neuralVidIdx = hasNeuralPip ? nextIdx++ : -1;
+  const neuralIdleIdx = hasDualReactive ? nextIdx++ : -1;
   const neuralMaskIdx = hasNeuralPip ? nextIdx++ : -1;
   const neuralRingIdx = hasNeuralPip ? nextIdx++ : -1;
+  const neuralActiveRingIdx = hasDualReactive ? nextIdx++ : -1;
 
-  if (hasNeuralPip) {
+  if (hasDualReactive) {
+    const padX = Math.round(geom.outW * 0.04);
+    const padY = Math.round(geom.outH * (project.aspect === "9:16" ? 0.22 : 0.05));
+    const ovX = avatarPip === "bottom-left" ? `${padX}` : `main_w-overlay_w-${padX}`;
+    const ovY = `main_h-overlay_h-${padY}`;
+    const s = neuralPipAssets.size;
+    const en = speechActivity.expr;
+    vFilters.push(
+      `[${neuralIdleIdx}:v]fps=30,scale=${s}:${s}:force_original_aspect_ratio=increase,crop=${s}:${s},format=rgba[npip_idle]`
+    );
+    vFilters.push(
+      `[${neuralVidIdx}:v]fps=30,scale=${s}:${s}:force_original_aspect_ratio=increase,crop=${s}:${s},format=rgba[npip_talk]`
+    );
+    vFilters.push(`[npip_idle][npip_talk]overlay=0:0:enable='${en}':shortest=1[npip_sq]`);
+    vFilters.push(`[${neuralMaskIdx}:v]format=gray[npip_m]`);
+    vFilters.push(`[npip_sq][npip_m]alphamerge[npip_cut]`);
+    vFilters.push(`[npip_cut][${neuralRingIdx}:v]overlay=0:0:shortest=1[npip_ringed]`);
+    vFilters.push(`[npip_ringed][${neuralActiveRingIdx}:v]overlay=0:0:enable='${en}':shortest=1[pip_rgba]`);
+    vFilters.push(`${prevV}[pip_rgba]overlay=${ovX}:${ovY}:shortest=1[vpip]`);
+    prevV = "[vpip]";
+  } else if (hasNeuralPip) {
     const padX = Math.round(geom.outW * 0.04);
     const padY = Math.round(geom.outH * (project.aspect === "9:16" ? 0.22 : 0.05));
     const ovX = avatarPip === "bottom-left" ? `${padX}` : `main_w-overlay_w-${padX}`;
@@ -871,6 +918,9 @@ export async function assembleStudioProjectCore(
             String(neuralLoopCount),
             "-i",
             neuralLoopPath,
+            ...(hasDualReactive
+              ? ["-stream_loop", String(neuralIdleLoopCount), "-i", neuralIdlePath]
+              : []),
             "-loop",
             "1",
             "-t",
@@ -883,6 +933,9 @@ export async function assembleStudioProjectCore(
             totalDur.toFixed(2),
             "-i",
             neuralPipAssets.ringPath,
+            ...(hasDualReactive
+              ? ["-loop", "1", "-t", totalDur.toFixed(2), "-i", neuralPipAssets.activeRingPath]
+              : []),
           ]
         : []),
       "-filter_complex",
@@ -919,6 +972,7 @@ export async function assembleStudioProjectCore(
     pipClipPath,
     neuralPipAssets?.maskPath,
     neuralPipAssets?.ringPath,
+    neuralPipAssets?.activeRingPath,
   ].filter(Boolean)) {
     try {
       fs.unlinkSync(tmp);
@@ -947,6 +1001,13 @@ export async function assembleStudioProjectCore(
       music_source: musicSource,
       transition: validTransition,
       avatar_pip: usePip ? `${avatarPip} (${avatarRig} · ${activePipMotion})` : "off",
+      speech_activity: speechActivity
+        ? {
+            span_count: speechActivity.span_count,
+            speaking_sec: speechActivity.speaking_sec,
+            idle_sec: speechActivity.idle_sec,
+          }
+        : null,
       sfx_cuts: shotCount,
       look_name: look.name,
       caption_style: project.caption_style,
