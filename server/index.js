@@ -51,7 +51,9 @@ import {
   CAMERA_MOTIONS,
   CAPTION_STYLES,
   CINEMA_LOOK_PRESETS,
+  cleanAndLockVoiceCore,
   compileProductionPlanCore,
+  compileRealismJsonSpecCore,
   compileTenBlockDirectorPrompt,
   composeHyperFramesPackage,
   convertBlenderToLiveActionCore,
@@ -72,7 +74,9 @@ import {
   deletePixelExplainerRun,
   deletePremierePortal,
   deleteReactionRender,
+  deleteRealismPersona,
   deleteViralClipPack,
+  deleteVoiceConsistencyRun,
   deleteWorldBibleSheet,
   detectMediaCapabilities,
   draftStudioProjectCore,
@@ -92,6 +96,7 @@ import {
   generateMultiAngleCoverageCore,
   generateOrthoFlatSheetCore,
   generateTwinNeuralLoopCore,
+  generateUgcRealismPersonaCore,
   getAudioMasteringContext,
   getAutonomousFilmContext,
   getChannelBatchContext,
@@ -105,6 +110,7 @@ import {
   getPixelExplainerContext,
   getPremierePortalBySlug,
   getReactionStudioContext,
+  getRealismLabContext,
   getShowrunnerContext,
   getViralClipsContext,
   getVirtualSwitcherContext,
@@ -486,7 +492,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.4.0",
+          version: "5.5.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1617,6 +1623,34 @@ export function createAppServer({
         if (method === "DELETE" && ctrDelMatch) {
           const id = decodeURIComponent(ctrDelMatch[1]);
           return sendJson(res, 200, deleteCtrAbPack(db, id));
+        }
+
+        // FRAYMUS v5.5.0 — AI Influencer Realism Lab, 24mm Phone-Cam Optical FX & 4-Stage Sovereign Voice Lock
+        if (method === "GET" && pathname === "/api/media/realism-lab/context") {
+          const out = await getRealismLabContext(db, mediaDir);
+          return sendJson(res, 200, out);
+        }
+        if (method === "POST" && pathname === "/api/media/realism-lab/compile") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { spec: compileRealismJsonSpecCore(body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/realism-lab/generate") {
+          const body = await readJsonBody(req);
+          const out = await generateUgcRealismPersonaCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const realPersDelMatch = pathname.match(/^\/api\/media\/realism-lab\/personas\/([^/]+)$/);
+        if (method === "DELETE" && realPersDelMatch) {
+          return sendJson(res, 200, deleteRealismPersona(db, decodeURIComponent(realPersDelMatch[1])));
+        }
+        if (method === "POST" && pathname === "/api/media/realism-lab/voice-lock") {
+          const body = await readJsonBody(req);
+          const out = await cleanAndLockVoiceCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const vlockDelMatch = pathname.match(/^\/api\/media\/realism-lab\/voice-lock\/([^/]+)$/);
+        if (method === "DELETE" && vlockDelMatch) {
+          return sendJson(res, 200, deleteVoiceConsistencyRun(db, decodeURIComponent(vlockDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

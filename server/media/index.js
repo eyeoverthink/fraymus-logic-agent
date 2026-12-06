@@ -35,6 +35,7 @@ export * from "./pixelExplainerStudio.js";
 export * from "./channelBatchFactory.js";
 export * from "./splitScreenReactionStudio.js";
 export * from "./thumbnailCtrLab.js";
+export * from "./influencerRealismLab.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

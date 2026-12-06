@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "5.4.0");
+    assert.equal(health.data.version, "5.5.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "5.4.0");
+    assert.equal(exp.data.version, "5.5.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1306,6 +1306,49 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(ctrDel.status, 200);
     assert.equal(ctrDel.data.deleted, true);
+
+    // v5.5.0: AI Influencer Realism Lab, 24mm Phone-Cam Optical FX & 4-Stage Voice Consistency Lock
+    const realCtx = await apiJson(srv.baseUrl, "/api/media/realism-lab/context");
+    assert.equal(realCtx.status, 200);
+    assert.equal(realCtx.data.ambience_presets.length, 5);
+
+    const realGen = await apiJson(srv.baseUrl, "/api/media/realism-lab/generate", {
+      method: "POST",
+      body: {
+        intake: { gender: "Woman", age: "Early 20s", ethnicity: "Latin American", unique_trait: "Freckles", location: "Bedroom" },
+        apply_phone_cam_fx: true,
+        offline_only: true,
+      },
+    });
+    assert.equal(realGen.status, 201);
+    assert.ok(realGen.data.persona.spec.positive_prompt.includes("melanin clustering"));
+    assert.ok(!/\bfreckles\b/i.test(realGen.data.persona.spec.positive_prompt));
+    assert.ok(realGen.data.persona.final_image_url.endsWith("_phone24mm.png"));
+    assert.ok(realGen.data.persona.zip_url.endsWith(".zip"));
+
+    const realZipRes = await fetch(`${srv.baseUrl}${realGen.data.persona.zip_url}`);
+    assert.equal(realZipRes.status, 200);
+    const realZipBytes = new Uint8Array(await realZipRes.arrayBuffer());
+    assert.equal(realZipBytes[0], 0x50);
+    assert.equal(realZipBytes[1], 0x4b);
+
+    const vLock = await apiJson(srv.baseUrl, "/api/media/realism-lab/voice-lock", {
+      method: "POST",
+      body: {
+        source_video_url: brollRes.data.broll.video_url,
+        speech_mix_pct: 85,
+        ambience_preset: "cafe",
+        offline_only: true,
+      },
+    });
+    assert.equal(vLock.status, 201);
+    assert.ok(vLock.data.run.video_url.endsWith("_voice_locked.mp4"));
+    assert.equal(vLock.data.run.speech_mix_pct, 85);
+
+    const realPersDel = await apiJson(srv.baseUrl, `/api/media/realism-lab/personas/${realGen.data.persona.id}`, { method: "DELETE" });
+    assert.equal(realPersDel.data.deleted, true);
+    const vlDel = await apiJson(srv.baseUrl, `/api/media/realism-lab/voice-lock/${vLock.data.run.id}`, { method: "DELETE" });
+    assert.equal(vlDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

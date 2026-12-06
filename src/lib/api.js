@@ -319,6 +319,16 @@ export const api = {
   deleteCtrAbPack: (id) =>
     request(`/api/media/ctr-lab/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.5.0 — AI Influencer Realism Lab, 24mm Phone-Cam Optical FX & 4-Stage Voice Consistency Lock
+  getRealismLabContext: () => request("/api/media/realism-lab/context"),
+  compileRealismSpec: (payload) => request("/api/media/realism-lab/compile", { method: "POST", body: payload }),
+  generateUgcRealismPersona: (payload) => request("/api/media/realism-lab/generate", { method: "POST", body: payload }),
+  deleteRealismPersona: (id) =>
+    request(`/api/media/realism-lab/personas/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runVoiceConsistencyLock: (payload) => request("/api/media/realism-lab/voice-lock", { method: "POST", body: payload }),
+  deleteVoiceConsistencyRun: (id) =>
+    request(`/api/media/realism-lab/voice-lock/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
