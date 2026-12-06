@@ -69,7 +69,9 @@ import {
   deleteBroadcastRecording,
   deleteChannelBatch,
   deleteCinemaSequence,
+  compileAdBlueprintCore,
   compileMusicVideoBlueprintCore,
+  deleteAdMultiplierPack,
   deleteCloneDirectorRun,
   deleteCtrAbPack,
   deleteMusicVideoRun,
@@ -102,6 +104,7 @@ import {
   generateOrthoFlatSheetCore,
   generateTwinNeuralLoopCore,
   generateUgcRealismPersonaCore,
+  getAdMultiplierContext,
   getAudioMasteringContext,
   getAutonomousFilmContext,
   getChannelBatchContext,
@@ -133,6 +136,7 @@ import {
   MOTION_MODES,
   probeBlender,
   probeComfyUI,
+  produceAdMultiplierPackCore,
   produceCloneTimelinePackCore,
   produceDialogueEpisodeCore,
   produceMusicVideoPackCore,
@@ -501,7 +505,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.7.0",
+          version: "5.8.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1700,6 +1704,24 @@ export function createAppServer({
         const mvDelMatch = pathname.match(/^\/api\/media\/music-video\/([^/]+)$/);
         if (method === "DELETE" && mvDelMatch) {
           return sendJson(res, 200, deleteMusicVideoRun(db, decodeURIComponent(mvDelMatch[1])));
+        }
+
+        // FRAYMUS v5.8.0 — Sovereign Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory
+        if (method === "GET" && pathname === "/api/media/ad-multiplier/context") {
+          return sendJson(res, 200, getAdMultiplierContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/ad-multiplier/blueprint") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { blueprint: compileAdBlueprintCore(body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/ad-multiplier/produce") {
+          const body = await readJsonBody(req);
+          const out = await produceAdMultiplierPackCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const adDelMatch = pathname.match(/^\/api\/media\/ad-multiplier\/([^/]+)$/);
+        if (method === "DELETE" && adDelMatch) {
+          return sendJson(res, 200, deleteAdMultiplierPack(db, decodeURIComponent(adDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

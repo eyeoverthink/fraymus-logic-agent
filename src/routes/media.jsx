@@ -19,6 +19,7 @@ import {
   Layers,
   Loader2,
   Music2,
+  Package,
   Play,
   Radio,
   Rocket,
@@ -65,6 +66,7 @@ import ThumbnailCtrLabPanel from "@/components/media/ThumbnailCtrLabPanel";
 import InfluencerRealismPanel from "@/components/media/InfluencerRealismPanel";
 import AvatarCloneDirectorPanel from "@/components/media/AvatarCloneDirectorPanel";
 import MusicVideoDirectorPanel from "@/components/media/MusicVideoDirectorPanel";
+import AdMultiplierPanel from "@/components/media/AdMultiplierPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -377,7 +379,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v5.7
+              FORGE Pro Studio · v5.8
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -455,6 +457,9 @@ export default function MediaForgePage() {
           </TabsTrigger>
           <TabsTrigger value="music-video" className="text-xs gap-1.5 font-semibold">
             <Disc3 className="w-3.5 h-3.5 text-rose-500" /> AI Music Video Director (v5.7)
+          </TabsTrigger>
+          <TabsTrigger value="ad-multiplier" className="text-xs gap-1.5 font-semibold">
+            <Package className="w-3.5 h-3.5 text-emerald-500" /> Ad Studio &amp; Multiplier (v5.8)
           </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
@@ -561,6 +566,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SOVEREIGN AI MUSIC VIDEO DIRECTOR (v5.7.0) */}
         <TabsContent value="music-video" className="space-y-5">
           <MusicVideoDirectorPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: SOVEREIGN AD STUDIO & MULTIPLIER (v5.8.0) */}
+        <TabsContent value="ad-multiplier" className="space-y-5">
+          <AdMultiplierPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

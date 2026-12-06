@@ -344,6 +344,13 @@ export const api = {
   deleteMusicVideoRun: (id) =>
     request(`/api/media/music-video/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.8.0 — Sovereign Cinematic Ad Studio, Label Authority & Ad Multiplier
+  getAdMultiplierContext: () => request("/api/media/ad-multiplier/context"),
+  compileAdBlueprint: (payload) => request("/api/media/ad-multiplier/blueprint", { method: "POST", body: payload }),
+  produceAdMultiplierPack: (payload) => request("/api/media/ad-multiplier/produce", { method: "POST", body: payload }),
+  deleteAdMultiplierPack: (id) =>
+    request(`/api/media/ad-multiplier/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

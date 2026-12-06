@@ -38,6 +38,7 @@ export * from "./thumbnailCtrLab.js";
 export * from "./influencerRealismLab.js";
 export * from "./avatarCloneDirector.js";
 export * from "./musicVideoDirector.js";
+export * from "./adMultiplierStudio.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.
