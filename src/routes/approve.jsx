@@ -4,14 +4,18 @@ import {
   AlertTriangle,
   ArrowRight,
   Brain,
+  Check,
   CheckCircle2,
   Fingerprint,
+  GitBranch,
   Loader2,
+  MessageSquarePlus,
   ShieldCheck,
   SkipForward,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -47,6 +51,13 @@ export default function ApproveQueuePage() {
   const [submitting, setSubmitting] = useState(null);
   const [decidingMediaId, setDecidingMediaId] = useState(null);
   const [recentPremiere, setRecentPremiere] = useState(null);
+  const [annotationsByRun, setAnnotationsByRun] = useState({});
+  const [annText, setAnnText] = useState("");
+  const [annSection, setAnnSection] = useState("output");
+  const [annSeverity, setAnnSeverity] = useState("note");
+  const [savingAnn, setSavingAnn] = useState(false);
+  const [showDagWaves, setShowDagWaves] = useState(false);
+  const [dagByRun, setDagByRun] = useState({});
   const touchStartX = useRef(null);
 
   const loadQueue = useCallback(async () => {
@@ -110,6 +121,87 @@ export default function ApproveQueuePage() {
       })
       .catch(() => {});
   }, [current, ledgerByRun]);
+
+  useEffect(() => {
+    if (!current?.id) return;
+    if (!annotationsByRun[current.id]) {
+      api
+        .listRunAnnotations(current.id)
+        .then((res) => {
+          setAnnotationsByRun((prev) => ({ ...prev, [current.id]: res.items || [] }));
+        })
+        .catch(() => {});
+    }
+    if (!dagByRun[current.id]) {
+      const pipelineTasks = [
+        { id: "architect", title: "Stage 1 · Architect", lane: "core", deps: [], estimated_ms: 900 },
+        { id: "algorithm", title: "Stage 2 · Algorithm", lane: "core", deps: ["architect"], estimated_ms: 1100 },
+        { id: "counsel", title: "Stage 2.5 · Counsel", lane: "parallel", deps: ["architect"], estimated_ms: 850 },
+        { id: "critic", title: "Stage 3 · Critic", lane: "audit", deps: ["algorithm", "counsel"], estimated_ms: 950 },
+        { id: "integrator", title: "Stage 4 · Integrator", lane: "sign", deps: ["critic"], estimated_ms: 650 },
+      ];
+      api
+        .compileTaskDag({ tasks: pipelineTasks, max_concurrency: 4 })
+        .then((res) => {
+          if (res?.ok) setDagByRun((prev) => ({ ...prev, [current.id]: res }));
+        })
+        .catch(() => {});
+    }
+  }, [current?.id, annotationsByRun, dagByRun]);
+
+  async function handleAddAnnotation(e) {
+    e.preventDefault();
+    if (!current?.id || !annText.trim() || savingAnn) return;
+    setSavingAnn(true);
+    try {
+      const res = await api.addRunAnnotation(current.id, {
+        section: annSection,
+        severity: annSeverity,
+        comment: annText.trim(),
+      });
+      if (res?.annotation) {
+        setAnnotationsByRun((prev) => ({
+          ...prev,
+          [current.id]: [res.annotation, ...(prev[current.id] || [])],
+        }));
+        setAnnText("");
+        toast.success("Annotation pinned to run");
+      }
+    } catch (err) {
+      toast.error(err?.message || "Could not add annotation");
+    } finally {
+      setSavingAnn(false);
+    }
+  }
+
+  async function handleResolveAnnotation(ann) {
+    if (!current?.id) return;
+    const nextStatus = ann.status === "resolved" ? "open" : "resolved";
+    try {
+      const res = await api.updateRunAnnotation(current.id, ann.id, { status: nextStatus });
+      if (res?.annotation) {
+        setAnnotationsByRun((prev) => ({
+          ...prev,
+          [current.id]: (prev[current.id] || []).map((a) => (a.id === ann.id ? res.annotation : a)),
+        }));
+      }
+    } catch (err) {
+      toast.error(err?.message || "Could not update annotation");
+    }
+  }
+
+  async function handleDeleteAnnotation(annId) {
+    if (!current?.id) return;
+    try {
+      await api.deleteRunAnnotation(current.id, annId);
+      setAnnotationsByRun((prev) => ({
+        ...prev,
+        [current.id]: (prev[current.id] || []).filter((a) => a.id !== annId),
+      }));
+    } catch (err) {
+      toast.error(err?.message || "Could not delete annotation");
+    }
+  }
 
   const handleDecision = useCallback(
     async (verdict) => {
@@ -492,6 +584,121 @@ export default function ApproveQueuePage() {
                 </div>
               </div>
             )}
+
+            {/* Inline Plan Annotations (Plannotator) & Parallel Wave Preview */}
+            <div className="rounded-lg border border-border bg-card/60 p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1.5">
+                  <MessageSquarePlus className="w-3.5 h-3.5" />
+                  Inline Plan Annotations ({(annotationsByRun[current.id] || []).length})
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowDagWaves((v) => !v)}
+                  className="h-7 text-[11px] gap-1"
+                >
+                  <GitBranch className="w-3 h-3" />
+                  {showDagWaves ? "Hide Parallel Waves" : `Parallel Waves (${dagByRun[current.id]?.wave_count || 4})`}
+                </Button>
+              </div>
+
+              {showDagWaves && dagByRun[current.id] && (
+                <div className="rounded-md border border-border/80 bg-secondary/40 p-2.5 space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+                    <span>DAG Critical Path: {dagByRun[current.id].critical_path_ms}ms</span>
+                    <span>Speedup: {dagByRun[current.id].speedup_factor}x</span>
+                  </div>
+                  <div className="grid gap-1">
+                    {(dagByRun[current.id].waves || []).map((w) => (
+                      <div key={w.wave_index} className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="secondary" className="font-mono text-[10px]">W{w.wave_index}</Badge>
+                        {w.tasks.map((t) => (
+                          <Badge key={t.id} variant="outline" className="font-mono text-[10px]">
+                            {t.title}
+                          </Badge>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleAddAnnotation} className="flex flex-wrap gap-1.5">
+                <select
+                  value={annSection}
+                  onChange={(e) => setAnnSection(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                >
+                  <option value="output">output</option>
+                  <option value="prompt">prompt</option>
+                  <option value="stages">stages</option>
+                  <option value="security">security</option>
+                </select>
+                <select
+                  value={annSeverity}
+                  onChange={(e) => setAnnSeverity(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                >
+                  <option value="note">note</option>
+                  <option value="blocker">blocker</option>
+                  <option value="tweak">tweak</option>
+                </select>
+                <Input
+                  value={annText}
+                  onChange={(e) => setAnnText(e.target.value)}
+                  placeholder="Pin an inline review note to this plan..."
+                  className="h-8 text-xs flex-1 min-w-[180px]"
+                  disabled={savingAnn}
+                />
+                <Button type="submit" size="sm" variant="secondary" disabled={savingAnn || !annText.trim()} className="h-8 text-xs">
+                  {savingAnn ? <Loader2 className="w-3 h-3 animate-spin" /> : "Pin Note"}
+                </Button>
+              </form>
+
+              {(annotationsByRun[current.id] || []).length > 0 && (
+                <div className="space-y-1 max-h-36 overflow-auto">
+                  {(annotationsByRun[current.id] || []).map((ann) => (
+                    <div
+                      key={ann.id}
+                      className="rounded border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="font-mono text-[10px] text-muted-foreground mr-1.5">
+                          [{ann.section}·{ann.severity}]
+                        </span>
+                        <span className={cn(ann.status === "resolved" && "line-through text-muted-foreground")}>
+                          {ann.comment}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6"
+                          onClick={() => handleResolveAnnotation(ann)}
+                          title="Toggle resolved"
+                        >
+                          <Check className="w-3 h-3" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-6 w-6 text-muted-foreground"
+                          onClick={() => handleDeleteAnnotation(ann.id)}
+                          title="Delete annotation"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {/* Optional quick note + Thumb-friendly swipe actions */}
             <div className="pt-2 border-t border-border space-y-3">

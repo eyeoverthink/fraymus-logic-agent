@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "9.1.0");
+    assert.equal(health.data.version, "9.2.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "9.1.0");
+    assert.equal(exp.data.version, "9.2.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1833,7 +1833,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const oawMan = await apiJson(srv.baseUrl, "/agent-manifest.json");
     assert.equal(oawMan.status, 200);
-    assert.equal(oawMan.data.tools.length, 16);
+    assert.equal(oawMan.data.tools.length, 20);
 
     const secCtx = await apiJson(srv.baseUrl, "/api/media/security-hub/context");
     assert.equal(secCtx.status, 200);
@@ -2066,7 +2066,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     // 7.12. v8.0.0: Grand Touring Apex Cockpit (Summary, Owner Passport, 6-Point Emissions Gate & Roadside Assistance)
     const apexSum = await apiJson(srv.baseUrl, "/api/media/apex-cockpit/summary");
     assert.equal(apexSum.status, 200);
-    assert.equal(apexSum.data.passport.version, "9.1.0");
+    assert.equal(apexSum.data.passport.version, "9.2.0");
     assert.equal(apexSum.data.passport.studio_count, 41);
     assert.ok(apexSum.data.autopilot_suggestions.length >= 1);
 

@@ -288,9 +288,6 @@ export function createDatabase(dbPath) {
       payload_json TEXT NOT NULL
     );
 
-    CREATE INDEX IF NOT EXISTS idx_render_queue_status_prio
-      ON render_queue_jobs (status, priority ASC, created_at ASC);
-
     CREATE TABLE IF NOT EXISTS premiere_revisions (
       id TEXT PRIMARY KEY,
       slug TEXT NOT NULL,
@@ -303,7 +300,50 @@ export function createDatabase(dbPath) {
 
     CREATE INDEX IF NOT EXISTS idx_premiere_revisions_slug
       ON premiere_revisions (slug, triaged_at DESC);
+
+    CREATE TABLE IF NOT EXISTS run_annotations (
+      id TEXT PRIMARY KEY,
+      run_id TEXT NOT NULL,
+      section TEXT DEFAULT 'output',
+      comment TEXT NOT NULL,
+      severity TEXT DEFAULT 'note',
+      author TEXT DEFAULT 'reviewer',
+      status TEXT DEFAULT 'open',
+      created_date TEXT NOT NULL,
+      updated_date TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_run_annotations_run
+      ON run_annotations (run_id, created_date DESC);
   `);
+
+  // Ensure normalized studio tables tolerate pre-existing column layouts safely
+  const rqCols = new Set(db.prepare("PRAGMA table_info(render_queue_jobs)").all().map((c) => c.name));
+  if (!rqCols.has("priority")) db.exec("ALTER TABLE render_queue_jobs ADD COLUMN priority INTEGER DEFAULT 2;");
+  if (!rqCols.has("created_at")) db.exec("ALTER TABLE render_queue_jobs ADD COLUMN created_at TEXT DEFAULT '';");
+  if (!rqCols.has("updated_at")) db.exec("ALTER TABLE render_queue_jobs ADD COLUMN updated_at TEXT DEFAULT '';");
+  if (!rqCols.has("payload_json")) db.exec("ALTER TABLE render_queue_jobs ADD COLUMN payload_json TEXT DEFAULT '{}';");
+  if (rqCols.has("data_json")) {
+    db.exec("UPDATE render_queue_jobs SET payload_json = data_json WHERE payload_json = '{}' OR payload_json IS NULL OR payload_json = '';");
+  }
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_render_queue_status_prio
+      ON render_queue_jobs (status, priority ASC, created_at ASC);
+  `);
+
+  const ppCols = new Set(db.prepare("PRAGMA table_info(premiere_portals)").all().map((c) => c.name));
+  if (!ppCols.has("client_name")) db.exec("ALTER TABLE premiere_portals ADD COLUMN client_name TEXT DEFAULT '';");
+  if (!ppCols.has("payload_json")) db.exec("ALTER TABLE premiere_portals ADD COLUMN payload_json TEXT DEFAULT '{}';");
+  if (!ppCols.has("updated_at")) db.exec("ALTER TABLE premiere_portals ADD COLUMN updated_at TEXT DEFAULT '';");
+  if (ppCols.has("data_json")) {
+    db.exec("UPDATE premiere_portals SET payload_json = data_json WHERE payload_json = '{}' OR payload_json IS NULL OR payload_json = '';");
+  }
+
+  const prCols = new Set(db.prepare("PRAGMA table_info(premiere_revisions)").all().map((c) => c.name));
+  if (!prCols.has("payload_json")) db.exec("ALTER TABLE premiere_revisions ADD COLUMN payload_json TEXT DEFAULT '{}';");
+  if (prCols.has("data_json")) {
+    db.exec("UPDATE premiere_revisions SET payload_json = data_json WHERE payload_json = '{}' OR payload_json IS NULL OR payload_json = '';");
+  }
 
   // Safe migrations for existing SQLite databases created prior to SVA-Gate integration
   const existingRunCols = new Set(
@@ -1375,6 +1415,62 @@ export function createDatabase(dbPath) {
       return migrated;
     },
 
+    listRunAnnotations(runId) {
+      return db
+        .prepare("SELECT * FROM run_annotations WHERE run_id = ? ORDER BY created_date DESC")
+        .all(String(runId || ""));
+    },
+
+    createRunAnnotation(data) {
+      const id = data.id || newId("ann");
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO run_annotations (id, run_id, section, comment, severity, author, status, created_date, updated_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        String(data.run_id || ""),
+        String(data.section || "output").slice(0, 64),
+        String(data.comment || "").slice(0, 1200),
+        String(data.severity || "note").slice(0, 32),
+        String(data.author || "reviewer").slice(0, 80),
+        String(data.status || "open").slice(0, 32),
+        ts,
+        ts
+      );
+      return db.prepare("SELECT * FROM run_annotations WHERE id = ?").get(id);
+    },
+
+    updateRunAnnotation(id, patch = {}) {
+      const cur = db.prepare("SELECT * FROM run_annotations WHERE id = ?").get(id);
+      if (!cur) return null;
+      const next = {
+        section: patch.section ?? cur.section,
+        comment: patch.comment ?? cur.comment,
+        severity: patch.severity ?? cur.severity,
+        status: patch.status ?? cur.status,
+      };
+      const ts = nowIso();
+      db.prepare(`
+        UPDATE run_annotations
+        SET section = ?, comment = ?, severity = ?, status = ?, updated_date = ?
+        WHERE id = ?
+      `).run(
+        String(next.section).slice(0, 64),
+        String(next.comment).slice(0, 1200),
+        String(next.severity).slice(0, 32),
+        String(next.status).slice(0, 32),
+        ts,
+        id
+      );
+      return db.prepare("SELECT * FROM run_annotations WHERE id = ?").get(id);
+    },
+
+    deleteRunAnnotation(id) {
+      const info = db.prepare("DELETE FROM run_annotations WHERE id = ?").run(id);
+      return { deleted: info.changes > 0, id };
+    },
+
     // --------------------------------------------------------- Seed & Export
     seedWorkspaceIfEmpty() {
       let seeded = false;
@@ -1571,7 +1667,7 @@ export function createDatabase(dbPath) {
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "9.1.0",
+        version: "9.2.0",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),
@@ -1585,6 +1681,7 @@ export function createDatabase(dbPath) {
         code_artifacts: repo.listCodeArtifacts({ limit: 500 }),
         engagements: repo.listEngagements({ limit: 500 }),
         crystallized_skills: repo.listCrystallizedSkills(),
+        run_annotations: db.prepare("SELECT * FROM run_annotations ORDER BY created_date DESC LIMIT 500").all(),
       };
     },
   };

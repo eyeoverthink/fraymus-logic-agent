@@ -31,8 +31,12 @@ import {
   verifyStoredRunReceipt,
 } from "./sva.js";
 import {
+  // Free Agent Node Registry + Creator DNA + Style DNA + Broadcast Switcher (v2.6)
+  // Agency OS + Show Cartridges + Async FFmpeg + v9.2 Studio Engine
+  addRunAnnotationCore,
   analyzeGraphWithREA,
   analyzeVideoWithHypit,
+  applyCustomVocabularyCore,
   ASPECT_GEOMETRY,
   assembleStudioProjectCore,
   attachTwinOutfitAnchorCore,
@@ -45,6 +49,7 @@ import {
   BLENDER_CAMERA_RIGS,
   BLENDER_SCENE_PRESETS,
   buildCantorArrangement,
+  buildRedactedErrorReportCore,
   assembleCinemaCutCore,
   auditPartsSpec,
   buildBlenderByPartsCore,
@@ -53,9 +58,17 @@ import {
   buildPremierePortalHtml,
   CAMERA_MOTIONS,
   CAPTION_STYLES,
+  checkMotionSwapMaskCore,
   CINEMA_LOOK_PRESETS,
   cleanAndLockVoiceCore,
+  compileParallelTaskDagCore,
   compileProductionPlanCore,
+  generateMotionSwapCore,
+  getCustomVocabulary,
+  probeVideoEncoder,
+  recommendLocalModelFitCore,
+  runEngineWatchdogCore,
+  saveCustomVocabularyCore,
   compileRealismJsonSpecCore,
   compileTenBlockDirectorPrompt,
   compileTimelinePromptCore,
@@ -816,10 +829,10 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "9.1.0",
+          version: "9.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
-          mcp_tools: 16,
+          mcp_tools: 20,
           async_ffmpeg: getAsyncFfmpegStats(),
           membrane_enabled: saved.membrane_enabled !== false,
           provider: provider.provider,
@@ -1110,6 +1123,32 @@ export function createAppServer({
           const run = db.getChainRun(decodeURIComponent(verifyReceiptMatch[1]));
           if (!run) return sendJson(res, 404, { error: "Chain run not found" });
           return sendJson(res, 200, verifyStoredRunReceipt(run));
+        }
+
+        // FRAYMUS v9.2.0 — Inline Plan Annotations (Plannotator Pattern)
+        const annItemMatch = pathname.match(/^\/api\/runs\/([^/]+)\/annotations\/([^/]+)$/);
+        if (annItemMatch) {
+          const annId = decodeURIComponent(annItemMatch[2]);
+          if (method === "PATCH") {
+            const body = await readJsonBody(req);
+            const updated = db.updateRunAnnotation(annId, body || {});
+            if (!updated) return sendJson(res, 404, { error: "Annotation not found" });
+            return sendJson(res, 200, { ok: true, annotation: updated });
+          }
+          if (method === "DELETE") {
+            return sendJson(res, 200, db.deleteRunAnnotation(annId));
+          }
+        }
+        const annRunMatch = pathname.match(/^\/api\/runs\/([^/]+)\/annotations$/);
+        if (annRunMatch) {
+          const runId = decodeURIComponent(annRunMatch[1]);
+          if (method === "GET") {
+            return sendJson(res, 200, { ok: true, items: db.listRunAnnotations(runId) });
+          }
+          if (method === "POST") {
+            const body = await readJsonBody(req);
+            return sendJson(res, 201, addRunAnnotationCore(db, runId, body || {}));
+          }
         }
 
         // SVA Privacy Membrane live tester
@@ -2457,6 +2496,104 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/intelligence-loop/merkle") {
           const body = await readJsonBody(req);
           return sendJson(res, 200, { merkle: buildAndVerifyMerkleVaultCore(db, mediaDir, body || {}) });
+        }
+
+        // FRAYMUS v9.2.0 — AG-UI SSE Stream, Async Motion Swap, Custom Vocab, Task DAG, Watchdog & Model Fit
+        if (method === "POST" && pathname === "/api/ag-ui/stream") {
+          const body = await readJsonBody(req);
+          const runId = `agui_${crypto.randomBytes(4).toString("hex")}`;
+          const threadId = String(body?.thread_id || `thread_${crypto.randomBytes(3).toString("hex")}`);
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            Connection: "keep-alive",
+          });
+          const emitAgUi = (eventName, payload) => {
+            res.write(`event: ${eventName}\n`);
+            res.write(`data: ${JSON.stringify({ type: eventName, ...payload })}\n\n`);
+          };
+          emitAgUi("RUN_STARTED", { runId, threadId, timestamp: new Date().toISOString() });
+          emitAgUi("STEP_STARTED", { stepName: "compile_dag_and_vocab" });
+          const promptText = String(body?.prompt || "");
+          const vocabOut = applyCustomVocabularyCore(db, { text: promptText, normalize_pii: true });
+          const dagOut = Array.isArray(body?.tasks)
+            ? compileParallelTaskDagCore({ tasks: body.tasks, max_concurrency: body.max_concurrency || 4 })
+            : null;
+          let chainResult = null;
+          if (body?.execute_chain && promptText.trim()) {
+            chainResult = await runChainCore(db, {
+              prompt: vocabOut.rewritten_text,
+              task_mode: body?.task_mode || "software",
+            });
+          }
+          emitAgUi("STEP_FINISHED", { stepName: "compile_dag_and_vocab" });
+          const msgId = `msg_${crypto.randomBytes(3).toString("hex")}`;
+          emitAgUi("TEXT_MESSAGE_START", { messageId: msgId, role: "assistant" });
+          emitAgUi("TEXT_MESSAGE_CONTENT", {
+            messageId: msgId,
+            delta: chainResult?.final_artifact || `Normalized prompt: ${vocabOut.rewritten_text}`,
+          });
+          emitAgUi("TEXT_MESSAGE_END", { messageId: msgId });
+          emitAgUi("STATE_SNAPSHOT", {
+            snapshot: {
+              vocab: vocabOut,
+              dag: dagOut,
+              chain_run_id: chainResult?.run_id || null,
+            },
+          });
+          emitAgUi("RUN_FINISHED", { runId, threadId, timestamp: new Date().toISOString() });
+          res.end();
+          return;
+        }
+        if (method === "GET" && pathname === "/api/system/model-fit") {
+          const ramParam = urlObj.searchParams.get("ram_gb");
+          const vramParam = urlObj.searchParams.get("vram_gb");
+          const fit = await recommendLocalModelFitCore(db, {
+            task_type: urlObj.searchParams.get("task_type") || "video",
+            target_region: urlObj.searchParams.get("target_region") || "US",
+            license_requirement: urlObj.searchParams.get("license_requirement") || "commercial",
+            ram_gb: ramParam !== null ? Number(ramParam) : null,
+            vram_gb: vramParam !== null ? Number(vramParam) : null,
+          });
+          return sendJson(res, 200, fit);
+        }
+        if (method === "POST" && pathname === "/api/system/watchdog") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, await runEngineWatchdogCore(db, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/system/error-report") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, buildRedactedErrorReportCore(db, body || {}));
+        }
+        if (method === "GET" && pathname === "/api/system/ffmpeg-pool") {
+          return sendJson(res, 200, {
+            ok: true,
+            pool: getAsyncFfmpegStats(),
+            encoder_probe: await probeVideoEncoder(),
+          });
+        }
+        if (method === "POST" && pathname === "/api/media/swap/check-mask") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, await checkMotionSwapMaskCore(db, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/swap/generate") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, await generateMotionSwapCore(db, mediaDir, body || {}));
+        }
+        if (method === "GET" && pathname === "/api/media/vocab") {
+          return sendJson(res, 200, { ok: true, entries: getCustomVocabulary(db) });
+        }
+        if (method === "PUT" && pathname === "/api/media/vocab") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, saveCustomVocabularyCore(db, Array.isArray(body) ? body : body?.entries || []));
+        }
+        if (method === "POST" && pathname === "/api/media/vocab/apply") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, applyCustomVocabularyCore(db, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/planner/compile-dag") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, compileParallelTaskDagCore(body || {}));
         }
 
         // FRAYMUS v7.1.0 — Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark

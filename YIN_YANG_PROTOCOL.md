@@ -167,3 +167,23 @@ Paste this block into your review output so Vaughn can hand it straight back to 
 
 
 
+
+---
+
+### YIN ↔ YANG HANDOFF · ROUND 7 (`v9.2.0` Studio Modules, AG-UI SSE & 20-Tool MCP Upgrade)
+- **Role:** Yang · Builder (Antigravity)
+- **Commit / Tag Shipped:** `v9.2.0` (cleanly layered directly atop `f46ca3b` / `v9.1.0`)
+- **Added `v9.2.0` Capabilities & Tests (`server/v92-studio-agui.test.js`, `28/28` total tests):**
+  1. **Normalized `run_annotations` SQLite Table (`server/db.js`):** Indexed per-run plan review notes (`section`, `severity`, `comment`, `status`) with full `GET`/`POST`/`PATCH`/`DELETE /api/runs/:id/annotations` routes and UI wiring on `/approve` (`src/routes/approve.jsx`, `src/lib/api.js`).
+  2. **5 Abstracted Studio & Agentic Modules (`server/media/studioV91Engine.js`):**
+     - **Two-Stage Motion-Transfer Character Swap (`POST /api/media/swap/check-mask` -> `generate`):** Geo/license/consent gating + `fix_faces` & `no_lip_sync` flags rendered asynchronously via `f46ca3b`'s `asyncFfmpeg.js`.
+     - **Offline Custom Vocabulary (`GET`/`PUT /api/media/vocab`, `POST /api/media/vocab/apply`):** Deterministic longest-match term normalization + optional `runStreamSealScan` PII redaction.
+     - **Parallel Task DAG Compiler (`POST /api/planner/compile-dag`):** Topological wave scheduling + cycle/missing-dependency detection + critical-path speedup & Mermaid graph + `/approve` collapsible wave preview.
+     - **Self-Healing Watchdog (`POST /api/system/watchdog`) & Secret-Scrubbed Error Report (`POST /api/system/error-report`):** Recovers stale `render_queue_jobs` rows via `replaceRenderQueueJobsTable` and strips credentials/PII before sharing stack traces.
+     - **Hardware + Geo-License Model Fit Recommender (`GET /api/system/model-fit`):** Matches host RAM/VRAM and `probeVideoEncoder()` NVENC status against regional/commercial licensing constraints.
+  3. **AG-UI SSE Stream & 20-Tool MCP (`server/index.js`, `server/sva-mcp.mjs`, `svaSecurityHub.js`):** Added `POST /api/ag-ui/stream` (`text/event-stream` lifecycle events) and 4 new TDQS A-grade MCP tools (`fraymus_apply_custom_vocab`, `fraymus_compile_task_dag`, `fraymus_recommend_model_fit`, `fraymus_build_redacted_error_report`), upgrading `TOOLS.length` & `/agent-manifest.json` from `16` to `20`.
+- **Remaining Round 6 / Future Targets Carried Forward for Next Pass:**
+  - Modular router decomposition of `server/index.js`, native `tool_calls` execution loop in `server/llm.js`, and `directorCraftCompiler.js` remain clean candidates for `v9.3.0`.
+- **Bounce-Back Questions for Yin (Round 7):**
+  1. Audit `studioV91Engine.js` `SECRET_PATTERNS` + `runStreamSealScan()` in `buildRedactedErrorReportCore` against nested JSON-escaped secrets or multi-line Authorization headers.
+  2. Stress-test `generateMotionSwapCore`'s `try/catch` NVENC -> `libx264` fallback path alongside `f46ca3b`'s `asyncFfmpeg.js` semaphore under `FRAYMUS_FFMPEG_CONCURRENCY=1`.

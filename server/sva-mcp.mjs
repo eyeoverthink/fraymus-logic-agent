@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.0.0 — Zero-Dependency MCP Server (16 TDQS A-Grade Verification, Agency & Studio Tools)
+// FRAYMUS v9.2.0 — Zero-Dependency MCP Server (20 TDQS A-Grade Verification, Agency & Studio Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -16,6 +16,12 @@ import {
   triagePremiereRevisionCore,
 } from "./media/agencyOs.js";
 import { listPremierePortals, verifyPremierePortalCore } from "./media/premierePortal.js";
+import {
+  applyCustomVocabularyCore,
+  buildRedactedErrorReportCore,
+  compileParallelTaskDagCore,
+  recommendLocalModelFitCore,
+} from "./media/studioV91Engine.js";
 import {
   normalizeSpokenPii,
   runAll14AdversarialAttacks,
@@ -499,6 +505,131 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_apply_custom_vocab",
+    title: "Apply Studio Custom Vocabulary",
+    description: "Deterministically normalize domain terms, product spellings & optional spoken PII across dictation or prompts.",
+    annotations: {
+      title: "Apply Studio Custom Vocabulary",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        text: { type: "string", description: "Dictation transcript or prompt draft to normalize." },
+        normalize_pii: { type: "boolean", description: "Also seal secrets/PII with SVA StreamSeal after term replacement." },
+      },
+      required: ["text"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        rewritten_text: { type: "string" },
+        replacements_applied: { type: "number" },
+        applied_terms: { type: "array", items: { type: "object" } },
+      },
+    },
+  },
+  {
+    name: "fraymus_compile_task_dag",
+    title: "Compile Parallel Task DAG",
+    description: "Topologically compile dependent agent/studio tasks into parallel execution waves, cycle diagnostics & Mermaid diagram.",
+    annotations: {
+      title: "Compile Parallel Task DAG",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        tasks: { type: "array", items: { type: "object" }, description: "Task nodes with { id, title, lane, deps, estimated_ms }." },
+        max_concurrency: { type: "number", description: "Maximum concurrent tasks per parallel wave (default 4)." },
+      },
+      required: ["tasks"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        task_count: { type: "number" },
+        wave_count: { type: "number" },
+        waves: { type: "array", items: { type: "object" } },
+        critical_path_ms: { type: "number" },
+        speedup_factor: { type: "number" },
+        mermaid_graph: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "fraymus_recommend_model_fit",
+    title: "Recommend Hardware & Geo-License Model Fit",
+    description: "Inspect RAM, GPU/NVENC encoder readiness, region policy & commercial license constraints to pick the best local runtime.",
+    annotations: {
+      title: "Recommend Hardware & Geo-License Model Fit",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        task_type: { type: "string", description: "Target task modality (video, llm, motion_swap, audio, planner, all)." },
+        target_region: { type: "string", description: "ISO country/region code for geo-license policy evaluation (e.g. US, EU)." },
+        license_requirement: { type: "string", description: "commercial or research." },
+        ram_gb: { type: "number", description: "Optional host RAM override in GB." },
+        vram_gb: { type: "number", description: "Optional GPU VRAM override in GB." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        recommended: { type: "object" },
+        candidates: { type: "array", items: { type: "object" } },
+      },
+    },
+  },
+  {
+    name: "fraymus_build_redacted_error_report",
+    title: "Build Secret-Scrubbed Error Report",
+    description: "Strip Bearer tokens, API keys, webhook secrets, URL tokens & PII from error traces for safe external AI debugging.",
+    annotations: {
+      title: "Build Secret-Scrubbed Error Report",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        error_message: { type: "string", description: "Raw error message or log snippet." },
+        stack: { type: "string", description: "Optional stack trace." },
+        context: { type: "object", description: "Optional structured metadata context." },
+      },
+      required: ["error_message"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        scrubbed_markdown: { type: "string" },
+        redacted_count: { type: "number" },
+        safe_to_share: { type: "boolean" },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
@@ -536,7 +667,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.1.0",
+        version: "9.2.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -596,6 +727,18 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     }
     if (name === "fraymus_triage_revision") {
       return triagePremiereRevisionCore(db, String(args.slug || ""), args || {}, { trustedOperator: true });
+    }
+    if (name === "fraymus_apply_custom_vocab") {
+      return applyCustomVocabularyCore(db, args || {});
+    }
+    if (name === "fraymus_compile_task_dag") {
+      return compileParallelTaskDagCore(args || {});
+    }
+    if (name === "fraymus_recommend_model_fit") {
+      return await recommendLocalModelFitCore(db, args || {});
+    }
+    if (name === "fraymus_build_redacted_error_report") {
+      return buildRedactedErrorReportCore(db, args || {});
     }
 
     throw new Error(`Unknown MCP tool: ${name}`);
@@ -663,7 +806,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.1.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.2.0" },
         },
       };
     }

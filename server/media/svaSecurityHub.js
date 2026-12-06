@@ -398,13 +398,14 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     nanda_agent_facts: "MIT-NANDA-AGENTFACTS/0.3",
     oaw_profile: "open-agentic-web-mvp-0.3",
     name: "FRAYMUS Sovereign Logic & Media Studio",
-    version: "9.0.1",
+    version: "9.2.0",
     publisher: "eyeoverthink",
     agency_fx_id: kp.fxId,
     public_key_ed25519_hex: kp.publicKeyHex,
     url: origin,
     capabilities: {
       streaming_sse: true,
+      ag_ui_stream: true,
       http_206_byte_ranges: true,
       mcp_stdio_server: "server/sva-mcp.mjs",
       mcp_http_endpoint: `${origin}/mcp`,
@@ -414,6 +415,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     protocols: [
       "MCP-2025-11-25",
       "A2A-JSONRPC/1",
+      "AG-UI-SSE/1",
       "SVA-ER/1",
       "OPEG/1",
       "SVA-JEV/1",
@@ -438,6 +440,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
       agency_quote: `${origin}/api/agency/quote`,
       rights_clearance: `${origin}/api/agency/clearance`,
       cartridges: `${origin}/api/media/cartridges`,
+      ag_ui_stream: `${origin}/api/ag-ui/stream`,
     },
   };
 }
@@ -446,7 +449,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
   const kp = getOrCreateAgencyKeypair(db);
   return {
     schema: "OAW-MANIFEST/0.3",
-    version: "9.0.1",
+    version: "9.2.0",
     id: "fraymus_sovereign_hub",
     fx_id: kp.fxId,
     origin,
@@ -469,6 +472,10 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "fraymus_triage_revision", effect: "write", description: "Parse revision notes into studio patch tickets & sync engagement" },
       { name: "fraymus_export_otio", effect: "read", description: "Export NLE timeline to OpenTimelineIO (.otio) + FCPXML 1.10" },
       { name: "fraymus_check_rights_clearance", effect: "read", description: "Commercial rights, TTS license, twin consent & C2PA gate" },
+      { name: "fraymus_apply_custom_vocab", effect: "read", description: "Deterministic custom vocabulary & spoken-PII normalization" },
+      { name: "fraymus_compile_task_dag", effect: "read", description: "Compile dependent tasks into parallel execution waves & Mermaid DAG" },
+      { name: "fraymus_recommend_model_fit", effect: "read", description: "Hardware, NVENC & geo-license model fit recommender" },
+      { name: "fraymus_build_redacted_error_report", effect: "read", description: "Scrub secrets/PII from stack traces for external AI troubleshooting" },
     ],
   };
 }

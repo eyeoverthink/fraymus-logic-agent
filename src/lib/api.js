@@ -469,6 +469,32 @@ export const api = {
   runApexEmissionsCheck: () => request("/api/media/apex-cockpit/emissions", { method: "POST", body: {} }),
   runApexRoadside: (payload) => request("/api/media/apex-cockpit/roadside", { method: "POST", body: payload || {} }),
 
+  // FRAYMUS v9.1.0 — Annotations, Parallel DAG Waves, Custom Vocab, Motion Swap, Watchdog & Model Fit
+  listRunAnnotations: (runId) => request(`/api/runs/${encodeURIComponent(runId)}/annotations`),
+  addRunAnnotation: (runId, payload) =>
+    request(`/api/runs/${encodeURIComponent(runId)}/annotations`, { method: "POST", body: payload }),
+  updateRunAnnotation: (runId, annId, patch) =>
+    request(`/api/runs/${encodeURIComponent(runId)}/annotations/${encodeURIComponent(annId)}`, {
+      method: "PATCH",
+      body: patch,
+    }),
+  deleteRunAnnotation: (runId, annId) =>
+    request(`/api/runs/${encodeURIComponent(runId)}/annotations/${encodeURIComponent(annId)}`, { method: "DELETE" }),
+  compileTaskDag: (payload) => request("/api/planner/compile-dag", { method: "POST", body: payload }),
+  getCustomVocab: () => request("/api/media/vocab"),
+  saveCustomVocab: (entries) => request("/api/media/vocab", { method: "PUT", body: { entries } }),
+  applyCustomVocab: (payload) => request("/api/media/vocab/apply", { method: "POST", body: payload }),
+  checkMotionSwapMask: (payload) => request("/api/media/swap/check-mask", { method: "POST", body: payload }),
+  generateMotionSwap: (payload) => request("/api/media/swap/generate", { method: "POST", body: payload }),
+  getModelFit: (params = {}) => {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "")
+    ).toString();
+    return request(`/api/system/model-fit${qs ? `?${qs}` : ""}`);
+  },
+  runWatchdog: (payload = {}) => request("/api/system/watchdog", { method: "POST", body: payload }),
+  buildErrorReport: (payload) => request("/api/system/error-report", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
