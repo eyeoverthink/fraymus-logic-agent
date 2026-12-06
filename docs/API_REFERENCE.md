@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v6.3.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v6.4.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,7 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "6.3.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "6.4.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
 | `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` with full RFC 7233 **HTTP `206 Partial Content`** byte-range seeking (`Accept-Ranges: bytes`, `Content-Range`) |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
@@ -17,10 +17,16 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 ---
 
-## 2. Launch Empire Autopilot (`v6.3.0`), Multi-Track NLE (`v6.2.0`), 5-Skill Show Bible (`v6.0.0`), Trailer (`v5.9.0`), Ad Multiplier (`v5.8.0`) & Music Video (`v5.7.0`)
+## 2. Distribution & Hardware Ops (`v6.4.0`), Launch Empire (`v6.3.0`), Multi-Track NLE (`v6.2.0`), 5-Skill Show Bible (`v6.0.0`) & Trailers (`v5.7`–`v5.9`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |
+| `GET /api/media/distribution-command/context` | Returns `{ platforms (5), empire_runs, premiere_rollup, dispatches, telemetry, vault }` |
+| `GET /api/media/distribution-command/telemetry` | Live probe of NVIDIA RTX GPU (`nvidia-smi` VRAM/Temp/Util), host CPU/RAM/SQLite DB, ComfyUI, Ollama, Blender & Vault storage |
+| `POST /api/media/distribution-command/dispatch` | Body: `{ empire_run_id?, premiere_slug?, title?, platforms, scheduled_date?, webhook_url?, webhook_secret?, dry_run? }` → `201 { dispatch }` (5-platform copy, HMAC-SHA256 + Ed25519 signed webhook delivery/dry-run & Distribution Bundle `.zip`) |
+| `POST /api/media/distribution-command/vault/prune-temp` | Safely removes orphaned temporary render artifacts (`*_temp*`, `*_norm_*`, `*_raw_*`, `*_slate*`) while strictly protecting all published Premiere & Launch Empire files |
+| `DELETE /api/media/distribution-command/vault/:filename` | Deletes an unprotected vault file (returns `409 Conflict` for protected Premiere/Empire deliverables) |
+| `DELETE /api/media/distribution-command/:id` | Deletes a saved distribution dispatch record |
 | `GET /api/media/launch-empire/context` | Returns `{ presets (3), languages (7), reframe_modes (2), transitions (3), finish_grades (3), available_videos, digital_twins, runs }` |
 | `POST /api/media/launch-empire/run` | Body: `{ launch_id?, preset_id?, title, channel_name, client_name, campaign_script, source_mode ("auto-stitch"\|"existing-video"), source_video_url?, clips?, resolution, transition, finish_grade, clip_count (1..3), reframe_mode, target_languages, voice_gender, avatar_twin_id?, include_neural_twin_pip?, offline_only? }` → `201 { run }` (all 6 stages, Master MP4, Viral `9:16` Shorts + `CHAPTERS.txt`, Global Dubs + `.vtt`, 3× CTR Thumbnails + 5 Titles, verified `/premiere/:slug` portal, `LAUNCH_PLAYBOOK.md` & unified Empire `.zip`) |
 | `GET /api/media/launch-empire/:id/events` | Live SSE telemetry stream emitting stage start/done events (`stage: 1..6`, `detail`, `duration_ms`) |

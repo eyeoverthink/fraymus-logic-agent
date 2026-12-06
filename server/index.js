@@ -69,6 +69,7 @@ import {
   deleteBroadcastRecording,
   deleteChannelBatch,
   deleteCinemaSequence,
+  collectHardwareTelemetry,
   compileAdBlueprintCore,
   compileCartoonShowBibleCore,
   compileMusicVideoBlueprintCore,
@@ -77,10 +78,12 @@ import {
   deleteCartoonSkillBibleRun,
   deleteCloneDirectorRun,
   deleteCtrAbPack,
+  deleteDistributionDispatch,
   deleteLaunchEmpireRun,
   deleteMusicVideoRun,
   deleteNleStitcherRender,
   deleteTrailerRun,
+  deleteVaultAssetCore,
   deleteDigitalTwin,
   deleteGlobalDubRun,
   deletePartsBuild,
@@ -92,6 +95,7 @@ import {
   deleteVoiceConsistencyRun,
   deleteWorldBibleSheet,
   detectMediaCapabilities,
+  dispatchDistributionCampaignCore,
   draftStudioProjectCore,
   dubVideoMultiLanguageCore,
   exportShapedAlphaVideo,
@@ -120,6 +124,7 @@ import {
   getCloneDirectorContext,
   getCreatorDna,
   getCtrLabContext,
+  getDistributionCommandContext,
   getDistributionContext,
   getGlobalDubbingContext,
   getLaunchEmpireContext,
@@ -155,6 +160,7 @@ import {
   produceMusicVideoPackCore,
   producePixelExplainerCore,
   produceTrailerDraftCore,
+  pruneVaultTempFilesCore,
   renderNleTimelineCore,
   produceRealHyperFramesReel,
   produceRealStoryShort,
@@ -522,7 +528,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.3.0",
+          version: "6.4.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1856,6 +1862,31 @@ export function createAppServer({
         const empDelMatch = pathname.match(/^\/api\/media\/launch-empire\/([^/]+)$/);
         if (method === "DELETE" && empDelMatch) {
           return sendJson(res, 200, deleteLaunchEmpireRun(db, decodeURIComponent(empDelMatch[1])));
+        }
+
+        // FRAYMUS v6.4.0 — Sovereign Distribution Command, Signed Webhook Publisher & Live RTX/Vault Telemetry
+        if (method === "GET" && pathname === "/api/media/distribution-command/context") {
+          return sendJson(res, 200, await getDistributionCommandContext(db, mediaDir));
+        }
+        if (method === "GET" && pathname === "/api/media/distribution-command/telemetry") {
+          return sendJson(res, 200, { telemetry: await collectHardwareTelemetry(db, mediaDir) });
+        }
+        if (method === "POST" && pathname === "/api/media/distribution-command/dispatch") {
+          const body = await readJsonBody(req);
+          const origin = `http://${req.headers.host || "127.0.0.1:3002"}`;
+          const out = await dispatchDistributionCampaignCore(db, mediaDir, { base_url: origin, ...(body || {}) });
+          return sendJson(res, 201, out);
+        }
+        if (method === "POST" && pathname === "/api/media/distribution-command/vault/prune-temp") {
+          return sendJson(res, 200, pruneVaultTempFilesCore(db, mediaDir));
+        }
+        const vaultDelMatch = pathname.match(/^\/api\/media\/distribution-command\/vault\/([^/]+)$/);
+        if (method === "DELETE" && vaultDelMatch) {
+          return sendJson(res, 200, deleteVaultAssetCore(db, mediaDir, decodeURIComponent(vaultDelMatch[1])));
+        }
+        const distDelMatch = pathname.match(/^\/api\/media\/distribution-command\/([^/]+)$/);
+        if (method === "DELETE" && distDelMatch) {
+          return sendJson(res, 200, deleteDistributionDispatch(db, decodeURIComponent(distDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

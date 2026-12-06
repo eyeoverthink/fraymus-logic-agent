@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "6.3.0");
+    assert.equal(health.data.version, "6.4.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "6.3.0");
+    assert.equal(exp.data.version, "6.4.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1671,6 +1671,54 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const empDel = await apiJson(srv.baseUrl, `/api/media/launch-empire/${empRun.id}`, { method: "DELETE" });
     assert.equal(empDel.data.deleted, true);
+
+    // v6.4.0: Sovereign Distribution Command, Signed Webhooks & Hardware/Vault Telemetry
+    const opsCtx = await apiJson(srv.baseUrl, "/api/media/distribution-command/context");
+    assert.equal(opsCtx.status, 200);
+    assert.equal(opsCtx.data.platforms.length, 5);
+    assert.ok(opsCtx.data.telemetry.system.cpu_cores >= 1);
+    assert.ok(opsCtx.data.vault.summary.total_files >= 1);
+
+    const telRes = await apiJson(srv.baseUrl, "/api/media/distribution-command/telemetry");
+    assert.equal(telRes.status, 200);
+    assert.ok(telRes.data.telemetry.captured_at);
+
+    const distRes = await apiJson(srv.baseUrl, "/api/media/distribution-command/dispatch", {
+      method: "POST",
+      body: {
+        title: "E2E Multi-Platform Sovereign Drop",
+        platforms: ["youtube", "shorts_reels", "x_thread", "linkedin", "client_dispatch"],
+        scheduled_date: "2026-12-10",
+        dry_run: true,
+      },
+    });
+    assert.equal(distRes.status, 201);
+    const disp = distRes.data.dispatch;
+    assert.equal(disp.platforms.length, 5);
+    assert.equal(disp.webhook.mode, "dry-run");
+    assert.equal(disp.webhook.delivered, true);
+    assert.ok(disp.webhook.hmac_sha256.length === 64);
+    assert.ok(disp.packages.youtube.description.includes("E2E Multi-Platform Sovereign Drop"));
+    assert.equal(disp.packages.x_thread.posts.length, 3);
+    assert.ok(disp.packages.client_dispatch.html.includes("Premiere Delivery Ready"));
+    assert.ok(disp.zip_url.endsWith("_distribution_bundle.zip"));
+
+    const distZipRes = await fetch(`${srv.baseUrl}${disp.zip_url}`);
+    assert.equal(distZipRes.status, 200);
+    const distZipBytes = new Uint8Array(await distZipRes.arrayBuffer());
+    assert.equal(distZipBytes[0], 0x50);
+    assert.equal(distZipBytes[1], 0x4b);
+
+    const pruneRes = await apiJson(srv.baseUrl, "/api/media/distribution-command/vault/prune-temp", {
+      method: "POST",
+    });
+    assert.equal(pruneRes.status, 200);
+    assert.equal(typeof pruneRes.data.pruned_count, "number");
+
+    const distDel = await apiJson(srv.baseUrl, `/api/media/distribution-command/${disp.id}`, {
+      method: "DELETE",
+    });
+    assert.equal(distDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

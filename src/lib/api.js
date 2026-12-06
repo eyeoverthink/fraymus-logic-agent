@@ -381,6 +381,17 @@ export const api = {
   deleteLaunchEmpireRun: (id) =>
     request(`/api/media/launch-empire/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v6.4.0 — Sovereign Distribution Command, Signed Webhooks & Hardware/Vault Telemetry
+  getDistributionCommandContext: () => request("/api/media/distribution-command/context"),
+  getHardwareTelemetry: () => request("/api/media/distribution-command/telemetry"),
+  dispatchDistributionCampaign: (payload) =>
+    request("/api/media/distribution-command/dispatch", { method: "POST", body: payload }),
+  pruneVaultTempFiles: () => request("/api/media/distribution-command/vault/prune-temp", { method: "POST" }),
+  deleteVaultAsset: (filename) =>
+    request(`/api/media/distribution-command/vault/${encodeURIComponent(filename)}`, { method: "DELETE" }),
+  deleteDistributionDispatch: (id) =>
+    request(`/api/media/distribution-command/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

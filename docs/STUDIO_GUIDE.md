@@ -1,12 +1,12 @@
-# FRAYMUS Studio Operator's Guide (`v6.3.0`)
+# FRAYMUS Studio Operator's Guide (`v6.4.0`)
 
-This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v6.3.0`)** — covering all **32 sovereign Media & Design Studio workflows** organized inside the **Grouped 5-Workspace Studio Dock + Instant Tab Search**, from the **1-Click Full Launch Empire Autopilot**, **Multi-Track NLE Timeline Stitcher**, and **Live RTX 5070 Visual Engine** to 5-Skill Modular Cartoon Show Bibles, Music-First Game Trailers, Ad Multiplier SKU Factories, AI Music Videos, Clone Timeline Direction, UGC Realism, Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
+This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v6.4.0`)** — covering all **33 sovereign Media & Design Studio workflows** organized inside the **Grouped 5-Workspace Studio Dock + Instant Tab Search**, from **Distribution & Hardware Ops (`v6.4`)**, the **1-Click Full Launch Empire Autopilot (`v6.3`)**, **Multi-Track NLE Timeline Stitcher (`v6.2`)**, and **Live RTX 5070 Visual Engine (`v6.1`)** to 5-Skill Modular Cartoon Show Bibles, Music-First Game Trailers, Ad Multiplier SKU Factories, AI Music Videos, Clone Timeline Direction, UGC Realism, Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
 
 ---
 
 ## Table of Contents
 1. [Global Navigation & Sovereign Pages](#1-global-navigation--sovereign-pages)
-2. [1-Click Launch Empire Autopilot (`v6.3`), Grouped Dock & Multi-Track NLE (`v6.2`) + Live RTX Visuals (`v6.1`)](#2-1-click-launch-empire-autopilot-v63-grouped-dock--multi-track-nle-v62--live-rtx-visuals-v61)
+2. [Distribution & Hardware Ops (`v6.4`), Launch Empire (`v6.3`), Grouped Dock & Multi-Track NLE (`v6.2`)](#2-distribution--hardware-ops-v64-launch-empire-v63-grouped-dock--multi-track-nle-v62)
 3. [5-Skill Show Bible (`v6.0`), Trailer Architect (`v5.9`), Ad Multiplier (`v5.8`) & AI Music Video (`v5.7`)](#3-5-skill-show-bible-v60-trailer-architect-v59-ad-multiplier-v58--ai-music-video-v57)
 3. [Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)](#3-clone-timeline-director-v56--ugc-realism-lab--voice-lock-v55)
 3. [CTR Thumbnail A/B Lab (`v5.4`), Split-Screen Reaction Studio (`v5.3`) & Channel Batch Autopilot (`v5.2`)](#3-ctr-thumbnail-ab-lab-v54-split-screen-reaction-studio-v53--channel-batch-autopilot-v52)
@@ -29,7 +29,7 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 | :--- | :--- |
 | `/` | **Logic Chain**: 4-stage multi-model reasoning (`Architect → Algorithm → Critic → Integrator`), Privacy Membrane, JEV consensus & Ed25519 receipts |
 | `/approve` | **Approve Queue**: 1-tap human-in-the-loop governance gate for Logic Chain votes, media renders, and Approve-to-Publish Premiere portals |
-| `/media` | **Media & Design Studio**: All 32 sovereign local video, Launch Empire Autopilot, NLE stitching, 3D, audio, avatar, music video, ad multiplier, trailer, show bible, dubbing, broadcast, and viral clipping tabs — organized by the **Grouped 5-Workspace Studio Dock** + **Instant Tab Search** |
+| `/media` | **Media & Design Studio**: All 33 sovereign local video, Distribution & Hardware Ops, Launch Empire Autopilot, NLE stitching, 3D, audio, avatar, music video, ad multiplier, trailer, show bible, dubbing, broadcast, and viral clipping tabs — organized by the **Grouped 5-Workspace Studio Dock** + **Instant Tab Search** |
 | `/code` | **Code Forge**: Generate multi-file application packs directly from Logic Chain runs |
 | `/engagements` | **Engagements**: Customer-owned handoff runbooks and auto-logged Premiere deliveries |
 | `/skills` | **Skills**: Zero-LLM Leave-One-Out Skill Crystallizer and capability library |
@@ -43,7 +43,12 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 
 ---
 
-## 2. 1-Click Launch Empire Autopilot (`v6.3`), Grouped Dock & Multi-Track NLE (`v6.2`) + Live RTX Visuals (`v6.1`)
+## 2. Distribution & Hardware Ops (`v6.4`), Launch Empire (`v6.3`), Grouped Dock & Multi-Track NLE (`v6.2`)
+
+- **Distribution & Hardware Ops (`v6.4`)** (`/media` → `Distribution & Hardware Ops (v6.4)`):
+  1. Monitor live local **NVIDIA RTX GPU** (`VRAM`, `°C`, `%` util), **Host System & SQLite**, **Local AI Engines** (`ComfyUI LIVE`, `Ollama`, `Blender 5.3`), and **Media Vault Storage** across the top telemetry ribbon, and click **`Prune Temp`** to safely reclaim orphaned temporary render files without touching any published Premiere or Launch Empire deliverables.
+  2. Select any Launch Empire campaign, toggle target platforms (`YouTube 16:9`, `Shorts / TikTok / Reels`, `X / Twitter Thread`, `LinkedIn`, `Client Premiere Handoff`), optionally supply a self-hosted **n8n / Make / Discord / Slack** webhook URL, and click **`Compile 5-Platform Drop & Signed Bundle .zip`** to sign the payload (`HMAC-SHA256` + `Ed25519`), preview/copy per-platform copy, and download the 5-file Distribution Bundle `.zip`.
+  3. Track live **Premiere Portals & Client Sign-Off** status and browse, filter, or manage files inside the **Sovereign Media Vault Explorer** (published assets carry a green protection lock).
 
 - **1-Click Full Launch Empire Autopilot (`v6.3`)** (`/media` → `Launch Empire Autopilot (v6.3)`):
   1. Pick a Campaign Preset (`Sovereign RTX Multi-Studio Showcase Launch`, `Global Commercial & Brand Launch Drop`, or `Animated Series Global Premiere Pack`), confirm your Campaign Title, Channel, Client, Master Source (`Auto-Stitch Top RTX Renders` or `Existing Vault MP4`), Target Dub Languages (`ES/FR/JP/DE/BR/IT/IN`), and optional Digital Twin.
