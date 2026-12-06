@@ -34,6 +34,7 @@ import {
   analyzeVideoWithHypit,
   ASPECT_GEOMETRY,
   assembleStudioProjectCore,
+  attachTwinOutfitAnchorCore,
   AVATAR_EMOTIONS,
   AVATAR_RIGS,
   AVATAR_STAGES,
@@ -55,6 +56,7 @@ import {
   compileProductionPlanCore,
   compileRealismJsonSpecCore,
   compileTenBlockDirectorPrompt,
+  compileTimelinePromptCore,
   composeHyperFramesPackage,
   convertBlenderToLiveActionCore,
   createCinemaSequenceCore,
@@ -67,6 +69,7 @@ import {
   deleteBroadcastRecording,
   deleteChannelBatch,
   deleteCinemaSequence,
+  deleteCloneDirectorRun,
   deleteCtrAbPack,
   deleteDigitalTwin,
   deleteGlobalDubRun,
@@ -101,6 +104,7 @@ import {
   getAutonomousFilmContext,
   getChannelBatchContext,
   getCinemaStudioContext,
+  getCloneDirectorContext,
   getCreatorDna,
   getCtrLabContext,
   getDistributionContext,
@@ -126,6 +130,7 @@ import {
   MOTION_MODES,
   probeBlender,
   probeComfyUI,
+  produceCloneTimelinePackCore,
   produceDialogueEpisodeCore,
   producePixelExplainerCore,
   produceRealHyperFramesReel,
@@ -492,7 +497,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.5.0",
+          version: "5.6.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1651,6 +1656,28 @@ export function createAppServer({
         const vlockDelMatch = pathname.match(/^\/api\/media\/realism-lab\/voice-lock\/([^/]+)$/);
         if (method === "DELETE" && vlockDelMatch) {
           return sendJson(res, 200, deleteVoiceConsistencyRun(db, decodeURIComponent(vlockDelMatch[1])));
+        }
+
+        // FRAYMUS v5.6.0 — Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock
+        if (method === "GET" && pathname === "/api/media/clone-director/context") {
+          return sendJson(res, 200, getCloneDirectorContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/clone-director/outfit-anchor") {
+          const body = await readJsonBody(req, 16_000_000);
+          return sendJson(res, 200, attachTwinOutfitAnchorCore(db, mediaDir, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/clone-director/compile") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { compiled: compileTimelinePromptCore(body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/clone-director/produce") {
+          const body = await readJsonBody(req);
+          const out = await produceCloneTimelinePackCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const cloneDelMatch = pathname.match(/^\/api\/media\/clone-director\/([^/]+)$/);
+        if (method === "DELETE" && cloneDelMatch) {
+          return sendJson(res, 200, deleteCloneDirectorRun(db, decodeURIComponent(cloneDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

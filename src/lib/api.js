@@ -329,6 +329,14 @@ export const api = {
   deleteVoiceConsistencyRun: (id) =>
     request(`/api/media/realism-lab/voice-lock/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.6.0 — Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock
+  getCloneDirectorContext: () => request("/api/media/clone-director/context"),
+  attachTwinOutfitAnchor: (payload) => request("/api/media/clone-director/outfit-anchor", { method: "POST", body: payload }),
+  compileCloneTimelinePrompt: (payload) => request("/api/media/clone-director/compile", { method: "POST", body: payload }),
+  produceCloneTimelinePack: (payload) => request("/api/media/clone-director/produce", { method: "POST", body: payload }),
+  deleteCloneDirectorRun: (id) =>
+    request(`/api/media/clone-director/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

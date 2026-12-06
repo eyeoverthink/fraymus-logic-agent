@@ -1,6 +1,6 @@
 # FRAYMUS Frontend Studio (`src/`)
 
-React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMUS Logic Agent (`v5.0.0`)**.
+React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMUS Logic Agent (`v5.6.0`)**.
 
 ---
 
@@ -8,11 +8,11 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Path | Description |
 | :--- | :--- |
-| `src/lib/api.js` | Typed HTTP client wrapping every `/api/*` endpoint (`v1.0.0` → `v5.0.0`) |
+| `src/lib/api.js` | Typed HTTP client wrapping every `/api/*` endpoint (`v1.0.0` → `v5.6.0`) |
 | `src/lib/fleetSeeds.js` | 29 seeded specialist agents (`24 Chandra` + `MD-01..MD-05`) and starter workflows |
 | `src/lib/skills.js` | Domain skill catalogs (`media`, `software`, `research`, `operations`, `governance`) |
 | `src/lib/avatarRig.js` | 60FPS real-time Canvas Digital Twin renderer (pixel-locked crop projection + 16-strip continuous jaw/goatee mesh warp) |
-| `src/components/AppShell.jsx` | Persistent Studio sidebar (`Standalone v5.0`), responsive mobile drawer, and live engine status header |
+| `src/components/AppShell.jsx` | Persistent Studio sidebar (`Standalone v5.6`), responsive mobile drawer, and live engine status header |
 
 ## Application Routes (`src/routes/`)
 
@@ -20,7 +20,7 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 | :--- | :--- |
 | `src/routes/index.jsx` | 4-Stage Logic Chain Studio + SVA-Gate Receipt Viewer |
 | `src/routes/approve.jsx` | 1-Tap `/approve` Governance Queue with video playback & Approve-to-Publish |
-| `src/routes/media.jsx` | **Media & Design Studio** hosting all 20 flagship creative tabs |
+| `src/routes/media.jsx` | **Media & Design Studio** hosting all 26 flagship creative tabs |
 | `src/routes/code.jsx` | Code Forge multi-file generator |
 | `src/routes/engagements.jsx` | Customer Engagements & Premiere Delivery Runbooks |
 | `src/routes/skills.jsx` | Zero-LLM Skill Crystallizer & Library |
@@ -34,6 +34,8 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Component | Studio Tab |
 | :--- | :--- |
+| `AvatarCloneDirectorPanel.jsx` | **Clone Timeline Director (`v5.6`)** — Dual-Anchor Outfit Lock (`@image_1 + @image_2`), 5 Clone Use Cases, 4 Gaze Presets, 8-Section Verbatim Timeline Prompt, `<=13s` `.mp3` Audio Chunker, Dual-State RTX Twin Preview & `.zip` |
+| `InfluencerRealismPanel.jsx` | **UGC Realism & Voice Lock (`v5.5`)** — 9-Question Realism Intake, Anti-AI Rewriter, RTX SDXL Raw vs `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Consistency Lock |
 | `ThumbnailCtrLabPanel.jsx` | **CTR Thumbnail A/B Lab (`v5.4`)** — 3× `1280×720` High-CTR Thumbnails, 5 Scored Titles, live Desktop/Mobile YouTube Feed A/B Previewer & `.zip` |
 | `SplitScreenReactionPanel.jsx` | **Split-Screen Reaction (`v5.3`)** — `16:9` Dark Wireframe Stage + Speech-Reactive Dual-State RTX Twin + Kinetic Commentary |
 | `ChannelBatchPanel.jsx` | **Channel Batch Autopilot (`v5.2`)** — Multi-episode SSE batch queue, Publishing Calendar, `UPLOAD_SCHEDULE.csv` & Channel Drop `.zip` |

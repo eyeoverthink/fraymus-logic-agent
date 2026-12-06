@@ -1,21 +1,23 @@
-# FRAYMUS Studio Operator's Guide (`v5.4.0`)
+# FRAYMUS Studio Operator's Guide (`v5.6.0`)
 
-This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v5.4.0`)** — covering all 24 sovereign Media & Design Studio workflows from CTR Thumbnail A/B Lab, Split-Screen Reaction Studio, Channel Batch Autopilot, and 8-Bit Last-Frame Chaining to Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
+This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v5.6.0`)** — covering all 26 sovereign Media & Design Studio workflows from Sovereign Avatar Clone Timeline Direction, AI Influencer Realism Lab & 4-Stage Voice Lock, CTR Thumbnail A/B Lab, Split-Screen Reaction Studio, Channel Batch Autopilot, and 8-Bit Last-Frame Chaining to Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
 
 ---
 
 ## Table of Contents
 1. [Global Navigation & Sovereign Pages](#1-global-navigation--sovereign-pages)
-2. [8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1`)](#2-8-bit-retro-game-edutainment--last-frame-chain-v51)
-3. [Viral Clips & Chapters (`v5.0`)](#3-viral-clips--chapters-v50)
-3. [Global Dubbing & Neural Twin Lip-Sync (`v4.7`–`v4.9`)](#3-global-dubbing--neural-twin-lip-sync-v47v49)
-4. [Multilingual Premiere Screening Rooms (`/premiere/:slug`, `v4.1`–`v4.8`)](#4-multilingual-premiere-screening-rooms-premiereslug-v41v48)
-5. [Pro Video Studio & Speech-Reactive RTX Neural Twin (`v2.6`–`v4.6`)](#5-pro-video-studio--speech-reactive-rtx-neural-twin-v26v46)
-6. [Live Virtual Broadcast Switcher (`v4.3`)](#6-live-virtual-broadcast-switcher-v43)
-7. [Multi-Track Broadcast Audio Mastering & Foley DAW (`v4.2`)](#7-multi-track-broadcast-audio-mastering--foley-daw-v42)
-8. [Autonomous 6-Stage Film Director Agent (`v4.0`–`v4.1`)](#8-autonomous-6-stage-film-director-agent-v40v41)
-9. [Blender 5.3 Previz, Phone-Cam QR, World Bible, Cinema Sequencer & Three.js (`v3.2`–`v3.9`)](#9-blender-53-previz-phone-cam-qr-world-bible-cinema-sequencer--threejs-v32v39)
-10. [Logic Chain, 29-Agent Fleet, `/approve` Queue & SVA-Gate (`v1.0`–`v2.5`)](#10-logic-chain-29-agent-fleet-approve-queue--sva-gate-v10v25)
+2. [Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)](#2-clone-timeline-director-v56--ugc-realism-lab--voice-lock-v55)
+3. [CTR Thumbnail A/B Lab (`v5.4`), Split-Screen Reaction Studio (`v5.3`) & Channel Batch Autopilot (`v5.2`)](#3-ctr-thumbnail-ab-lab-v54-split-screen-reaction-studio-v53--channel-batch-autopilot-v52)
+4. [8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1`)](#4-8-bit-retro-game-edutainment--last-frame-chain-v51)
+5. [Viral Clips & Chapters (`v5.0`)](#5-viral-clips--chapters-v50)
+6. [Global Dubbing & Neural Twin Lip-Sync (`v4.7`–`v4.9`)](#6-global-dubbing--neural-twin-lip-sync-v47v49)
+7. [Multilingual Premiere Screening Rooms (`/premiere/:slug`, `v4.1`–`v4.8`)](#7-multilingual-premiere-screening-rooms-premiereslug-v41v48)
+8. [Pro Video Studio & Speech-Reactive RTX Neural Twin (`v2.6`–`v4.6`)](#8-pro-video-studio--speech-reactive-rtx-neural-twin-v26v46)
+9. [Live Virtual Broadcast Switcher (`v4.3`)](#9-live-virtual-broadcast-switcher-v43)
+10. [Multi-Track Broadcast Audio Mastering & Foley DAW (`v4.2`)](#10-multi-track-broadcast-audio-mastering--foley-daw-v42)
+11. [Autonomous 6-Stage Film Director Agent (`v4.0`–`v4.1`)](#11-autonomous-6-stage-film-director-agent-v40v41)
+12. [Blender 5.3 Previz, Phone-Cam QR, World Bible, Cinema Sequencer & Three.js (`v3.2`–`v3.9`)](#12-blender-53-previz-phone-cam-qr-world-bible-cinema-sequencer--threejs-v32v39)
+13. [Logic Chain, 29-Agent Fleet, `/approve` Queue & SVA-Gate (`v1.0`–`v2.5`)](#13-logic-chain-29-agent-fleet-approve-queue--sva-gate-v10v25)
 
 ---
 
@@ -25,7 +27,7 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 | :--- | :--- |
 | `/` | **Logic Chain**: 4-stage multi-model reasoning (`Architect → Algorithm → Critic → Integrator`), Privacy Membrane, JEV consensus & Ed25519 receipts |
 | `/approve` | **Approve Queue**: 1-tap human-in-the-loop governance gate for Logic Chain votes, media renders, and Approve-to-Publish Premiere portals |
-| `/media` | **Media & Design Studio**: All 20 sovereign local video, 3D, audio, avatar, dubbing, broadcast, and viral clipping tabs |
+| `/media` | **Media & Design Studio**: All 26 sovereign local video, 3D, audio, avatar, clone timeline, realism, dubbing, broadcast, and viral clipping tabs |
 | `/code` | **Code Forge**: Generate multi-file application packs directly from Logic Chain runs |
 | `/engagements` | **Engagements**: Customer-owned handoff runbooks and auto-logged Premiere deliveries |
 | `/skills` | **Skills**: Zero-LLM Leave-One-Out Skill Crystallizer and capability library |
@@ -39,7 +41,21 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 
 ---
 
-## 2. CTR Thumbnail A/B Lab (`v5.4`), Split-Screen Reaction Studio (`v5.3`) & Channel Batch Autopilot (`v5.2`)
+## 2. Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)
+
+- **Clone Timeline Director (`v5.6`)** (`/media` → `Clone Timeline Director (v5.6)`):
+  1. Select any Digital Twin from your vault and click **`Lock Outfit`** to bind a **Dual-Anchor (`@image_1` facial reference + `@image_2` full-body outfit lock)**.
+  2. Pick one of **5 Clone Use-Case Formats** (`Studio Talking-Head`, `Tokyo Street Vlog`, `VFX Reel Hook`, `Brand Spec Ad`, `AI Podcast Host`) and one of **4 Natural Gaze Choreography Presets** (`Slow Look-Right + Self-Point`, `Handheld Vlog Glance`, `Executive Two-Beat Nod`, `Podcast Listener Reaction`).
+  3. Enter your spoken script, keep **`Inject Natural Thinking Pauses ([pause 0.45s])`** enabled (and toggle **`I2V Reference Shortcut`** when omitting redundant environment/lighting lines), inspect the live **Compiled 8-Section Verbatim Timeline Prompt** (`FORMAT / SUBJECT / WARDROBE / ENVIRONMENT / STYLE ANCHOR / DELIVERY / LOGIC RULE / NEGATIVE PROMPT / ACTION`), and click **`Produce Clone Preview, <=13s Audio Chunks & Timeline Kit (v5.6)`**.
+  4. Download the individual **`<=13s` `.mp3` Audio Reference Chunks** (strictly capped under 13s for Kling/Seedance/Wan lip-sync), preview the **Speech-Reactive Dual-State RTX Twin Clone Preview (`-14 LUFS`)**, or export the GlyphSmith Ed25519-sealed **Timeline Kit `.zip`**.
+- **UGC Realism & Voice Lock (`v5.5`)** (`/media` → `UGC Realism & Voice Lock (v5.5)`):
+  1. Complete the **9-Question Realism Intake** (persona, ethnicity, age, hair, outfit, candid pose, room setting, camera framing, mood) — FRAYMUS automatically runs the **Anti-AI Vocabulary Rewriter** (`"freckles"` → `"subtle melanin clustering with irregular sizing and organic depth"`) and locks **6 Skin Imperfection Anchors + 3-Layer Lived-In Room + Anti-Plastic Negative Prompt**.
+  2. Generate the candid smartphone-selfie anchor on local **RTX SDXL** and compare **Raw vs `24mm` Phone-Cam Optical FX** (barrel distortion, vignette, indoor sensor grain) side-by-side, or export the **UGC Persona Pack `.zip`**.
+  3. Use the **4-Stage Sovereign Voice Consistency Lock** panel to run Spectral Speech Enhance (`75–90%` wet/dry) + Locked Voice Identity + Procedural Room/Café/Car/Street Ambience Re-Injection + `-14 LUFS` MP4 re-mux.
+
+---
+
+## 3. CTR Thumbnail A/B Lab (`v5.4`), Split-Screen Reaction Studio (`v5.3`) & Channel Batch Autopilot (`v5.2`)
 
 - **CTR Thumbnail A/B Lab (`v5.4`)** (`/media` → `CTR Thumbnail A/B Lab (v5.4)`): Enter a video topic, choose a vault MP4 hero frame and Digital Twin reaction cutout, and click **`Generate 3 Thumbnail Variants + 5 Scored Titles (v5.4)`**. Live-test any of the 3 `1280×720` thumbnails (`Curiosity Gold`, `Cyan/Crimson Split`, `Arcade Neon Pop`) against any of the 5 scored viral titles inside the **YouTube Desktop & Mobile Home Feed A/B Simulator**, then copy winning metadata or download the Ed25519-sealed **CTR Launch Pack `.zip`**.
 - **Split-Screen Reaction Studio (`v5.3`)** (`/media` → `Split-Screen Reaction (v5.3)`): Pair any `9:16` Short or 8-Bit Explainer with your **Speech-Reactive Dual-State RTX Neural Twin** on a `1280×720` dark geometric wireframe stage (`Obsidian Cyber Grid`, `Emerald Tech`, `Tungsten Gold`) across 3 layouts (`Tutorial Wireframe`, `50/50 Duet`, `Center Spotlight`) with bold all-caps kinetic commentary captions at `-14 LUFS`.

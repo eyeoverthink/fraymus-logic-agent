@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v5.4.0`) — Technical Architecture
+# FRAYMUS Logic Agent (`v5.6.0`) — Technical Architecture
 
-This document details the engineering patterns, storage schema, FFmpeg filtergraph invariants, local GPU/LLM orchestration, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v5.0.0`)**.
+This document details the engineering patterns, storage schema, FFmpeg filtergraph invariants, local GPU/LLM orchestration, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v5.6.0`)**.
 
 ---
 
@@ -44,12 +44,17 @@ Media pipelines in `server/media/` enforce strict FFmpeg invariants verified acr
    - Downsamples RTX SDXL output to 1/4 resolution with `flags=area`, then upscales back to `720×1280` / `1280×720` with `flags=neighbor` so authentic 8-bit pixels remain razor-sharp with zero bilinear blur.
    - Extracts each rendered scene's exact final decoded frame via `ffmpeg -sseof -0.1 -i sceneN.mp4 -frames:v 1 sceneN_endframe.png` and passes it directly as Scene `N+1`'s starting anchor frame for seamless multi-scene chaining (`10s → 20s → 30s`).
    - Synthesizes a 44.1kHz stereo NES-style pulse-wave / triangle-bass / LFSR-noise Chiptune WAV in pure Node.js PCM.
+7. **`24mm` Phone-Cam Optical FX & 4-Stage Voice Consistency Lock (`v5.5.0`)**:
+   - Applies deterministic FFmpeg `lenscorrection` (subtle `24mm` barrel curvature), natural corner vignette, and indoor sensor luminance grain to break synthetic AI gloss on candid UGC portraits.
+   - Executes a 4-stage voice lock chain (spectral speech enhance blended at `75–90%` wet/dry, locked neural voice identity, procedural café/car/street ambience bed re-injection, and `-14 LUFS` EBU R128 MP4 re-mux).
+8. **Dual-Anchor Timeline Prompt Compiler & `<= 13s` Audio Reference Chunker (`v5.6.0`)**:
+   - Compiles an 8-section verbatim Timeline Prompt (`FORMAT..ACTION`) with Dual-Anchor `@image_1 + @image_2` identity/wardrobe locks, `[pause 0.45s]` natural thinking-pause injection, and automatic sentence-boundary audio slicing capped strictly at `<= 13s` per `.mp3` chunk for Kling/Seedance/Wan lip-sync compatibility.
 
 ---
 
 ## 4. Local GPU, 3D & Open-Weights Orchestration
 
-| Local Engine | Endpoint / Binary | Role in FRAYMUS `v5.0.0` |
+| Local Engine | Endpoint / Binary | Role in FRAYMUS `v5.6.0` |
 | :--- | :--- | :--- |
 | **ComfyUI (RTX GPU)** | `http://127.0.0.1:8188` | `SDXL 1.0`, `Animagine XL 4.0`, `Wan 2.2 TI2V 5B` (6s Talking & Idle/Blink neural twin loops + cinema clips), `ACE-Step 1.5 Turbo` (stereo music) |
 | **Ollama** | `http://127.0.0.1:11434` | Multi-model Logic Chain Fleet auto-wiring, 7-language script translation (`llama3.1:8b` / `hermes3:8b` / `qwen3:8b`), and Viral Clip retention hook scoring |

@@ -1,6 +1,6 @@
 # FRAYMUS Backend Engine (`server/`)
 
-The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.0.0`)** — zero external web frameworks, built-in `node:http`, `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
+The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.6.0`)** — zero external web frameworks, built-in `node:http`, `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
 
 ---
 
@@ -14,7 +14,7 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.0
 | `server/llm.js` | Provider-agnostic LLM router (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
 | `server/ollama.js` | Local Ollama model discovery and 1-click multi-model Fleet auto-wiring |
 | `server/env.js` | Lightweight `.env` loader |
-| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v5.0.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
+| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v5.6.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
 
 ## Logic Chain Subsystem (`server/chain/`)
 
@@ -28,6 +28,8 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.0
 
 | Module | Milestone | Responsibility |
 | :--- | :--- | :--- |
+| `avatarCloneDirector.js` | `v5.6.0` | Dual-Anchor Outfit Lock (`@image_1 + @image_2`), 5 Clone Use Cases, 4 Gaze Presets, 8-Section Verbatim Timeline Prompt, `[pause 0.45s]` Injector, `<=13s` `.mp3` Audio Chunker, Dual-State RTX Twin Preview (`-14 LUFS`) & `.zip` Kit |
+| `influencerRealismLab.js` | `v5.5.0` | 9-Question UGC Realism Intake, Anti-AI Vocabulary Rewriter, 6 Skin Imperfection Anchors + 3-Layer Lived-In Room, RTX SDXL + `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Consistency Lock |
 | `thumbnailCtrLab.js` | `v5.4.0` | 3-variant `1280×720` High-CTR Thumbnail compositor (with circular Digital Twin cutout) + 5-title Ollama/heuristic CTR scorer + CTR Launch Pack `.zip` |
 | `splitScreenReactionStudio.js` | `v5.3.0` | `1280×720` Dark Wireframe Reaction & Tutorial Stage (3 layouts × 3 themes + Speech-Reactive Dual-State RTX Neural Twin + all-caps kinetic commentary + `-14 LUFS`) |
 | `channelBatchFactory.js` | `v5.2.0` | 1-click multi-episode Faceless Channel Batch queue with live SSE telemetry, Publishing Calendar, RFC-4180 `UPLOAD_SCHEDULE.csv`, optional auto-dubs & `.zip` |

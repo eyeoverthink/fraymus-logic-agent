@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v5.4.0`) — Documentation Hub
+# FRAYMUS Logic Agent (`v5.6.0`) — Documentation Hub
 
-Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.4.0`)** — a 100% sovereign local AI filmmaking, digital-twin avatar, multi-language broadcast, 8-bit retro edutainment, split-screen reaction, channel batch autopilot, CTR thumbnail A/B lab, and cryptographic multi-agent engineering workstation.
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.6.0`)** — a 100% sovereign local AI filmmaking, neural digital-twin avatar, clone timeline director, candid UGC realism lab, multi-language broadcast, 8-bit retro edutainment, split-screen reaction, channel batch autopilot, CTR thumbnail A/B lab, and cryptographic multi-agent engineering workstation.
 
 ---
 
@@ -8,23 +8,25 @@ Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v5.4
 
 | Document | Scope |
 | :--- | :--- |
-| **[Root README](../README.md)** | Executive overview, Quick Start, Flagship Showcase, Architecture Diagram, Hardware Matrix & Release Timeline (`v1.0.0` → `v5.0.0`) |
-| **[Studio Operator's Guide](STUDIO_GUIDE.md)** | Step-by-step walkthrough of every Media & Design Studio tab (`v2.3` → `v5.0`), Logic Chain, `/approve` Queue, Agent Fleet, and `/premiere/:slug` |
-| **[Complete API Reference](API_REFERENCE.md)** | Full HTTP + SSE REST API specification with routes, request bodies, and response formats across all subsystems |
+| **[Root README](../README.md)** | Executive overview, Quick Start, Flagship Showcase, Architecture Diagram, Hardware Matrix & Release Timeline (`v1.0.0` → `v5.6.0`) |
+| **[Studio Operator's Guide](STUDIO_GUIDE.md)** | Step-by-step walkthrough of every Media & Design Studio tab (`v2.3` → `v5.6`), Logic Chain, `/approve` Queue, Agent Fleet, and `/premiere/:slug` |
+| **[Complete API Reference](API_REFERENCE.md)** | Full HTTP + SSE REST API specification with routes, request bodies, and response formats across all subsystems (`v1.0.0` → `v5.6.0`) |
 | **[Technical Architecture](ARCHITECTURE.md)** | Deep-dive into SQLite WAL storage, FFmpeg filtergraph engineering, RTX ComfyUI pipelines, Ollama routing, and Ed25519 / GlyphSmith cryptography |
-| **[Backend Module Map](../server/README.md)** | Directory map of `server/` and all 28 modules inside `server/media/` |
+| **[Backend Module Map](../server/README.md)** | Directory map of `server/` and all sovereign engines inside `server/media/` |
 | **[Frontend Module Map](../src/README.md)** | Directory map of `src/routes/` and all React 19 Media Studio components |
 
 ---
 
 ## Live Visual Proof Gallery (`docs/screenshots/`)
 
-Every major release from `v1.0.0` through `v5.0.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
+Every major release from `v1.0.0` through `v5.6.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
 
-### Flagship `v4.4.0` → `v5.4.0` Sovereign Content Factory, Broadcast & Neural Twin Proofs
+### Flagship `v4.4.0` → `v5.6.0` Sovereign Avatar Clone, Realism, Content Factory & Neural Twin Proofs
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v5.6.0`** | **Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock** (Dual-Anchor `@image_1 + @image_2` + 8-Section Verbatim Timeline Prompt + `[pause 0.45s]` + `2× <=13s` `.mp3` Audio Chunks + Dual-State RTX Twin Preview at `-14.7 LUFS` + `1.51 MB` `.zip` Kit) | ![v5.6.0 Avatar Clone Timeline Director](screenshots/69-avatar-clone-timeline-director-v56.png) |
+| **`v5.5.0`** | **AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Voice Lock** (RTX 5070 SDXL Candid UGC Persona in `15.8s` + Raw vs `24mm` Optical FX + Anti-AI `"freckles" → "melanin clustering"` Rewrite + `1.91 MB` `.zip` + `2.9s` `-14.4 LUFS` Voice Consistency Lock) | ![v5.5.0 UGC Realism Lab and Voice Lock](screenshots/68-ugc-realism-voice-lock-v55.png) |
 | **`v5.4.0`** | **CTR Thumbnail A/B Lab & Hook Title Simulator** (`3× 1280×720` High-CTR Thumbnails `10.8% / 9.9% / 9.6%` + 5 Scored Titles + Live YouTube Desktop/Mobile Feed Preview + `1.34 MB` `.zip` in `0.6s`) | ![v5.4.0 CTR Thumbnail A/B Lab](screenshots/67-ctr-thumbnail-ab-lab-v54.png) |
 | **`v5.3.0`** | **Split-Screen Reaction, Explainer & Tutorial Studio** (`1280×720` Wireframe Stage · `9:16` RTX 8-Bit Explainer Left · Speech-Reactive Dual-State RTX Twin + Gold Halo Right · `-14.7 LUFS` in `28.8s`) | ![v5.3.0 Split-Screen Reaction](screenshots/66-split-screen-reaction-studio-v53.png) |
 | **`v5.2.0`** | **Faceless Channel Batch Factory & Content Calendar Autopilot** (`3`-Day Scheduled Drop · `UPLOAD_SCHEDULE.csv` · `-14.3/-15.2/-15.3 LUFS` · `2.36 MB` Channel Drop `.zip`) | ![v5.2.0 Channel Batch](screenshots/65-channel-batch-calendar-autopilot-v52.png) |
@@ -46,4 +48,4 @@ Every major release from `v1.0.0` through `v5.0.0` is verified live against a re
 | **`v4.1.0`** | **Sovereign Premiere Delivery Portal & Approve-to-Publish** (`/premiere/:slug` Screening Room + offline SHA-256/Ed25519 audit + Client Sign-Off) | ![v4.1.0 Premiere Screening Room](screenshots/51-sovereign-premiere-screening-room-v41.png) |
 | **`v4.0.0`** | **Autonomous 6-Stage Film Director Agent** (1-Brief → Blender 5.3 `.glb` → Master MP4 → Social Pack → Premiere Dossier in `27.1s`) | ![v4.0.0 Autonomous Director](screenshots/50-autonomous-film-director-v4.png) |
 
-All 63 historical screenshots (from `01` through `63`) live inside [`docs/screenshots/`](screenshots/).
+All 69 historical screenshots (from `01` through `69`) live inside [`docs/screenshots/`](screenshots/).

@@ -1,13 +1,13 @@
-# FRAYMUS Logic Agent (`v5.5.0`)
+# FRAYMUS Logic Agent (`v5.6.0`)
 
-[![Release: v5.5.0](https://img.shields.io/badge/release-v5.5.0-f43f5e.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v5.6.0](https://img.shields.io/badge/release-v5.6.0-8b5cf6.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 68 Live Verified](https://img.shields.io/badge/live%20proofs-68%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 69 Live Verified](https://img.shields.io/badge/live%20proofs-69%20screenshots-f59e0b.svg)](docs/README.md)
 
-**A 100% sovereign local AI filmmaking, neural digital-twin avatar, multi-language global dubbing, viral short-form clipping, and cryptographic multi-agent engineering workstation.**  
+**A 100% sovereign local AI filmmaking, neural digital-twin avatar, clone timeline direction, candid UGC realism, multi-language global dubbing, viral short-form clipping, and cryptographic multi-agent engineering workstation.**  
 Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
 
 ---
@@ -16,19 +16,20 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 | Guide | What You'll Find Inside |
 | :--- | :--- |
-| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (63 live-verified screenshots) |
-| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 20 Media & Design Studio tabs, Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
-| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v5.0.0` |
+| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (69 live-verified screenshots) |
+| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 26 Media & Design Studio tabs, Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
+| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v5.6.0` |
 | **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Deep technical architecture: SQLite WAL schema, deadlock-free FFmpeg filtergraphs, RTX ComfyUI graphs, Ollama & Ed25519 / GlyphSmith cryptography |
 | **[`server/README.md`](server/README.md)** | Backend runtime & module map (`server/` + all `server/media/` engines) |
 | **[`src/README.md`](src/README.md)** | Frontend React 19 + TanStack Router route & component map |
 
 ---
 
-## What Makes FRAYMUS `v5.5.0` Different
+## What Makes FRAYMUS `v5.6.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (`v5.6.0`)** | Compiles the full **8-Section Verbatim Timeline Prompt** (`FORMAT / SUBJECT / WARDROBE / ENVIRONMENT / STYLE ANCHOR / DELIVERY / LOGIC RULE / NEGATIVE PROMPT / ACTION`) with **Dual-Anchor Face (`@image_1`) + Full-Body Outfit Lock (`@image_2`)**, **5 Clone Use-Case Formats** (`Studio Talking-Head`, `Tokyo Street Vlog`, `VFX Reel Hook`, `Brand Spec Ad`, `AI Podcast Host`), **4 Natural Gaze Choreography Presets**, **I2V Reference Shortcut**, **Automatic Micro-Pause Injection (`[pause 0.45s]`)**, **`<= 13s` Audio Reference Chunker** (auto-slicing `.mp3` chunks guaranteed under 13s for Kling/Seedance/Wan lipsync), **Dual-State Speech-Reactive RTX Neural Twin Clone Preview (`-14.7 LUFS`)**, **GlyphSmith Ed25519**, and a 1-click **Timeline Kit `.zip`**! |
 | **AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Lock (`v5.5.0`)** | 9-Question Realism Intake Skill + **Anti-AI Vocabulary Rewriter** (`"freckles"` → `"subtle melanin clustering with irregular sizing and organic depth"`) + **6 Skin Imperfection Anchors + 3-Layer Lived-In Room + Anti-Plastic Negative Prompt** → generates genuine candid smartphone-selfie personas on local **RTX SDXL (`15.8s`)** with a deterministic **`24mm` Optical Phone-Cam FX** pass (barrel distortion, vignette, indoor sensor grain), PLUS a **4-Stage Sovereign Voice Consistency Pipeline** (Spectral Speech Enhance `75–90%` wet/dry + Locked Voice Identity + Procedural Café/Car/Street Ambience Re-Injection + `-14 LUFS` MP4 re-mux in `2.9s`)! |
 | **Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator (`v5.4.0`)** | Generates **3 competing `1280×720` High-CTR Thumbnail Variants** (`Curiosity Gold`, `Cyan/Crimson Split`, `Arcade Neon Pop`) with oversized baked impact typography & your circular Digital Twin reaction cutout + **5 scored Viral Title Variants** (`Curiosity Gap`, `Clarity`, `Mobile-Safe Length` via local Ollama or CTR heuristics), lets you live-test any Thumbnail × Title combo inside a **YouTube Desktop & Mobile Home Feed A/B Simulator**, and exports a 1-click Ed25519-sealed **CTR Launch Pack `.zip`** (`0.6s` live)! |
 | **Split-Screen Reaction, Explainer & Tutorial Studio (`v5.3.0`)** | Pairs any `9:16` vertical Short or 8-Bit Explainer on a glowing dark geometric wireframe stage (**Obsidian Cyber Grid**, **Emerald Tech**, **Tungsten Gold**) across **3 broadcast layouts** (`Tutorial Wireframe`, `50/50 Reaction Duet`, `Center Spotlight`) with your **Speech-Reactive Dual-State RTX Neural Twin (Talking + Idle/Blink + Gold Speaking Halo)**, bold all-caps kinetic commentary subtitles, sidechain-ducked `-14 LUFS` mastering & GlyphSmith Ed25519 seal (`28.8s` live)! |
@@ -85,7 +86,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Lock (`v5.5.0`)
+### 1. Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (`v5.6.0`)
+
+#### Dual-Anchor `@image_1 + @image_2` + Compiled 8-Section Verbatim Timeline Prompt (`FORMAT..ACTION` + `[pause 0.45s]`) + `2× <=13s` `.mp3` Audio Chunks + Dual-State RTX Twin Preview (`-14.7 LUFS` · `1.51 MB` `.zip` Kit)
+![Sovereign Avatar Clone Timeline Director and Dual-Anchor Outfit Lock v5.6.0](docs/screenshots/69-avatar-clone-timeline-director-v56.png)
+
+---
+
+### 2. AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Lock (`v5.5.0`)
 
 #### Live RTX 5070 SDXL Candid UGC Persona (`15.8s` · Raw vs `24mm` Phone-Cam FX · Anti-AI `"freckles" → "melanin clustering"` Rewrite · `1.91 MB` `.zip` + `2.9s` `-14.4 LUFS` Voice Consistency Lock)
 ![AI Influencer Realism Lab 24mm Phone FX and Voice Lock v5.5.0](docs/screenshots/68-ugc-realism-voice-lock-v55.png)
@@ -292,7 +300,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`5.5.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`5.6.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST/DELETE /api/media/clone-director/*` | **v5.6** Sovereign Avatar Clone Timeline Director (Dual-Anchor Outfit Lock, 8-Section Timeline Prompt, `<=13s` Audio Chunker, Dual-State Preview & `.zip`) |
 | `GET/POST/DELETE /api/media/realism-lab/*` | **v5.5** 9-Question UGC Realism Intake, Anti-AI Rewriter, `24mm` Phone-Cam Optical FX & 4-Stage Voice Consistency Lock |
 | `GET/POST/DELETE /api/media/ctr-lab/*` | **v5.4** Sovereign CTR Thumbnail A/B Lab (`3× 1280×720` Thumbnails, 5 Scored Titles, Feed Preview & `.zip`) |
 | `GET/POST/DELETE /api/media/reaction/*` | **v5.3** Split-Screen Reaction & Tutorial Studio (`16:9` Wireframe Stage + Dual-State RTX Twin + Kinetic Commentary) |
@@ -326,8 +335,10 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v5.4.0`)
+## Release History (`v1.0.0` → `v5.6.0`)
 
+- **`v5.6.0`**: Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (Dual-Anchor `@image_1 + @image_2`, 5 Clone Use-Case Formats, 4 Natural Gaze Choreography Presets, 8-Section Verbatim Timeline Prompt, `[pause 0.45s]` Natural Pause Injector, `<=13s` `.mp3` Audio Chunker, Dual-State RTX Twin Preview at `-14 LUFS`, GlyphSmith Ed25519 & Timeline Kit `.zip`)
+- **`v5.5.0`**: AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Consistency Lock (9-Question Realism Intake, Anti-AI Vocabulary Rewriter, 6 Skin Imperfection Anchors + 3-Layer Lived-In Room, RTX SDXL Candid Portrait + `24mm` Optical FX & 4-Stage Spectral Enhance + Ambience + `-14 LUFS` Voice Lock)
 - **`v5.4.0`**: Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator (`3× 1280×720` Thumbnails, 5 Scored Viral Titles, Live YouTube Desktop/Mobile Feed A/B Previewer & CTR Launch Pack `.zip`)
 - **`v5.3.0`**: Split-Screen Reaction, Explainer & Tutorial Studio (`16:9` Dark Wireframe Stage, 3 Broadcast Layouts, Speech-Reactive Dual-State RTX Neural Twin & Bold All-Caps Kinetic Commentary)
 - **`v5.2.0`**: 1-Click Faceless Channel Batch Factory & 7-Day Content Calendar Autopilot (Live SSE Episode Queue, Publishing Calendar, RFC-4180 `UPLOAD_SCHEDULE.csv` & Channel Drop `.zip`)
@@ -352,7 +363,7 @@ HOST=0.0.0.0 PORT=3002 npm start
 ## Tests, Lint & Build
 
 ```bash
-npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v5.0.0, 100% offline deterministic)
+npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v5.6.0, 100% offline deterministic)
 npm run lint     # ESLint (0 errors / 0 warnings)
 npm run build    # Production Vite bundle -> dist/
 ```

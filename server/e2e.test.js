@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "5.5.0");
+    assert.equal(health.data.version, "5.6.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "5.5.0");
+    assert.equal(exp.data.version, "5.6.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1349,6 +1349,51 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(realPersDel.data.deleted, true);
     const vlDel = await apiJson(srv.baseUrl, `/api/media/realism-lab/voice-lock/${vLock.data.run.id}`, { method: "DELETE" });
     assert.equal(vlDel.data.deleted, true);
+
+    // v5.6.0: Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock
+    const clCtx = await apiJson(srv.baseUrl, "/api/media/clone-director/context");
+    assert.equal(clCtx.status, 200);
+    assert.equal(clCtx.data.use_cases.length, 5);
+    assert.equal(clCtx.data.gaze_presets.length, 4);
+
+    const outLock = await apiJson(srv.baseUrl, "/api/media/clone-director/outfit-anchor", {
+      method: "POST",
+      body: {
+        twin_id: twinSave.data.twin.id,
+        outfit_description: "Cream work jacket over white tee, fitted black trousers",
+      },
+    });
+    assert.equal(outLock.status, 200);
+    assert.equal(outLock.data.twin.dual_anchor_ready, true);
+
+    const clProd = await apiJson(srv.baseUrl, "/api/media/clone-director/produce", {
+      method: "POST",
+      body: {
+        use_case_id: "studio-talking-head",
+        avatar_twin_id: twinSave.data.twin.id,
+        duration_sec: 9,
+        aspect: "16:9",
+        gaze_id: "look-right-self-point",
+        inject_natural_pauses: true,
+        offline_only: true,
+      },
+    });
+    assert.equal(clProd.status, 201);
+    assert.ok(clProd.data.run.compiled.timeline_prompt_text.includes("LOGIC RULE:"));
+    assert.ok(clProd.data.run.compiled.timeline_prompt_text.includes("NEGATIVE PROMPT:"));
+    assert.ok(clProd.data.run.compiled.timeline_prompt_text.includes("[pause"));
+    assert.ok(clProd.data.run.audio_chunks.every((c) => c.under_13s_cap === true && c.audio_url.endsWith(".mp3")));
+    assert.ok(clProd.data.run.video_url.endsWith("_clone_preview.mp4"));
+    assert.ok(clProd.data.run.zip_url.endsWith(".zip"));
+
+    const clZipRes = await fetch(`${srv.baseUrl}${clProd.data.run.zip_url}`);
+    assert.equal(clZipRes.status, 200);
+    const clZipBytes = new Uint8Array(await clZipRes.arrayBuffer());
+    assert.equal(clZipBytes[0], 0x50);
+    assert.equal(clZipBytes[1], 0x4b);
+
+    const clDel = await apiJson(srv.baseUrl, `/api/media/clone-director/${clProd.data.run.id}`, { method: "DELETE" });
+    assert.equal(clDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

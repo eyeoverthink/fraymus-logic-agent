@@ -62,6 +62,7 @@ import ChannelBatchPanel from "@/components/media/ChannelBatchPanel";
 import SplitScreenReactionPanel from "@/components/media/SplitScreenReactionPanel";
 import ThumbnailCtrLabPanel from "@/components/media/ThumbnailCtrLabPanel";
 import InfluencerRealismPanel from "@/components/media/InfluencerRealismPanel";
+import AvatarCloneDirectorPanel from "@/components/media/AvatarCloneDirectorPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -374,7 +375,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v5.5
+              FORGE Pro Studio · v5.6
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -446,6 +447,9 @@ export default function MediaForgePage() {
           </TabsTrigger>
           <TabsTrigger value="realism-lab" className="text-xs gap-1.5 font-semibold">
             <Camera className="w-3.5 h-3.5 text-rose-500" /> UGC Realism &amp; Voice Lock (v5.5)
+          </TabsTrigger>
+          <TabsTrigger value="clone-director" className="text-xs gap-1.5 font-semibold">
+            <Clapperboard className="w-3.5 h-3.5 text-indigo-500" /> Clone Timeline Director (v5.6)
           </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
@@ -542,6 +546,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: AI INFLUENCER REALISM & VOICE LOCK (v5.5.0) */}
         <TabsContent value="realism-lab" className="space-y-5">
           <InfluencerRealismPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: SOVEREIGN AVATAR CLONE TIMELINE DIRECTOR (v5.6.0) */}
+        <TabsContent value="clone-director" className="space-y-5">
+          <AvatarCloneDirectorPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

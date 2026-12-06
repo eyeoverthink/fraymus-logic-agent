@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v5.4.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v5.6.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,7 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "5.4.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "5.6.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
 | `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
@@ -17,7 +17,24 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 ---
 
-## 2. CTR Thumbnail A/B Lab (`v5.4.0`), Split-Screen Reaction (`v5.3.0`) & Channel Batch Autopilot (`v5.2.0`)
+## 2. Clone Timeline Director (`v5.6.0`) & AI Influencer Realism Lab + Voice Lock (`v5.5.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/clone-director/context` | Returns `{ use_cases (5), gaze_presets (4), digital_twins, voices, runs }` |
+| `POST /api/media/clone-director/outfit-anchor` | Body: `{ twin_id, outfit_description, outfit_image_url? }` → Binds Dual-Anchor Face (`@image_1`) + Full-Body Outfit Lock (`@image_2`) onto a Digital Twin |
+| `POST /api/media/clone-director/compile` | Body: `{ twin_id, use_case_id, gaze_preset_id, script_text, duration_sec, aspect, inject_pauses, i2v_shortcut }` → Returns live 8-Section Verbatim Timeline Prompt (`FORMAT..ACTION`), `[pause]` script & `<=13s` chunk plan |
+| `POST /api/media/clone-director/produce` | Body: same as `/compile` + `{ voice_id, offline_only }` → `201 { run }` with `<=13s` `.mp3` Audio Reference Chunks, Dual-State RTX Neural Twin Clone Preview MP4 (`-14 LUFS`), GlyphSmith `fx_id` & Timeline Kit `.zip` |
+| `DELETE /api/media/clone-director/:id` | Deletes a saved Clone Timeline Director run |
+| `GET /api/media/realism-lab/context` | Returns `{ intake_questions (9), skin_anchors (6), ambience_presets, comfy_online, digital_twins, available_videos, personas, voice_locks }` |
+| `POST /api/media/realism-lab/compile-prompt` | Body: `{ answers }` → Runs Anti-AI Vocabulary Rewriter (`"freckles"` → `"melanin clustering"`) + 6 Skin Imperfection Anchors + 3-Layer Lived-In Room + Anti-Plastic Negative Prompt |
+| `POST /api/media/realism-lab/persona` | Body: `{ name, answers, apply_phone_24mm_fx, use_rtx_sdxl, save_as_twin, offline_only }` → `201 { persona }` with Raw + `24mm` Phone-Cam Optical FX portraits, optional Digital Twin Vault registration, GlyphSmith `fx_id` & `.zip` |
+| `POST /api/media/realism-lab/voice-lock` | Body: `{ title, script_text, voice_id, speech_enhance_mix (0.75..0.90), ambience_preset, source_video_url?, offline_only }` → `201 { voice_lock }` with 4-Stage Spectral Enhance + Locked Voice + Procedural Ambience + `-14 LUFS` MP3/MP4 |
+| `DELETE /api/media/realism-lab/personas/:id` · `DELETE /api/media/realism-lab/voice-locks/:id` | Deletes a saved UGC Realism Persona or Voice Lock session |
+
+---
+
+## 3. CTR Thumbnail A/B Lab (`v5.4.0`), Split-Screen Reaction (`v5.3.0`) & Channel Batch Autopilot (`v5.2.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |
