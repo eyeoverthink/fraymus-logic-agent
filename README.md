@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v9.3.0` — Modular Routers, `<500 kB` Bundle, Native Tool-Calling Loop, Director Craft Compiler & Prompt Cache Doctor)
+# FRAYMUS Logic Agent (`v9.4.0` — Live Autonomous Team OS, P2P Delegation, Timezone Cron & Auto-Review Cockpit)
 
-[![Release: v9.3.0](https://img.shields.io/badge/release-v9.3.0%20Round%207%20Upgraded-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v9.4.0](https://img.shields.io/badge/release-v9.4.0%20Team%20OS-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
@@ -8,7 +8,12 @@
 [![Yin/Yang Audit Loop](https://img.shields.io/badge/Yin%2FYang%20Protocol-Round%208%20Open-10b981.svg)](YIN_YANG_PROTOCOL.md)
 [![Visual Proofs: 89 Live Verified](https://img.shields.io/badge/live%20proofs-89%20screenshots-f59e0b.svg)](#5-flagship-live-visual-proofs)
 
-> **What's New in `v9.3.0` (Round 7 Cross-Audit Closures + Part B Architecture + Prompt Cache Doctor):**
+> **What's New in `v9.4.0` (Live Autonomous Team OS — Abstracted from `eyeoverthink-ai` + Security/Cache Hardened):**
+> - **Per-Slot Queues, Crash Recovery & P2P `ask_agent` (`server/team/orchestrator.js`, `server/routes/team.js`):** Sequential per-agent queue + parallel multi-agent execution, startup crash recovery (`running` safe interrupt + `queued` resume + orphaned pending approval expiry), `A -> B -> A` deadlock guard, async `reply` timeout fallback, and unified real-time `/api/team/events` SSE bus.
+> - **Timezone-Aware 5-Field Cron & Auto-Review Gate (`server/team/cron.js`, `server/team/review.js`):** Zero-dependency cron scheduler (`Asia/Tokyo`, `America/Los_Angeles`, etc.), plain-English `ask_first` > `allow_auto` policy rules, built-in irreversible safeguards (`workspace_delete`, `external_dispatch`), and mid-turn inline approval cards signed with Ed25519 `SVA-AP/1` receipts.
+> - **Path-Jailed `/workspace`, Two-Tier Memory & AES-256-GCM Vault (`server/team/workspace.js`):** Symlink-safe shared `/workspace`, editable `MEMORY.md` + `USER.md` with static-prefix cache discipline (zero timestamps in system prompts), encrypted write-only SQLite Vault, pinned-IP SSRF-safe `fetch_url` & `external_dispatch`, lazy **`/team`** UI (`src/routes/team.jsx`), and **26-tool MCP** (`fraymus_ask_team_agent`, `fraymus_manage_routine`, `fraymus_evaluate_auto_review`).
+>
+> **Previously in `v9.3.0` (Round 7 Closures + Architecture + Prompt/Token Cache Doctor):**
 > - **Modular Router Decomposition & `174 kB` Main Bundle (`server/routes/{shared,mcp,portals,core,media}.js`, `src/router.jsx`, `vite.config.js`):** Split `server/index.js` (`~3,240` LOC -> `115` LOC) into 4 domain routers and lazy-loaded all 10 non-primary SPA routes + `vendor-react`/`vendor-markdown` chunks, slashing `dist/assets/index-*.js` from `696 kB` down to **`174.2 kB`** (`49 kB` gzip).
 > - **Native Fail-Closed Tool-Calling Loop (`server/llm.js`, `server/chain/engine.js`):** Added `invokeToolLoopLLM()` + `INTERNAL_CHAIN_TOOLS` (`verify_receipt`, `recall_memory`, `scan_security`, `check_rights_clearance`, `maxToolRounds <= 3`) with ledger & `SVA-ER/1` Ed25519 audit provenance.
 > - **Director's Prompt & VFX Craft Compiler (`server/media/directorCraftCompiler.js`):** Typed Reference Isolation locks (`style_only`, `place_only`, `identity_only`, `start_end_pin`), Semantic Disambiguation Linter (`crane`, `pan`, `shoot`, `shot`, `dolly` + `[Bans] Fail if...`), and `LOOK A / LOOK B` directional vector match-cut compiler.
@@ -23,18 +28,18 @@ It is designed so one creator or independent studio can ideate, reason, audit, s
 
 ---
 
-## Verified Repository Snapshot (`v9.3.0`)
+## Verified Repository Snapshot (`v9.4.0`)
 
 | Metric | Verified Ground Truth | Source Location |
 | :--- | :--- | :--- |
-| **Version / License** | `9.3.0` · `Apache-2.0` · ESM (`"type": "module"`) | [`package.json`](package.json) |
-| **Database Engine** | **17 SQLite WAL tables** (`13` core + `premiere_portals`, `render_queue_jobs`, `premiere_revisions`, `run_annotations`) via `node:sqlite` | [`server/db.js`](server/db.js) |
-| **Async Media & AI Engines** | **58 runtime engines** (adding `directorCraftCompiler.js`, `promptCacheDoctor.js` & `tokenCacheDoctor.js`) across **5 modular router files** | [`server/media/`](server/media/) · [`server/routes/`](server/routes/) |
-| **Frontend SPA Surface** | **11 lazy-split top-level routes** + **36 lazy studio chunks** (`174.2 kB` main chunk, `<500 kB` gate passed!) | [`src/router.jsx`](src/router.jsx) · [`vite.config.js`](vite.config.js) |
-| **Public Zero-Login Portals** | **4 public portals** (`/showcase`, `/premiere/:slug` + expiring/revocable `?token=`, `/intake`, `/phone-cam`) + **AG-UI SSE** + **OAW** | [`server/routes/portals.js`](server/routes/portals.js) · [`server/media/premierePortal.js`](server/media/premierePortal.js) |
-| **MCP (`2025-11-25`) & A2A** | **23 schema-validated tools** over both stdio (`node server/sva-mcp.mjs`) & Streamable HTTP (`POST /mcp`) + persistent `POST /a2a` | [`server/sva-mcp.mjs`](server/sva-mcp.mjs) |
-| **Seeded Agent Fleet** | **29 specialist agents** (`24` Chandra roles + `MD-01..MD-05`; Stage-0 + Stage 2.5 Counsel + Fail-Closed Tool Loop active) | [`server/db.js`](server/db.js) · [`server/chain/engine.js`](server/chain/engine.js) |
-| **Automated Test Suite** | **30+ offline deterministic tests** across **8 test files** (`e2e`, `engine`, `media`, `security_phase0`, `v9-hardening`, `v91-engine`, `v92-studio-agui`, `v93-round7`) | `npm test` |
+| **Version / License** | `9.4.0` · `Apache-2.0` · ESM (`"type": "module"`) | [`package.json`](package.json) |
+| **Database Engine** | **22 SQLite WAL tables** (`17` core/studio + `team_messages`, `agent_routines`, `review_rules`, `agent_approvals`, `vault_secrets`) via `node:sqlite` | [`server/db.js`](server/db.js) |
+| **Async Media & AI Engines** | **62 runtime modules** across **6 modular router files** (`shared`, `mcp`, `portals`, `core`, `media`, `team`) | [`server/media/`](server/media/) · [`server/team/`](server/team/) · [`server/routes/`](server/routes/) |
+| **Frontend SPA Surface** | **12 lazy-split top-level routes** (adding `/team`) + **36 lazy studio chunks** (`<200 kB` main chunk, `<500 kB` gate passed) | [`src/router.jsx`](src/router.jsx) · [`vite.config.js`](vite.config.js) |
+| **Public Zero-Login Portals** | **4 public portals** (`/showcase`, `/premiere/:slug` + expiring/revocable `?token=`, `/intake`, `/phone-cam`) + **AG-UI SSE** + **Team SSE** + **OAW** | [`server/routes/portals.js`](server/routes/portals.js) · [`server/routes/team.js`](server/routes/team.js) |
+| **MCP (`2025-11-25`) & A2A** | **26 schema-validated tools** over both stdio (`node server/sva-mcp.mjs`) & Streamable HTTP (`POST /mcp`) + persistent `POST /a2a` | [`server/sva-mcp.mjs`](server/sva-mcp.mjs) |
+| **Seeded Agent Fleet** | **29 specialist agents** (`24` Chandra roles + `MD-01..MD-05`; P2P `ask_agent`, Cron Routines, Auto-Review & Stage-0/2.5 active) | [`server/db.js`](server/db.js) · [`server/team/`](server/team/) |
+| **Automated Test Suite** | **35 offline deterministic tests** across **10 test files** (`e2e`, `engine`, `media`, `security_phase0`, `token_cache_doctor`, `v9-hardening`, `v91-engine`, `v92-studio-agui`, `v93-round7`, `v94-team-os`) | `npm test` |
 | **Live Visual Verification** | **89 verified browser screenshots** documenting `v1.0.0` → `v8.3.0` | [`docs/screenshots/`](docs/screenshots/) |
 
 ---

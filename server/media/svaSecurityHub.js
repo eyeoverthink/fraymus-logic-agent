@@ -398,7 +398,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     nanda_agent_facts: "MIT-NANDA-AGENTFACTS/0.3",
     oaw_profile: "open-agentic-web-mvp-0.3",
     name: "FRAYMUS Sovereign Logic & Media Studio",
-    version: "9.3.0",
+    version: "9.4.0",
     publisher: "eyeoverthink",
     agency_fx_id: kp.fxId,
     public_key_ed25519_hex: kp.publicKeyHex,
@@ -451,7 +451,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
   const kp = getOrCreateAgencyKeypair(db);
   return {
     schema: "OAW-MANIFEST/0.3",
-    version: "9.3.0",
+    version: "9.4.0",
     id: "fraymus_sovereign_hub",
     fx_id: kp.fxId,
     origin,
@@ -481,6 +481,9 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "fraymus_compile_director_craft", effect: "read", description: "Compile Typed Ref Isolation locks, semantic disambiguation & LOOK A/B vector match-cuts" },
       { name: "fraymus_audit_prompt_cache_doctor", effect: "read", description: "Audit & clean prefix-cache breaking timestamps/TODOs/conflicts in rules files" },
       { name: "fraymus_audit_gemini_md", effect: "read", description: "Audit GEMINI.md & rules for prompt-cache breakers, contradictions & token bloat" },
+      { name: "fraymus_ask_team_agent", effect: "write", description: "Run a queued live turn against any FRAYMUS teammate slot with P2P delegation" },
+      { name: "fraymus_manage_routine", effect: "write", description: "List, add, pause, resume, or delete timezone-aware 5-field cron routines" },
+      { name: "fraymus_evaluate_auto_review", effect: "read", description: "Evaluate an action against irreversible safeguards & Auto-Review rules" },
     ],
   };
 }

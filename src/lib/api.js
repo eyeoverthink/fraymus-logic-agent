@@ -512,4 +512,58 @@ export const api = {
     request(`/api/engagements/${encodeURIComponent(id)}`, { method: "DELETE" }),
   draftEngagementDocs: (id) =>
     request(`/api/engagements/${encodeURIComponent(id)}/draft`, { method: "POST" }),
+
+  // FRAYMUS v9.4.0 — Live Autonomous Team OS (/api/team/*)
+  getTeamState: () => request("/api/team/state"),
+  updateTeamSettings: (patch) => request("/api/team/settings", { method: "PATCH", body: patch }),
+  getTeamMessages: (agentId) => request(`/api/team/agents/${encodeURIComponent(agentId)}/messages`),
+  sendTeamMessage: (agentId, text, answer = null) =>
+    request(`/api/team/agents/${encodeURIComponent(agentId)}/messages`, {
+      method: "POST",
+      body: { text, answer },
+    }),
+  clearTeamMessages: (agentId) =>
+    request(`/api/team/agents/${encodeURIComponent(agentId)}/messages`, { method: "DELETE" }),
+  stopTeamAgent: (agentId) =>
+    request(`/api/team/agents/${encodeURIComponent(agentId)}/stop`, { method: "POST" }),
+  markTeamAgentRead: (agentId) =>
+    request(`/api/team/agents/${encodeURIComponent(agentId)}/read`, { method: "POST" }),
+  getTeamAgentMemory: (agentId) => request(`/api/team/agents/${encodeURIComponent(agentId)}/memory`),
+  saveTeamAgentMemory: (agentId, content) =>
+    request(`/api/team/agents/${encodeURIComponent(agentId)}/memory`, {
+      method: "PUT",
+      body: { content },
+    }),
+  getTeamUserMemory: () => request("/api/team/user-memory"),
+  saveTeamUserMemory: (content) =>
+    request("/api/team/user-memory", { method: "PUT", body: { content } }),
+  getTeamWorkspaceFiles: () => request("/api/team/workspace"),
+  getTeamWorkspaceFile: (filePath) =>
+    request(`/api/team/workspace/file?path=${encodeURIComponent(filePath)}`),
+  saveTeamWorkspaceFile: (filePath, content) =>
+    request("/api/team/workspace/file", { method: "PUT", body: { path: filePath, content } }),
+  deleteTeamWorkspaceFile: (filePath) =>
+    request(`/api/team/workspace/file?path=${encodeURIComponent(filePath)}`, { method: "DELETE" }),
+  addTeamRoutine: (agentId, payload) =>
+    request(`/api/team/agents/${encodeURIComponent(agentId)}/routines`, {
+      method: "POST",
+      body: payload,
+    }),
+  updateTeamRoutine: (id, patch) =>
+    request(`/api/team/routines/${encodeURIComponent(id)}`, { method: "PATCH", body: patch }),
+  deleteTeamRoutine: (id) =>
+    request(`/api/team/routines/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runTeamRoutine: (id) =>
+    request(`/api/team/routines/${encodeURIComponent(id)}/run`, { method: "POST" }),
+  addTeamRule: (kind, rule) => request("/api/team/rules", { method: "POST", body: { kind, rule } }),
+  deleteTeamRule: (id) =>
+    request(`/api/team/rules/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  decideTeamApproval: (id, decision) =>
+    request(`/api/team/approvals/${encodeURIComponent(id)}/decide`, {
+      method: "POST",
+      body: { decision },
+    }),
+  addTeamVaultSecret: (payload) => request("/api/team/vault", { method: "POST", body: payload }),
+  deleteTeamVaultSecret: (id) =>
+    request(`/api/team/vault/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };

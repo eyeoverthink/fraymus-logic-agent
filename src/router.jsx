@@ -20,6 +20,7 @@ const EngagementsPage = lazy(() => import("@/routes/engagements"));
 const SkillsPage = lazy(() => import("@/routes/skills"));
 const LedgerPage = lazy(() => import("@/routes/ledger"));
 const FleetPage = lazy(() => import("@/routes/fleet"));
+const TeamOsPage = lazy(() => import("@/routes/team"));
 const BusAndWorkflowsPage = lazy(() => import("@/routes/bus"));
 const IntelligenceStackPage = lazy(() => import("@/routes/stack"));
 const SettingsPage = lazy(() => import("@/routes/settings"));
@@ -59,6 +60,7 @@ const engagementsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/
 const skillsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/skills", component: withSuspense(SkillsPage) });
 const ledgerRoute = createRoute({ getParentRoute: () => rootRoute, path: "/ledger", component: withSuspense(LedgerPage) });
 const fleetRoute = createRoute({ getParentRoute: () => rootRoute, path: "/fleet", component: withSuspense(FleetPage) });
+const teamRoute = createRoute({ getParentRoute: () => rootRoute, path: "/team", component: withSuspense(TeamOsPage) });
 const busRoute = createRoute({ getParentRoute: () => rootRoute, path: "/bus", component: withSuspense(BusAndWorkflowsPage) });
 const stackRoute = createRoute({ getParentRoute: () => rootRoute, path: "/stack", component: withSuspense(IntelligenceStackPage) });
 const settingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/settings", component: withSuspense(SettingsPage) });
@@ -72,6 +74,7 @@ const routeTree = rootRoute.addChildren([
   skillsRoute,
   ledgerRoute,
   fleetRoute,
+  teamRoute,
   busRoute,
   stackRoute,
   settingsRoute,

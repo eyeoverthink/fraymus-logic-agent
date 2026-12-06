@@ -5,13 +5,15 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { createDatabase } from "./db.js";
 import { loadEnv } from "./env.js";
-import { recoverStuckRenderJobs, shutdownActiveFfmpegChildren } from "./media/index.js";
+import { recoverStuckRenderJobs, safeSecretEqual, shutdownActiveFfmpegChildren } from "./media/index.js";
 import { handleCoreRoutes } from "./routes/core.js";
 import { handleMediaRoutes } from "./routes/media.js";
 import { handleMcpRoutes } from "./routes/mcp.js";
 import { handlePortalRoutes } from "./routes/portals.js";
+import { handleTeamRoutes } from "./routes/team.js";
 import { isAuthorized, MIME_TYPES, sendJson } from "./routes/shared.js";
 import { createFraymusMcpHandler } from "./sva-mcp.mjs";
+import { createTeamOrchestrator } from "./team/orchestrator.js";
 
 loadEnv();
 
@@ -22,19 +24,41 @@ export function createAppServer({
   dbPath = process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db"),
   mediaDir = path.join(ROOT_DIR, "data", "media"),
   distDir = path.join(ROOT_DIR, "dist"),
+  workspaceDir,
+  startCron = true,
+  teamMockTurnHandler = null,
+  peerWaitTimeoutMs,
+  routineExpiryMs,
+  allowLoopbackDispatch = false,
 } = {}) {
   const resolvedDistDir = path.resolve(distDir);
   const db = createDatabase(dbPath);
   db.seedWorkspaceIfEmpty();
   recoverStuckRenderJobs(db, mediaDir);
-  const mcpHandler = createFraymusMcpHandler({ getDb: () => db, mediaDir });
+  const teamOrchestrator = createTeamOrchestrator({
+    db,
+    workspaceDir: workspaceDir || path.join(path.dirname(path.resolve(dbPath)), "team-workspace"),
+    peerWaitTimeoutMs,
+    routineExpiryMs,
+    allowLoopbackDispatch,
+    mockTurnHandler: teamMockTurnHandler,
+  });
+  teamOrchestrator.recover();
+  if (startCron) {
+    teamOrchestrator.startCronScheduler();
+  }
+  const mcpHandler = createFraymusMcpHandler({
+    getDb: () => db,
+    mediaDir,
+    getTeamOrchestrator: () => teamOrchestrator,
+  });
 
   const server = http.createServer(async (req, res) => {
     try {
       const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
       const pathname = urlObj.pathname;
       const method = req.method || "GET";
-      const ctx = { db, mediaDir, resolvedDistDir, mcpHandler, urlObj, pathname, method };
+      const ctx = { db, mediaDir, resolvedDistDir, mcpHandler, teamOrchestrator, urlObj, pathname, method };
 
       // 1. Open Agentic Web, Streamable MCP (/mcp) & A2A JSON-RPC (/a2a)
       if (await handleMcpRoutes(req, res, ctx)) return;
@@ -49,10 +73,16 @@ export function createAppServer({
 
       // 4. API Auth Guard + Authenticated Domain Routers
       if (pathname.startsWith("/api/")) {
-        if (!isAuthorized(req)) {
+        const expectedKey = (process.env.FRAYMUS_ACCESS_KEY || "").trim();
+        const sseQueryAuthorized =
+          pathname === "/api/team/events" &&
+          expectedKey &&
+          safeSecretEqual(urlObj.searchParams.get("key") || "", expectedKey);
+        if (!isAuthorized(req) && !sseQueryAuthorized) {
           return sendJson(res, 401, { error: "Unauthorized: valid FRAYMUS_ACCESS_KEY required" });
         }
         if (await handleCoreRoutes(req, res, ctx)) return;
+        if (await handleTeamRoutes(req, res, ctx)) return;
         if (await handleMediaRoutes(req, res, ctx)) return;
         return sendJson(res, 404, { error: `Unknown API endpoint: ${method} ${pathname}` });
       }
@@ -77,7 +107,7 @@ export function createAppServer({
 
       sendJson(res, 200, {
         service: "FRAYMUS Logic Agent API",
-        version: "9.3.0",
+        version: "9.4.0",
         hint: "Run `npm run dev` for development or `npm run build && npm start` for production.",
       });
     } catch (err) {
@@ -97,18 +127,20 @@ export function createAppServer({
   });
 
   server.on("close", () => {
+    teamOrchestrator.shutdown();
     shutdownActiveFfmpegChildren();
   });
 
-  return { server, db };
+  return { server, db, teamOrchestrator };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const port = Number(process.env.PORT || process.env.API_PORT || 3001);
   const host = process.env.HOST || "127.0.0.1";
-  const { server, db } = createAppServer();
+  const { server, db, teamOrchestrator } = createAppServer();
   const gracefulShutdown = () => {
+    teamOrchestrator.shutdown();
     shutdownActiveFfmpegChildren();
     try { server.close(); } catch { /* ignore */ }
     try { db?.raw?.close?.(); } catch { /* ignore */ }

@@ -67,6 +67,7 @@ const CORE_ROUTES = [
   { to: "/engagements", label: "Client Engagements & Runbooks", keywords: "client handoff leads" },
   { to: "/code", label: "Code Forge (Multi-File Packs)", keywords: "software generate" },
   { to: "/fleet", label: "29-Agent Fleet & Ollama Auto-Wire", keywords: "agents models" },
+  { to: "/team", label: "Live Team OS (P2P Chat, Cron & Auto-Review)", keywords: "team chat cron approvals vault workspace" },
   { to: "/skills", label: "Skills & Crystallizer", keywords: "methods crystallizer" },
   { to: "/ledger", label: "Never-Drop Evidence Ledger", keywords: "memory conflicts" },
   { to: "/bus", label: "Live Event Bus (chain.*)", keywords: "audit telemetry events" },

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.3.0 — Zero-Dependency MCP Server (23 TDQS A-Grade Verification, Agency, Craft & Cache Tools)
+// FRAYMUS v9.4.0 — Zero-Dependency MCP Server (26 TDQS A-Grade Verification, Agency, Craft, Cache & Team OS Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -23,6 +23,9 @@ import {
 import { compileDirectorCraftPackCore } from "./media/directorCraftCompiler.js";
 import { auditRulesCacheStabilityCore, cleanRulesFileCore } from "./media/promptCacheDoctor.js";
 import { auditGeminiMdCore, auditWorkspaceGeminiMdCore } from "./media/tokenCacheDoctor.js";
+import { parseCron } from "./team/cron.js";
+import { createTeamOrchestrator } from "./team/orchestrator.js";
+import { AutoReviewEngine } from "./team/review.js";
 import {
   applyCustomVocabularyCore,
   buildRedactedErrorReportCore,
@@ -736,9 +739,102 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_ask_team_agent",
+    title: "Ask FRAYMUS Team Agent",
+    description: "Send a task or delegation request directly to any FRAYMUS teammate slot (with P2P delegation, workspace sandboxing, and Auto-Review gates) and await their reply.",
+    annotations: {
+      title: "Ask FRAYMUS Team Agent",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        agent_key: { type: "string", description: "Target teammate name, slot_code, or ID (e.g. Chandra-Arch-01)." },
+        message: { type: "string", description: "Clear task or question for the teammate." },
+      },
+      required: ["agent_key", "message"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        agent_id: { type: "string" },
+        agent_name: { type: "string" },
+        slot_code: { type: "string" },
+        reply: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "fraymus_manage_routine",
+    title: "Manage Timezone Cron Routines",
+    description: "List, create, pause, resume, or delete 5-field timezone-aware cron routines in SQLite.",
+    annotations: {
+      title: "Manage Timezone Cron Routines",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        action: { type: "string", enum: ["list", "add", "pause", "resume", "delete"] },
+        agent_id: { type: "string", description: "Target agent slot ID or slot_code (for add/list)." },
+        id: { type: "string", description: "Routine ID (for pause/resume/delete)." },
+        name: { type: "string", description: "Routine title (for add)." },
+        cron: { type: "string", description: '5-field cron schedule, e.g. "0 9 * * 1-5" (for add).' },
+        instruction: { type: "string", description: "Instruction delivered when cron matches (for add)." },
+      },
+      required: ["action"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        items: { type: "array", items: { type: "object" } },
+        routine: { type: "object" },
+      },
+    },
+  },
+  {
+    name: "fraymus_evaluate_auto_review",
+    title: "Evaluate Auto-Review Policy Gate",
+    description: "Evaluate whether a proposed agent tool action requires interactive human approval under built-in irreversible safeguards and plain-English review_rules.",
+    annotations: {
+      title: "Evaluate Auto-Review Policy Gate",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        tool_name: { type: "string", description: "Tool identifier (e.g. workspace_delete, workspace_write, external_dispatch)." },
+        action_summary: { type: "string", description: "Human summary of the proposed action." },
+        args: { type: "object", description: "Tool arguments object." },
+      },
+      required: ["tool_name"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        requires_approval: { type: "boolean" },
+        risk_note: { type: "string" },
+        matched_rule: { type: "string" },
+      },
+    },
+  },
 ];
 
-export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
+export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator } = {}) {
   let cachedDb = null;
   const resolveDb = () => {
     if (getDb) return getDb();
@@ -789,7 +885,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.3.0",
+        version: "9.4.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -862,6 +958,68 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     if (name === "fraymus_build_redacted_error_report") {
       return buildRedactedErrorReportCore(db, args || {});
     }
+    if (name === "fraymus_ask_team_agent") {
+      const live = getTeamOrchestrator ? getTeamOrchestrator() : null;
+      if (live) {
+        return await live.sendAndAwaitReply(String(args.agent_key || ""), String(args.message || ""));
+      }
+      const tempOrch = createTeamOrchestrator({ db });
+      try {
+        return await tempOrch.sendAndAwaitReply(String(args.agent_key || ""), String(args.message || ""));
+      } finally {
+        tempOrch.shutdown();
+      }
+    }
+    if (name === "fraymus_manage_routine") {
+      const act = String(args.action || "list");
+      if (act === "list") {
+        const items = db.listAgentRoutines(args.agent_id || undefined);
+        return { ok: true, count: items.length, items };
+      }
+      if (act === "add") {
+        if (!args.name || !args.cron || !args.instruction) {
+          throw new Error("add requires name, cron, and instruction");
+        }
+        parseCron(args.cron);
+        const slots = db.listAgentSlots();
+        const target =
+          (args.agent_id && (slots.find((s) => s.id === args.agent_id || s.slot_code === args.agent_id))) ||
+          slots[0];
+        if (!target) throw new Error("No agent slot available");
+        const routine = db.addAgentRoutine({
+          agent_id: target.id,
+          name: args.name,
+          cron: args.cron,
+          instruction: args.instruction,
+        });
+        return { ok: true, routine };
+      }
+      if (act === "pause" || act === "resume") {
+        if (!args.id) throw new Error("Routine id required");
+        const routine = db.updateAgentRoutine(args.id, { enabled: act === "resume" });
+        if (!routine) throw new Error(`Routine "${args.id}" not found`);
+        return { ok: true, routine };
+      }
+      if (act === "delete") {
+        if (!args.id) throw new Error("Routine id required");
+        const deleted = db.deleteAgentRoutine(args.id);
+        if (!deleted) throw new Error(`Routine "${args.id}" not found`);
+        return { ok: true, deleted: true, id: args.id };
+      }
+      throw new Error(`Unsupported routine action: ${act}`);
+    }
+    if (name === "fraymus_evaluate_auto_review") {
+      const workspaceDir = path.join(
+        path.dirname(process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db")),
+        "team-workspace"
+      );
+      const eng = new AutoReviewEngine({ db, workspaceDir });
+      return eng.evaluateAction(
+        String(args.tool_name || ""),
+        args.args || {},
+        String(args.action_summary || args.tool_name || "")
+      );
+    }
 
     throw new Error(`Unknown MCP tool: ${name}`);
   }
@@ -928,7 +1086,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.3.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.4.0" },
         },
       };
     }

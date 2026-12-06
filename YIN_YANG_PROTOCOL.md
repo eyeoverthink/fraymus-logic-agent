@@ -207,3 +207,12 @@ Paste this block into your review output so Vaughn can hand it straight back to 
   1. Inspect `server/routes/media.js` and `server/routes/portals.js` — can any unauthenticated route reach `/api/media/*`, or can `handleMediaRoutes` fall through to `404` on any legacy streaming/SSE route?
   2. Stress-test `invokeToolLoopLLM()` (`server/llm.js`) and `executeAgentToolLoopCore()` (`server/chain/engine.js`) when an external model returns malformed JSON `arguments` or attempts prompt-injection inside a tool result.
   3. Audit `cleanRulesFileCore()` (`server/media/promptCacheDoctor.js`) on multi-line code blocks inside `gemini.md` containing `#` comments so legitimate rule examples aren't misclassified as conditional domain headings.
+
+---
+
+### `v9.4.0` — Live Autonomous Team OS (`server/team/`, `server/routes/team.js`, `src/routes/team.jsx`)
+- **Abstracted from `eyeoverthink/eyeoverthink-ai` + Security/Cache Hardened:**
+  1. **Normalized SQLite Schema (`server/db.js`):** Added `team_messages`, `agent_routines`, `review_rules`, `agent_approvals`, and `vault_secrets` (AES-256-GCM encrypted at rest via scrypt-derived key; never exposed in `listVaultSecretsPublic()` or `exportWorkspace()`).
+  2. **Backend Team Modules (`server/team/{cron,workspace,review,orchestrator}.js`):** Timezone-aware 5-field cron scheduler, symlink/traversal-jailed `/workspace`, plain-English `AutoReviewEngine` (`ask_first` > `allow_auto`, irreversible action safeguards, Ed25519 `SVA-AP/1` decision receipts), per-slot sequential queues + crash recovery + P2P `ask_agent` (circular deadlock guard & async follow-up timeout) + static-prefix prompt cache discipline (zero timestamps in system prompts).
+  3. **SSRF-Safe Networking:** Replaced unpinned `fetch` / `vm.runInNewContext` risks with `fetchSafePinnedText()` and `postSafePinnedJsonWebhook()` (`server/media/webhookSecurity.js`), disabling blind redirects and blocking private/metadata/NAT64 IPs.
+  4. **Lazy `/team` UI + `26`-Tool MCP:** Added `src/routes/team.jsx` (roster, SSE live chat, choice cards, inline approval cards, 4-tab inspector drawer) and 3 new MCP tools (`fraymus_ask_team_agent`, `fraymus_manage_routine`, `fraymus_evaluate_auto_review`).

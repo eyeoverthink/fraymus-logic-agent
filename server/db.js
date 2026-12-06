@@ -315,6 +315,74 @@ export function createDatabase(dbPath) {
 
     CREATE INDEX IF NOT EXISTS idx_run_annotations_run
       ON run_annotations (run_id, created_date DESC);
+
+    CREATE TABLE IF NOT EXISTS team_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agent_id TEXT NOT NULL,
+      role TEXT NOT NULL,
+      text TEXT DEFAULT '',
+      question_json TEXT DEFAULT '',
+      approval_json TEXT DEFAULT '',
+      grounding_json TEXT DEFAULT '[]',
+      tool_steps_json TEXT DEFAULT '[]',
+      error INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'done',
+      from_agent_id TEXT DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_team_messages_agent
+      ON team_messages (agent_id, id);
+
+    CREATE TABLE IF NOT EXISTS agent_routines (
+      id TEXT PRIMARY KEY,
+      agent_id TEXT NOT NULL,
+      name TEXT NOT NULL,
+      cron TEXT NOT NULL,
+      instruction TEXT NOT NULL,
+      enabled INTEGER DEFAULT 1,
+      last_run_at INTEGER,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_agent_routines_agent
+      ON agent_routines (agent_id, created_at ASC);
+
+    CREATE TABLE IF NOT EXISTS review_rules (
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      rule TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS agent_approvals (
+      id TEXT PRIMARY KEY,
+      agent_id TEXT NOT NULL,
+      message_id INTEGER,
+      tool_name TEXT NOT NULL,
+      action_summary TEXT NOT NULL,
+      arguments_json TEXT DEFAULT '{}',
+      risk_note TEXT DEFAULT '',
+      matched_rule TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending',
+      receipt_json TEXT DEFAULT '',
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_agent_approvals_status
+      ON agent_approvals (status, agent_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS vault_secrets (
+      id TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      key_name TEXT NOT NULL UNIQUE,
+      masked_hint TEXT NOT NULL,
+      encrypted_value TEXT NOT NULL,
+      iv_hex TEXT NOT NULL,
+      tag_hex TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
   `);
 
   // Ensure normalized studio tables tolerate pre-existing column layouts safely
@@ -381,6 +449,65 @@ export function createDatabase(dbPath) {
   function hydrateArtifact(row) {
     if (!row) return null;
     return { ...row, verified: toBool(row.verified) };
+  }
+
+  function safeJsonParse(raw, fallback) {
+    if (!raw || typeof raw !== "string") return fallback;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  }
+
+  function hydrateTeamMessage(row) {
+    if (!row) return null;
+    return {
+      id: Number(row.id),
+      agent_id: row.agent_id,
+      role: row.role,
+      text: row.text || "",
+      question: row.question_json ? safeJsonParse(row.question_json, null) : null,
+      approval: row.approval_json ? safeJsonParse(row.approval_json, null) : null,
+      grounding: safeJsonParse(row.grounding_json, []),
+      tool_steps: safeJsonParse(row.tool_steps_json, []),
+      error: toBool(row.error),
+      status: row.status || "done",
+      from_agent_id: row.from_agent_id || null,
+      created_at: Number(row.created_at),
+    };
+  }
+
+  function hydrateRoutine(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      agent_id: row.agent_id,
+      name: row.name,
+      cron: row.cron,
+      instruction: row.instruction,
+      enabled: toBool(row.enabled),
+      last_run_at: row.last_run_at != null ? Number(row.last_run_at) : null,
+      created_at: Number(row.created_at),
+    };
+  }
+
+  function hydrateApproval(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      agent_id: row.agent_id,
+      message_id: row.message_id != null ? Number(row.message_id) : undefined,
+      tool_name: row.tool_name,
+      action_summary: row.action_summary,
+      arguments_json: row.arguments_json || "{}",
+      risk_note: row.risk_note || "",
+      matched_rule: row.matched_rule || undefined,
+      status: row.status,
+      receipt: row.receipt_json ? safeJsonParse(row.receipt_json, null) : null,
+      created_at: Number(row.created_at),
+      expires_at: row.expires_at != null ? Number(row.expires_at) : undefined,
+    };
   }
 
   const repo = {
@@ -1471,6 +1598,366 @@ export function createDatabase(dbPath) {
       return { deleted: info.changes > 0, id };
     },
 
+    // --------------------------------------------------------- Team OS Messages
+    listTeamMessages(agentId, limit = 200) {
+      const rows = db
+        .prepare("SELECT * FROM team_messages WHERE agent_id = ? ORDER BY id DESC LIMIT ?")
+        .all(agentId, limit);
+      return rows.reverse().map(hydrateTeamMessage);
+    },
+
+    getTeamMessage(id) {
+      return hydrateTeamMessage(db.prepare("SELECT * FROM team_messages WHERE id = ?").get(Number(id)));
+    },
+
+    lastTeamMessage(agentId) {
+      const row = db
+        .prepare("SELECT * FROM team_messages WHERE agent_id = ? AND role != 'routine' ORDER BY id DESC LIMIT 1")
+        .get(agentId);
+      return hydrateTeamMessage(row);
+    },
+
+    lastTeamMessageId() {
+      const row = db.prepare("SELECT COALESCE(MAX(id), 0) AS max_id FROM team_messages").get();
+      return Number(row?.max_id || 0);
+    },
+
+    listTeamRepliesAfter(agentId, afterId) {
+      return db
+        .prepare(
+          "SELECT * FROM team_messages WHERE agent_id = ? AND id > ? AND role = 'agent' AND (approval_json IS NULL OR approval_json = '') ORDER BY id ASC"
+        )
+        .all(agentId, Number(afterId || 0))
+        .map(hydrateTeamMessage);
+    },
+
+    listPendingTeamMessages() {
+      return db
+        .prepare("SELECT * FROM team_messages WHERE status IN ('queued', 'running') ORDER BY id ASC")
+        .all()
+        .map(hydrateTeamMessage);
+    },
+
+    addTeamMessage(input) {
+      const now = Number(input.created_at || Date.now());
+      const info = db
+        .prepare(
+          `INSERT INTO team_messages (
+            agent_id, role, text, question_json, approval_json, grounding_json,
+            tool_steps_json, error, status, from_agent_id, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          String(input.agent_id || ""),
+          String(input.role || "user"),
+          String(input.text || ""),
+          input.question ? JSON.stringify(input.question) : "",
+          input.approval ? JSON.stringify(input.approval) : "",
+          JSON.stringify(Array.isArray(input.grounding) ? input.grounding : []),
+          JSON.stringify(Array.isArray(input.tool_steps) ? input.tool_steps : []),
+          fromBool(Boolean(input.error)),
+          String(input.status || "done"),
+          input.from_agent_id ? String(input.from_agent_id) : "",
+          now
+        );
+      const id = Number(info.lastInsertRowid);
+      if (input.approval && !input.approval.message_id) {
+        const syncedApproval = { ...input.approval, message_id: id };
+        db.prepare("UPDATE team_messages SET approval_json = ? WHERE id = ?").run(
+          JSON.stringify(syncedApproval),
+          id
+        );
+      }
+      return repo.getTeamMessage(id);
+    },
+
+    updateTeamMessage(id, patch = {}) {
+      const existing = db.prepare("SELECT * FROM team_messages WHERE id = ?").get(Number(id));
+      if (!existing) return null;
+      db.prepare(
+        `UPDATE team_messages SET
+          text = ?, question_json = ?, approval_json = ?, grounding_json = ?,
+          tool_steps_json = ?, error = ?, status = ?
+         WHERE id = ?`
+      ).run(
+        patch.text !== undefined ? String(patch.text) : existing.text,
+        patch.question !== undefined ? (patch.question ? JSON.stringify(patch.question) : "") : existing.question_json,
+        patch.approval !== undefined ? (patch.approval ? JSON.stringify(patch.approval) : "") : existing.approval_json,
+        patch.grounding !== undefined ? JSON.stringify(patch.grounding || []) : existing.grounding_json,
+        patch.tool_steps !== undefined ? JSON.stringify(patch.tool_steps || []) : existing.tool_steps_json,
+        patch.error !== undefined ? fromBool(Boolean(patch.error)) : existing.error,
+        patch.status !== undefined ? String(patch.status) : existing.status,
+        Number(id)
+      );
+      return repo.getTeamMessage(id);
+    },
+
+    clearTeamMessages(agentId) {
+      const info = db.prepare("DELETE FROM team_messages WHERE agent_id = ?").run(agentId);
+      return { cleared: info.changes, agent_id: agentId };
+    },
+
+    // --------------------------------------------------------- Agent Routines
+    listAgentRoutines(agentId) {
+      if (agentId) {
+        return db
+          .prepare("SELECT * FROM agent_routines WHERE agent_id = ? ORDER BY created_at ASC")
+          .all(agentId)
+          .map(hydrateRoutine);
+      }
+      return db.prepare("SELECT * FROM agent_routines ORDER BY created_at ASC").all().map(hydrateRoutine);
+    },
+
+    getAgentRoutine(id) {
+      return hydrateRoutine(db.prepare("SELECT * FROM agent_routines WHERE id = ?").get(id));
+    },
+
+    addAgentRoutine(input) {
+      const id = input.id || newId("rt");
+      const createdAt = Number(input.created_at || Date.now());
+      db.prepare(
+        `INSERT INTO agent_routines (id, agent_id, name, cron, instruction, enabled, last_run_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        id,
+        String(input.agent_id || ""),
+        String(input.name || "").trim(),
+        String(input.cron || "").trim(),
+        String(input.instruction || "").trim(),
+        fromBool(input.enabled !== false),
+        input.last_run_at != null ? Number(input.last_run_at) : null,
+        createdAt
+      );
+      return repo.getAgentRoutine(id);
+    },
+
+    updateAgentRoutine(id, patch = {}) {
+      const existing = db.prepare("SELECT * FROM agent_routines WHERE id = ?").get(id);
+      if (!existing) return null;
+      db.prepare(
+        `UPDATE agent_routines SET
+          name = ?, cron = ?, instruction = ?, enabled = ?, last_run_at = ?
+         WHERE id = ?`
+      ).run(
+        patch.name !== undefined ? String(patch.name).trim() : existing.name,
+        patch.cron !== undefined ? String(patch.cron).trim() : existing.cron,
+        patch.instruction !== undefined ? String(patch.instruction).trim() : existing.instruction,
+        patch.enabled !== undefined ? fromBool(Boolean(patch.enabled)) : existing.enabled,
+        patch.last_run_at !== undefined ? patch.last_run_at : existing.last_run_at,
+        id
+      );
+      return repo.getAgentRoutine(id);
+    },
+
+    deleteAgentRoutine(id) {
+      const info = db.prepare("DELETE FROM agent_routines WHERE id = ?").run(id);
+      return info.changes > 0;
+    },
+
+    // --------------------------------------------------------- Auto-Review Rules
+    listReviewRules() {
+      return db.prepare("SELECT * FROM review_rules ORDER BY created_at ASC").all().map((r) => ({
+        id: r.id,
+        kind: r.kind === "allow_auto" ? "allow_auto" : "ask_first",
+        rule: r.rule,
+        created_at: Number(r.created_at),
+      }));
+    },
+
+    addReviewRule(kind, rule) {
+      const id = newId("rl");
+      const createdAt = Date.now();
+      const safeKind = kind === "allow_auto" ? "allow_auto" : "ask_first";
+      const safeRule = String(rule || "").trim().slice(0, 1000);
+      db.prepare("INSERT INTO review_rules (id, kind, rule, created_at) VALUES (?, ?, ?, ?)").run(
+        id,
+        safeKind,
+        safeRule,
+        createdAt
+      );
+      return { id, kind: safeKind, rule: safeRule, created_at: createdAt };
+    },
+
+    deleteReviewRule(id) {
+      const info = db.prepare("DELETE FROM review_rules WHERE id = ?").run(id);
+      return info.changes > 0;
+    },
+
+    // --------------------------------------------------------- Agent Approvals
+    listAgentApprovals({ status, agentId, limit = 100 } = {}) {
+      if (status && agentId) {
+        return db
+          .prepare("SELECT * FROM agent_approvals WHERE status = ? AND agent_id = ? ORDER BY created_at DESC LIMIT ?")
+          .all(status, agentId, limit)
+          .map(hydrateApproval);
+      }
+      if (status) {
+        return db
+          .prepare("SELECT * FROM agent_approvals WHERE status = ? ORDER BY created_at DESC LIMIT ?")
+          .all(status, limit)
+          .map(hydrateApproval);
+      }
+      return db
+        .prepare("SELECT * FROM agent_approvals ORDER BY created_at DESC LIMIT ?")
+        .all(limit)
+        .map(hydrateApproval);
+    },
+
+    getAgentApproval(id) {
+      return hydrateApproval(db.prepare("SELECT * FROM agent_approvals WHERE id = ?").get(id));
+    },
+
+    upsertAgentApproval(card) {
+      const id = card.id || newId("ap");
+      db.prepare(
+        `INSERT INTO agent_approvals (
+          id, agent_id, message_id, tool_name, action_summary, arguments_json,
+          risk_note, matched_rule, status, receipt_json, created_at, expires_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          message_id = excluded.message_id,
+          status = excluded.status,
+          receipt_json = excluded.receipt_json`
+      ).run(
+        id,
+        String(card.agent_id || ""),
+        card.message_id != null ? Number(card.message_id) : null,
+        String(card.tool_name || ""),
+        String(card.action_summary || ""),
+        String(card.arguments_json || "{}"),
+        String(card.risk_note || ""),
+        String(card.matched_rule || ""),
+        String(card.status || "pending"),
+        card.receipt ? JSON.stringify(card.receipt) : "",
+        Number(card.created_at || Date.now()),
+        card.expires_at != null ? Number(card.expires_at) : null
+      );
+      return repo.getAgentApproval(id);
+    },
+
+    expireOrphanedPendingApprovals() {
+      const orphaned = db
+        .prepare("SELECT * FROM agent_approvals WHERE status = 'pending'")
+        .all()
+        .map(hydrateApproval);
+      if (orphaned.length === 0) return [];
+      db.prepare("UPDATE agent_approvals SET status = 'expired' WHERE status = 'pending'").run();
+      for (const card of orphaned) {
+        if (card.message_id) {
+          const updatedCard = { ...card, status: "expired" };
+          db.prepare("UPDATE team_messages SET approval_json = ? WHERE id = ?").run(
+            JSON.stringify(updatedCard),
+            card.message_id
+          );
+        }
+      }
+      return orphaned.map((c) => ({ ...c, status: "expired" }));
+    },
+
+    // --------------------------------------------------------- Encrypted Vault Secrets
+    listVaultSecretsPublic() {
+      return db
+        .prepare("SELECT id, label, key_name, masked_hint, created_at FROM vault_secrets ORDER BY created_at ASC")
+        .all()
+        .map((r) => ({
+          id: r.id,
+          label: r.label,
+          key_name: r.key_name,
+          masked_hint: r.masked_hint,
+          created_at: Number(r.created_at),
+        }));
+    },
+
+    getVaultSecretRecord(keyName) {
+      const cleanKey = String(keyName || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+      return db.prepare("SELECT * FROM vault_secrets WHERE key_name = ?").get(cleanKey) || null;
+    },
+
+    upsertVaultSecret({ id, label, key_name, masked_hint, encrypted_value, iv_hex, tag_hex, created_at }) {
+      const cleanKey = String(key_name || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+      const finalId = id || newId("vt");
+      const ts = Number(created_at || Date.now());
+      db.prepare(
+        `INSERT INTO vault_secrets (id, label, key_name, masked_hint, encrypted_value, iv_hex, tag_hex, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(key_name) DO UPDATE SET
+           label = excluded.label,
+           masked_hint = excluded.masked_hint,
+           encrypted_value = excluded.encrypted_value,
+           iv_hex = excluded.iv_hex,
+           tag_hex = excluded.tag_hex`
+      ).run(
+        finalId,
+        String(label || cleanKey).trim(),
+        cleanKey,
+        String(masked_hint || "••••••••"),
+        String(encrypted_value || ""),
+        String(iv_hex || ""),
+        String(tag_hex || ""),
+        ts
+      );
+      const row = db
+        .prepare("SELECT id, label, key_name, masked_hint, created_at FROM vault_secrets WHERE key_name = ?")
+        .get(cleanKey);
+      return { ...row, created_at: Number(row.created_at) };
+    },
+
+    deleteVaultSecret(id) {
+      const info = db.prepare("DELETE FROM vault_secrets WHERE id = ?").run(id);
+      return info.changes > 0;
+    },
+
+    // --------------------------------------------------------- Two-Tier Markdown Memory
+    readTeamUserMemory() {
+      const existing = repo.getSetting("team_user_memory_md", null);
+      if (typeof existing === "string" && existing.trim()) return existing;
+      const starter = [
+        "# Shared User Context (USER.md)",
+        "",
+        "- Operator: Sovereign Studio Lead",
+        "- Preference: Direct, structured, zero fluff, concrete trade-offs.",
+        "- Workspace convention: Store research in `research/`, specs/code in `engineering/`, and ops in `ops/`.",
+        "",
+      ].join("\n");
+      repo.setSetting("team_user_memory_md", starter);
+      return starter;
+    },
+
+    writeTeamUserMemory(content) {
+      const val = String(content || "");
+      repo.setSetting("team_user_memory_md", val);
+      return val;
+    },
+
+    readTeamAgentMemory(agentId, agentName = "Specialist", roleSummary = "") {
+      const key = `team_agent_memory_${String(agentId || "default")}`;
+      const existing = repo.getSetting(key, null);
+      if (typeof existing === "string" && existing.trim()) return existing;
+      const starter = [
+        `# ${agentName} — Memory`,
+        "",
+        "## Job",
+        roleSummary || "Focused specialist agent inside the FRAYMUS sovereign team.",
+        "",
+        "## Rules",
+        "- Reply concisely and persist durable deliverables in `/workspace`.",
+        "- Never store secrets or API keys in memory.",
+        "",
+        "## Work log",
+        "- Initialized persistent slot memory.",
+        "",
+      ].join("\n");
+      repo.setSetting(key, starter);
+      return starter;
+    },
+
+    writeTeamAgentMemory(agentId, content) {
+      const key = `team_agent_memory_${String(agentId || "default")}`;
+      const val = String(content || "");
+      repo.setSetting(key, val);
+      return val;
+    },
+
     // --------------------------------------------------------- Seed & Export
     seedWorkspaceIfEmpty() {
       let seeded = false;
@@ -1661,13 +2148,63 @@ export function createDatabase(dbPath) {
         }
       }
 
+      const ruleCount = db.prepare("SELECT COUNT(*) as c FROM review_rules").get().c;
+      if (ruleCount === 0) {
+        const nowTs = Date.now();
+        db.prepare("INSERT INTO review_rules (id, kind, rule, created_at) VALUES (?, ?, ?, ?)").run(
+          "rl-ask-delete",
+          "ask_first",
+          "Ask first before deleting any file in /workspace or dispatching external webhook payloads.",
+          nowTs - 3600_000 * 3
+        );
+        db.prepare("INSERT INTO review_rules (id, kind, rule, created_at) VALUES (?, ?, ?, ?)").run(
+          "rl-ask-prod",
+          "ask_first",
+          "Ask first before overwriting /workspace/ops/audit-log.md or modifying production configuration files.",
+          nowTs - 3600_000 * 2
+        );
+        db.prepare("INSERT INTO review_rules (id, kind, rule, created_at) VALUES (?, ?, ?, ?)").run(
+          "rl-allow-read",
+          "allow_auto",
+          "Allow automatically when reading or listing files in /workspace or updating agent memory.",
+          nowTs - 3600_000
+        );
+        seeded = true;
+      }
+
+      const routineCount = db.prepare("SELECT COUNT(*) as c FROM agent_routines").get().c;
+      if (routineCount === 0) {
+        const allSlots = repo.listAgentSlots();
+        const lead = allSlots.find((s) => s.slot_code === "Chandra-Arch-01") || allSlots[0];
+        const ops = allSlots.find((s) => s.slot_code === "Chandra-Integ-12") || allSlots[1] || lead;
+        if (lead) {
+          repo.addAgentRoutine({
+            id: "rt-morning-brief",
+            agent_id: lead.id,
+            name: "Morning Executive Synthesis",
+            cron: "0 9 * * 1-5",
+            instruction: "Review /workspace updates across research, engineering, and ops, then post a concise daily brief.",
+            enabled: true,
+          });
+          repo.addAgentRoutine({
+            id: "rt-ops-index",
+            agent_id: ops.id,
+            name: "Workspace Integrity & File Index",
+            cron: "0 */6 * * *",
+            instruction: "List files in /workspace and verify ops/audit-log.md health.",
+            enabled: true,
+          });
+          seeded = true;
+        }
+      }
+
       return { seeded };
     },
 
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "9.3.0",
+        version: "9.4.0",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),
@@ -1682,6 +2219,9 @@ export function createDatabase(dbPath) {
         engagements: repo.listEngagements({ limit: 500 }),
         crystallized_skills: repo.listCrystallizedSkills(),
         run_annotations: db.prepare("SELECT * FROM run_annotations ORDER BY created_date DESC LIMIT 500").all(),
+        agent_routines: repo.listAgentRoutines(),
+        review_rules: repo.listReviewRules(),
+        vault_secrets: repo.listVaultSecretsPublic(),
       };
     },
   };

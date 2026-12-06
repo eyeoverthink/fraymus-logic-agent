@@ -1,0 +1,348 @@
+// Auto-Review Policy Engine + Durable SQLite Approvals + Ed25519 Signed Decision Receipts
+import crypto from "node:crypto";
+import { getOrCreateAgencyKeypair } from "../sva.js";
+import { readWorkspaceFile } from "./workspace.js";
+
+const BUILTIN_GATED_TOOLS = new Set(["workspace_delete", "external_dispatch"]);
+const READ_ONLY_TOOLS = new Set([
+  "workspace_list",
+  "workspace_read",
+  "fetch_url",
+  "scan_security",
+  "check_rights_clearance",
+]);
+
+function normalizeRelWorkspacePath(raw) {
+  return String(raw || "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "")
+    .replace(/^workspace\/+/, "")
+    .replace(/^\.\/+/, "")
+    .toLowerCase();
+}
+
+export function signApprovalDecisionReceipt(db, card, decision) {
+  const kp = getOrCreateAgencyKeypair(db);
+  const payload = {
+    protocol: "SVA-AP/1",
+    approval_id: card.id,
+    agent_id: card.agent_id,
+    tool_name: card.tool_name,
+    action_summary: card.action_summary,
+    decision,
+    decided_at: new Date().toISOString(),
+    fx_id: kp.fxId,
+    public_key_hex: kp.publicKeyHex,
+  };
+  const digest = crypto.createHash("sha256").update(JSON.stringify(payload), "utf8").digest("hex");
+  const privKey =
+    kp.privateKey ||
+    crypto.createPrivateKey({
+      key: Buffer.concat([
+        Buffer.from("302e020100300506032b657004220420", "hex"),
+        Buffer.from(String(kp.seedHex || ""), "hex"),
+      ]),
+      format: "der",
+      type: "pkcs8",
+    });
+  const sig = crypto.sign(null, Buffer.from(digest, "utf8"), privKey).toString("hex");
+  return { ...payload, payload_sha256: digest, signature_hex: sig };
+}
+
+export function verifyApprovalDecisionReceipt(receipt) {
+  if (!receipt || !receipt.payload_sha256 || !receipt.signature_hex || !receipt.public_key_hex) {
+    return false;
+  }
+  const { payload_sha256, signature_hex, ...base } = receipt;
+  const recomputed = crypto.createHash("sha256").update(JSON.stringify(base), "utf8").digest("hex");
+  if (recomputed !== payload_sha256) return false;
+  const rawPub = Buffer.from(String(receipt.public_key_hex || ""), "hex");
+  const spki =
+    rawPub.length === 32
+      ? Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), rawPub])
+      : rawPub;
+  const pub = crypto.createPublicKey({ key: spki, format: "der", type: "spki" });
+  return crypto.verify(
+    null,
+    Buffer.from(payload_sha256, "utf8"),
+    pub,
+    Buffer.from(signature_hex, "hex")
+  );
+}
+
+export class AutoReviewEngine {
+  constructor({ db, workspaceDir, routineExpiryMs = 30 * 60 * 1000 }) {
+    this.db = db;
+    this.workspaceDir = workspaceDir;
+    this.routineExpiryMs = routineExpiryMs;
+    this.pending = new Map();
+  }
+
+  isAutoReviewEnabled() {
+    const val = this.db.getSetting("team_auto_review_enabled", true);
+    return val !== false && val !== "false" && val !== 0;
+  }
+
+  evaluateAction(toolName, args = {}, actionSummary = "") {
+    const rules = this.db.listReviewRules();
+    const askRules = rules.filter((r) => r.kind === "ask_first");
+    const allowRules = rules.filter((r) => r.kind === "allow_auto");
+
+    // 1. Explicit "Always allow" rules saved from prior cards, unless superseded by a newer ask_first rule
+    const explicitAllow = this.findExplicitAlwaysAllow(allowRules, toolName, actionSummary);
+    if (explicitAllow) {
+      const newerAsk = askRules
+        .filter((r) => r.created_at > explicitAllow.created_at)
+        .find((r) => this.doesRuleMatchAction(r, toolName, args));
+      if (!newerAsk) {
+        return {
+          requires_approval: false,
+          risk_note: "",
+          matched_rule: explicitAllow.rule,
+        };
+      }
+    }
+
+    // 2. Built-in irreversible gates always enforce human confirmation even if Auto-Review is toggled off
+    if (BUILTIN_GATED_TOOLS.has(toolName)) {
+      return {
+        requires_approval: true,
+        risk_note:
+          toolName === "workspace_delete"
+            ? "Permanent file deletion in shared /workspace cannot be undone."
+            : "External webhook dispatch leaves the sandbox.",
+        matched_rule: "Built-in irreversible action safeguard",
+      };
+    }
+
+    if (!this.isAutoReviewEnabled()) {
+      return { requires_approval: false, risk_note: "" };
+    }
+
+    // 3. Deterministic workspace overwrite check on existing files
+    if (toolName === "workspace_write") {
+      const targetPath = normalizeRelWorkspacePath(args.path);
+      let existing = false;
+      if (targetPath) {
+        try {
+          readWorkspaceFile(this.workspaceDir, targetPath);
+          existing = true;
+        } catch {
+          existing = false;
+        }
+      }
+      if (existing) {
+        const overwriteRule = askRules.find((r) => this.doesRuleMatchWorkspaceOverwrite(r, targetPath));
+        if (overwriteRule) {
+          return {
+            requires_approval: true,
+            risk_note: `Overwriting existing workspace file (${targetPath}).`,
+            matched_rule: overwriteRule.rule,
+          };
+        }
+      }
+    }
+
+    // 4. Plain-English policy matching: ask_first always overrides allow_auto
+    const directAsk = askRules.find((r) => this.doesRuleMatchAction(r, toolName, args));
+    if (directAsk) {
+      return {
+        requires_approval: true,
+        risk_note: 'Action matched an active "Ask first" policy rule.',
+        matched_rule: directAsk.rule,
+      };
+    }
+
+    const directAllow = allowRules.find((r) => this.doesRuleMatchAction(r, toolName, args));
+    if (directAllow) {
+      return {
+        requires_approval: false,
+        risk_note: "",
+        matched_rule: directAllow.rule,
+      };
+    }
+
+    return { requires_approval: false, risk_note: "" };
+  }
+
+  findExplicitAlwaysAllow(allowRules, toolName, actionSummary) {
+    const exactStructured = `Allow automatically [${toolName}]: ${actionSummary}`.toLowerCase();
+    const exactLegacy = `Allow automatically: ${actionSummary}`.toLowerCase();
+    const toolWide = `Allow automatically [${toolName}]: *`.toLowerCase();
+
+    return allowRules.find((r) => {
+      const rl = r.rule.trim().toLowerCase();
+      return rl === exactStructured || rl === exactLegacy || rl === toolWide;
+    });
+  }
+
+  doesRuleMatchWorkspaceOverwrite(rule, normalizedTargetPath) {
+    const rl = rule.rule.toLowerCase();
+    const mentionsOverwriteOrModify =
+      rl.includes("overwrit") || rl.includes("modif") || rl.includes("replace");
+    if (!mentionsOverwriteOrModify) return false;
+
+    const rawPaths = rl.match(/[a-z0-9_/-]+\.[a-z0-9]+/g) || [];
+    for (const rawP of rawPaths) {
+      const cleanRulePath = normalizeRelWorkspacePath(rawP);
+      if (cleanRulePath && normalizedTargetPath === cleanRulePath) {
+        return true;
+      }
+    }
+
+    if (
+      rl.includes("production") &&
+      (normalizedTargetPath.includes("prod") || normalizedTargetPath.endsWith(".env"))
+    ) {
+      return true;
+    }
+
+    return false;
+  }
+
+  doesRuleMatchAction(rule, toolName, args = {}) {
+    const rl = rule.rule.toLowerCase();
+
+    if (READ_ONLY_TOOLS.has(toolName)) {
+      if ((toolName === "workspace_read" || toolName === "workspace_list") && /\b(read|reading|list|listing)\b/.test(rl)) {
+        return true;
+      }
+      if (toolName === "fetch_url" && /\b(fetch url|external url|browse)\b/.test(rl)) {
+        return true;
+      }
+      return false;
+    }
+
+    if (toolName === "workspace_delete") return rl.includes("delet") || rl.includes("remov");
+    if (toolName === "external_dispatch") return rl.includes("webhook") || rl.includes("dispatch") || rl.includes("external");
+    if (toolName === "update_memory") {
+      const target = String(args.target || "agent").toLowerCase();
+      if (target === "user" && (rl.includes("user.md") || rl.includes("user memory"))) return true;
+      return rl.includes("memory") || rl.includes("memory.md");
+    }
+    if (toolName === "workspace_write") {
+      const targetPath = normalizeRelWorkspacePath(args.path);
+      const rawPaths = rl.match(/[a-z0-9_/-]+\.[a-z0-9]+/g) || [];
+      for (const rawP of rawPaths) {
+        const cleanRulePath = normalizeRelWorkspacePath(rawP);
+        if (cleanRulePath && targetPath === cleanRulePath) {
+          if (rl.includes("overwrit")) continue;
+          return true;
+        }
+      }
+      if (/\b(all file writes|writing any file|create any file)\b/.test(rl)) return true;
+      return false;
+    }
+    if (toolName === "manage_routine") {
+      const action = String(args.action || "").toLowerCase();
+      if (action === "list") return false;
+      if (action === "delete" && rl.includes("routine") && rl.includes("delet")) return true;
+      return /\b(routine|routines|cron|schedule)\b/.test(rl);
+    }
+    if (toolName === "ask_agent") {
+      return /\b(delegate|delegating|ask_agent|teammate)\b/.test(rl);
+    }
+    return false;
+  }
+
+  requestApproval({
+    agentId,
+    toolName,
+    actionSummary,
+    args = {},
+    riskNote = "",
+    matchedRule = "",
+    isRoutineRun = false,
+    onCardCreated,
+    onCardExpired,
+  }) {
+    const now = Date.now();
+    const expiresAt = isRoutineRun ? now + this.routineExpiryMs : undefined;
+    const card = {
+      id: `ap_${crypto.randomBytes(5).toString("hex")}`,
+      agent_id: agentId,
+      tool_name: toolName,
+      action_summary: actionSummary,
+      arguments_json: JSON.stringify(args, null, 2),
+      risk_note: riskNote,
+      matched_rule: matchedRule || undefined,
+      status: "pending",
+      created_at: now,
+      expires_at: expiresAt,
+    };
+
+    this.db.upsertAgentApproval(card);
+
+    return new Promise((resolve) => {
+      let timer;
+      if (expiresAt) {
+        timer = setTimeout(() => {
+          const item = this.pending.get(card.id);
+          if (!item) return;
+          this.pending.delete(card.id);
+          item.card.status = "expired";
+          this.db.upsertAgentApproval(item.card);
+          if (onCardExpired) onCardExpired(item.card);
+          resolve("deny");
+        }, this.routineExpiryMs);
+        if (typeof timer.unref === "function") timer.unref();
+      }
+
+      this.pending.set(card.id, { card, resolve, timer });
+      const createdMsg = onCardCreated ? onCardCreated(card) : null;
+      if (createdMsg?.id) {
+        card.message_id = createdMsg.id;
+        this.db.upsertAgentApproval(card);
+      }
+    });
+  }
+
+  decide(approvalId, decision) {
+    const entry = this.pending.get(approvalId);
+    if (!entry) return null;
+    if (entry.timer) clearTimeout(entry.timer);
+    this.pending.delete(approvalId);
+
+    if (decision === "allow_once") {
+      entry.card.status = "allowed";
+    } else if (decision === "always_allow") {
+      entry.card.status = "always_allowed";
+      this.db.addReviewRule(
+        "allow_auto",
+        `Allow automatically [${entry.card.tool_name}]: ${entry.card.action_summary}`
+      );
+    } else {
+      entry.card.status = "denied";
+    }
+
+    entry.card.receipt = signApprovalDecisionReceipt(this.db, entry.card, decision);
+    this.db.upsertAgentApproval(entry.card);
+    entry.resolve(decision);
+    return entry.card;
+  }
+
+  cancelAgentApprovals(agentId) {
+    const cancelled = [];
+    for (const [id, entry] of this.pending.entries()) {
+      if (entry.card.agent_id === agentId) {
+        if (entry.timer) clearTimeout(entry.timer);
+        this.pending.delete(id);
+        entry.card.status = "denied";
+        this.db.upsertAgentApproval(entry.card);
+        cancelled.push(entry.card);
+        entry.resolve("deny");
+      }
+    }
+    return cancelled;
+  }
+
+  shutdown() {
+    for (const [id, entry] of this.pending.entries()) {
+      if (entry.timer) clearTimeout(entry.timer);
+      this.pending.delete(id);
+      entry.card.status = "denied";
+      entry.resolve("deny");
+    }
+  }
+}

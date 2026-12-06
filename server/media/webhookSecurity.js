@@ -290,6 +290,102 @@ export async function postSafePinnedJsonWebhook(
   });
 }
 
+export async function fetchSafePinnedText(
+  rawUrl,
+  { headers = {}, timeoutMs = 8000, maxBytes = 64_000, allowLoopback = false } = {}
+) {
+  const ssrf = await validateSafeWebhookUrl(rawUrl, { allowLoopback });
+  if (!ssrf.safe) {
+    return { blocked: true, ok: false, status: 403, reason: ssrf.reason, body: "" };
+  }
+
+  const u = new URL(ssrf.url);
+  const bareHost = u.hostname.replace(/^\[|\]$/g, "");
+  const verifiedIps = Array.isArray(ssrf.resolved_ips) && ssrf.resolved_ips.length ? ssrf.resolved_ips : [ssrf.pinned_ip];
+  const verifiedEntries = verifiedIps.map((addr) => ({ address: addr, family: net.isIP(addr) || 4 }));
+  const transport = u.protocol === "https:" ? https : http;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let deadlineTimer = null;
+    const done = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      if (deadlineTimer) clearTimeout(deadlineTimer);
+      fn(val);
+    };
+
+    const req = transport.request(
+      {
+        hostname: bareHost,
+        port: u.port || (u.protocol === "https:" ? 443 : 80),
+        path: `${u.pathname}${u.search}`,
+        method: "GET",
+        agent: false,
+        headers: {
+          "User-Agent": "FRAYMUS-TeamOS/9.4",
+          Accept: "text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.5",
+          ...headers,
+          Connection: "close",
+        },
+        lookup: (_hostname, opts, cb) => {
+          const callback = typeof opts === "function" ? opts : cb;
+          const reqFamily = opts && typeof opts === "object" && opts.family ? Number(opts.family) : 0;
+          const filtered = reqFamily
+            ? verifiedEntries.filter((e) => e.family === reqFamily)
+            : verifiedEntries;
+          const pool = filtered.length > 0 ? filtered : verifiedEntries;
+          if (opts && typeof opts === "object" && opts.all) {
+            callback(null, pool);
+            return;
+          }
+          callback(null, pool[0].address, pool[0].family);
+        },
+        servername: net.isIP(bareHost) ? undefined : bareHost,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode || 0;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          done(resolve, { blocked: true, ok: false, status, reason: "Redirect rejected by SSRF guard", body: "" });
+          return;
+        }
+        const chunks = [];
+        let size = 0;
+        res.on("data", (chunk) => {
+          if (size >= maxBytes) return;
+          const remaining = maxBytes - size;
+          const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk;
+          chunks.push(slice);
+          size += slice.length;
+        });
+        res.on("end", () => {
+          done(resolve, {
+            blocked: false,
+            ok: status >= 200 && status < 300,
+            status,
+            contentType: String(res.headers["content-type"] || ""),
+            body: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+      }
+    );
+    deadlineTimer =
+      timeoutMs > 0
+        ? setTimeout(() => {
+            req.destroy(new Error(`Fetch request exceeded hard deadline of ${timeoutMs}ms`));
+          }, timeoutMs + 50)
+        : null;
+    if (deadlineTimer && typeof deadlineTimer.unref === "function") deadlineTimer.unref();
+    req.on("timeout", () => {
+      req.destroy(new Error(`Fetch request timed out after ${timeoutMs}ms`));
+    });
+    req.on("error", (err) => done(reject, err));
+    req.end();
+  });
+}
+
 export function getOrCreatePrivateWebhookSecret(db) {
   const envSecret = String(process.env.FRAYMUS_WEBHOOK_SECRET || "").trim();
   if (envSecret) return envSecret;
