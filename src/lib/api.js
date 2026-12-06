@@ -427,6 +427,14 @@ export const api = {
   generateStencilMerchPack: (payload) => request("/api/media/creative-forge/merch", { method: "POST", body: payload }),
   renderRetroRecipeVideo: (payload) => request("/api/media/creative-forge/recipe", { method: "POST", body: payload }),
 
+  // FRAYMUS v6.9.0 — Client Discovery Copilot, Owned Agent Workspace Factory & ECS Mission Hub
+  getAgencyFactoryContext: () => request("/api/media/agency-factory/context"),
+  createDiscoveryBrief: (payload) => request("/api/media/agency-factory/discovery", { method: "POST", body: payload }),
+  promoteDiscoveryLead: (id) =>
+    request(`/api/media/agency-factory/leads/${encodeURIComponent(id)}/promote`, { method: "POST" }),
+  generateAgentWorkspace: (payload) => request("/api/media/agency-factory/workspace", { method: "POST", body: payload }),
+  upsertEcsModuleAudit: (payload) => request("/api/media/agency-factory/ecs", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

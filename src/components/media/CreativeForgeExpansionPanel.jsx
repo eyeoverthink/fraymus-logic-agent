@@ -168,10 +168,10 @@ export default function CreativeForgeExpansionPanel() {
           </CardHeader>
           <CardContent className="space-y-2">
             <div className="grid grid-cols-2 gap-1.5">
-              <select value={thumbTemplate} onChange={(e) => setThumbTemplate(e.target.value)} className="h-7 rounded border bg-background px-1.5 text-[11px]">
+              <select value={thumbTemplate} onChange={(e) => setThumbTemplate(e.target.value)} className="w-full h-8 rounded border bg-background px-1.5 text-[11px] truncate">
                 {(ctx?.thumb_templates || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
-              <select value={thumbAspect} onChange={(e) => setThumbAspect(e.target.value)} className="h-7 rounded border bg-background px-1.5 text-[11px]">
+              <select value={thumbAspect} onChange={(e) => setThumbAspect(e.target.value)} className="w-full h-8 rounded border bg-background px-1.5 text-[11px]">
                 <option value="16:9">16:9 (1280x720)</option>
                 <option value="9:16">9:16 (1080x1920)</option>
                 <option value="1:1">1:1 (1080x1080)</option>

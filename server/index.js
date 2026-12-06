@@ -71,12 +71,15 @@ import {
   deleteCinemaSequence,
   buildAgentCardJson,
   buildAgentManifestJson,
+  buildPublicIntakeHtml,
   cancelRenderJobCore,
+  capturePublicLeadCore,
   collectHardwareTelemetry,
   compileAdBlueprintCore,
   compileCartoonShowBibleCore,
   compileMusicVideoBlueprintCore,
   compileTrailerSequenceCore,
+  createDiscoveryBriefCore,
   createStudioSnapshotCore,
   deleteAdMultiplierPack,
   deleteCartoonSkillBibleRun,
@@ -112,6 +115,7 @@ import {
   finalizeTrailer1080pCore,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
+  generateAgentWorkspaceZipCore,
   generateAvatarPortrait,
   generateCharacterSheetCore,
   generateCtrAbPackCore,
@@ -124,6 +128,7 @@ import {
   generateTwinNeuralLoopCore,
   generateUgcRealismPersonaCore,
   getAdMultiplierContext,
+  getAgencyFactoryContext,
   getAudioMasteringContext,
   getAutonomousFilmContext,
   getBackupSyncContext,
@@ -177,6 +182,7 @@ import {
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
+  promoteLeadToEngagementCore,
   publishPremierePortalCore,
   recordPremiereFeedbackCore,
   recordVirtualBroadcastCore,
@@ -229,6 +235,7 @@ import {
   updateCinemaSequenceShotsCore,
   updatePhoneCamPose,
   uploadStudioShotImageCore,
+  upsertEcsModuleAuditCore,
   verifyCinemaSequenceProvenanceCore,
   verifyPremierePortalCore,
   verifyProvenanceGlyph,
@@ -559,6 +566,19 @@ export function createAppServer({
         return;
       }
 
+      // ------------------------------------------------- Public No-Login Discovery Lead Funnel (v6.9.0)
+      if (method === "GET" && pathname === "/intake") {
+        const src = urlObj.searchParams.get("src") || "biz-f";
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(buildPublicIntakeHtml({ src }));
+        return;
+      }
+      if (method === "POST" && pathname === "/api/leads") {
+        const body = await readJsonBody(req);
+        const ip = String(req.socket?.remoteAddress || "127.0.0.1");
+        return sendJson(res, 201, capturePublicLeadCore(db, { ip, body: body || {} }));
+      }
+
       // ------------------------------------------------- Health
       if (method === "GET" && pathname === "/api/health") {
         const saved = db.getSettings();
@@ -567,7 +587,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.8.0",
+          version: "6.9.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -2028,6 +2048,27 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/creative-forge/recipe") {
           const body = await readJsonBody(req);
           return sendJson(res, 201, renderRetroRecipeVideoCore(db, mediaDir, body || {}));
+        }
+
+        // FRAYMUS v6.9.0 — Client Discovery Copilot, Standalone Agent Workspace Factory & ECS Mission Hub
+        if (method === "GET" && pathname === "/api/media/agency-factory/context") {
+          return sendJson(res, 200, getAgencyFactoryContext(db));
+        }
+        if (method === "POST" && pathname === "/api/media/agency-factory/discovery") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, createDiscoveryBriefCore(db, body || {}));
+        }
+        const leadPromMatch = pathname.match(/^\/api\/media\/agency-factory\/leads\/([^/]+)\/promote$/);
+        if (method === "POST" && leadPromMatch) {
+          return sendJson(res, 200, promoteLeadToEngagementCore(db, decodeURIComponent(leadPromMatch[1])));
+        }
+        if (method === "POST" && pathname === "/api/media/agency-factory/workspace") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, generateAgentWorkspaceZipCore(db, mediaDir, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/agency-factory/ecs") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, upsertEcsModuleAuditCore(db, body || {}));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

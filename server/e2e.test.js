@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "6.8.0");
+    assert.equal(health.data.version, "6.9.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "6.8.0");
+    assert.equal(exp.data.version, "6.9.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1907,6 +1907,52 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.equal(rcpRes.status, 201);
     assert.ok(rcpRes.data.render.video_url.endsWith(".mp4"));
     assert.ok(rcpRes.data.render.ai_tools_log.includes("Cloud APIs Used: NONE"));
+
+    // v6.9.0: Client Discovery Copilot, Public /intake Funnel, Owned Agent Workspace Factory & ECS Mission Hub
+    const intakeHtmlRes = await fetch(`${srv.baseUrl}/intake?src=biz-c`);
+    assert.equal(intakeHtmlRes.status, 200);
+    assert.ok((await intakeHtmlRes.text()).includes('value="biz-c"'));
+
+    const botTrap = await apiJson(srv.baseUrl, "/api/leads", {
+      method: "POST",
+      body: { client_name: "Bot", consent: true, website_hp: "spam.test" },
+    });
+    assert.equal(botTrap.status, 400);
+
+    const pubLead = await apiJson(srv.baseUrl, "/api/leads", {
+      method: "POST",
+      body: {
+        client_name: "E2E Oakland Cafe",
+        email: "cafe@example.com",
+        src: "biz-f",
+        consent: true,
+        notes: "We waste 5 hours every week manually editing promos and want to build an automated portal.",
+      },
+    });
+    assert.equal(pubLead.status, 201);
+    assert.ok(pubLead.data.lead.categories.length >= 1);
+    assert.ok(pubLead.data.lead.verbatim_pain_quotes.length >= 1);
+
+    const promLead = await apiJson(srv.baseUrl, `/api/media/agency-factory/leads/${pubLead.data.lead.id}/promote`, {
+      method: "POST",
+    });
+    assert.equal(promLead.status, 200);
+    assert.ok(promLead.data.engagement_id);
+
+    const wkspRes = await apiJson(srv.baseUrl, "/api/media/agency-factory/workspace", {
+      method: "POST",
+      body: { business_name: "E2E Owned Corp", agent_names: ["Harbor", "Beacon"] },
+    });
+    assert.equal(wkspRes.status, 201);
+    assert.equal(wkspRes.data.workspace.agents.length, 2);
+    assert.ok(wkspRes.data.workspace.zip_url.endsWith("_workspace.zip"));
+
+    const ecsAudit = await apiJson(srv.baseUrl, "/api/media/agency-factory/ecs", {
+      method: "POST",
+      body: { id: "mod-agency-factory", name: "Agency Factory Hub", wave: "v6.9", status: "GREEN", checks: "E2E passed" },
+    });
+    assert.equal(ecsAudit.status, 200);
+    assert.equal(ecsAudit.data.module.status, "GREEN");
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);
