@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "5.8.0");
+    assert.equal(health.data.version, "5.9.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "5.8.0");
+    assert.equal(exp.data.version, "5.9.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1481,6 +1481,53 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const adDel = await apiJson(srv.baseUrl, `/api/media/ad-multiplier/${adProd.data.pack.id}`, { method: "DELETE" });
     assert.equal(adDel.data.deleted, true);
+
+    // v5.9.0: Music-First Game Trailer Architect, 2-View 18% Gray Prop Sheets & 8-Block Sequence Compiler
+    const trlCtx = await apiJson(srv.baseUrl, "/api/media/trailer/context");
+    assert.equal(trlCtx.status, 200);
+    assert.equal(trlCtx.data.soundtracks.length, 3);
+    assert.equal(trlCtx.data.default_shots.length, 4);
+
+    const trlDraft = await apiJson(srv.baseUrl, "/api/media/trailer/draft", {
+      method: "POST",
+      body: {
+        soundtrack_id: "vice-synthwave-110",
+        title: "E2E VICE HORIZON VI",
+        offline_only: true,
+      },
+    });
+    assert.equal(trlDraft.status, 201);
+    assert.equal(trlDraft.data.run.status, "draft_480p");
+    assert.ok(trlDraft.data.run.prop_sheet_url.endsWith("_prop_sheet_18gray_2view.png"));
+    assert.ok(trlDraft.data.run.draft_video_url.endsWith("_draft_480p.mp4"));
+    assert.ok(trlDraft.data.run.compiled.prompts.eight_block_sequence.includes("[GOAL]"));
+    assert.ok(trlDraft.data.run.compiled.prompts.eight_block_sequence.includes("[MAINTAIN CONSISTENCY]"));
+
+    const trlPatch = await apiJson(srv.baseUrl, `/api/media/trailer/${trlDraft.data.run.id}/patch-shot`, {
+      method: "POST",
+      body: { shot_num: 2, critique_note: "Lock phone in left hand and remove end zoom" },
+    });
+    assert.equal(trlPatch.status, 200);
+    assert.equal(trlPatch.data.run.critique_patches.length, 1);
+    assert.ok(trlPatch.data.run.compiled.prompts.eight_block_sequence.includes("Lock phone in left hand"));
+
+    const trlFin = await apiJson(srv.baseUrl, `/api/media/trailer/${trlDraft.data.run.id}/finalize`, {
+      method: "POST",
+    });
+    assert.equal(trlFin.status, 200);
+    assert.equal(trlFin.data.run.status, "finalized_1080p");
+    assert.equal(trlFin.data.run.de_ai_finish_applied, true);
+    assert.ok(trlFin.data.run.final_1080p_url.endsWith("_final_1080p_deai.mp4"));
+    assert.ok(trlFin.data.run.zip_url.endsWith(".zip"));
+
+    const trlZipRes = await fetch(`${srv.baseUrl}${trlFin.data.run.zip_url}`);
+    assert.equal(trlZipRes.status, 200);
+    const trlZipBytes = new Uint8Array(await trlZipRes.arrayBuffer());
+    assert.equal(trlZipBytes[0], 0x50);
+    assert.equal(trlZipBytes[1], 0x4b);
+
+    const trlDel = await apiJson(srv.baseUrl, `/api/media/trailer/${trlDraft.data.run.id}`, { method: "DELETE" });
+    assert.equal(trlDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

@@ -71,10 +71,12 @@ import {
   deleteCinemaSequence,
   compileAdBlueprintCore,
   compileMusicVideoBlueprintCore,
+  compileTrailerSequenceCore,
   deleteAdMultiplierPack,
   deleteCloneDirectorRun,
   deleteCtrAbPack,
   deleteMusicVideoRun,
+  deleteTrailerRun,
   deleteDigitalTwin,
   deleteGlobalDubRun,
   deletePartsBuild,
@@ -92,6 +94,7 @@ import {
   exportSocialMultiPackCore,
   extractViralClipsCore,
   filmPartsBuildInBlenderCore,
+  finalizeTrailer1080pCore,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
   generateAvatarPortrait,
@@ -122,6 +125,7 @@ import {
   getReactionStudioContext,
   getRealismLabContext,
   getShowrunnerContext,
+  getTrailerArchitectContext,
   getViralClipsContext,
   getVirtualSwitcherContext,
   hydrateProject,
@@ -134,6 +138,7 @@ import {
   LOCATION_SHEET_PRESETS,
   masterMultiTrackAudioCore,
   MOTION_MODES,
+  patchTrailerShotCore,
   probeBlender,
   probeComfyUI,
   produceAdMultiplierPackCore,
@@ -141,6 +146,7 @@ import {
   produceDialogueEpisodeCore,
   produceMusicVideoPackCore,
   producePixelExplainerCore,
+  produceTrailerDraftCore,
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
@@ -505,7 +511,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.8.0",
+          version: "5.9.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1722,6 +1728,33 @@ export function createAppServer({
         const adDelMatch = pathname.match(/^\/api\/media\/ad-multiplier\/([^/]+)$/);
         if (method === "DELETE" && adDelMatch) {
           return sendJson(res, 200, deleteAdMultiplierPack(db, decodeURIComponent(adDelMatch[1])));
+        }
+
+        // FRAYMUS v5.9.0 — Music-First Game Trailer Architect & 8-Block Sequence Compiler
+        if (method === "GET" && pathname === "/api/media/trailer/context") {
+          return sendJson(res, 200, getTrailerArchitectContext(db));
+        }
+        if (method === "POST" && pathname === "/api/media/trailer/compile") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { compiled: compileTrailerSequenceCore(body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/trailer/draft") {
+          const body = await readJsonBody(req);
+          const out = await produceTrailerDraftCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const trlPatchMatch = pathname.match(/^\/api\/media\/trailer\/([^/]+)\/patch-shot$/);
+        if (method === "POST" && trlPatchMatch) {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, patchTrailerShotCore(db, decodeURIComponent(trlPatchMatch[1]), body || {}));
+        }
+        const trlFinMatch = pathname.match(/^\/api\/media\/trailer\/([^/]+)\/finalize$/);
+        if (method === "POST" && trlFinMatch) {
+          return sendJson(res, 200, finalizeTrailer1080pCore(db, mediaDir, decodeURIComponent(trlFinMatch[1])));
+        }
+        const trlDelMatch = pathname.match(/^\/api\/media\/trailer\/([^/]+)$/);
+        if (method === "DELETE" && trlDelMatch) {
+          return sendJson(res, 200, deleteTrailerRun(db, decodeURIComponent(trlDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);
