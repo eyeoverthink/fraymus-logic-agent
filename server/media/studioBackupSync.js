@@ -18,7 +18,27 @@ import { stampProvenanceGlyph, verifyProvenanceGlyph } from "./glyphsmith.js";
 import { listLaunchEmpireRuns } from "./launchEmpireAutopilot.js";
 import { buildZipBuffer, listPremierePortals } from "./premierePortal.js";
 
-const SECRET_KEY_RE = /(api_key|secret|token|password|private_key|seed_hex)/i;
+const SECRET_KEY_RE = /(api_key|provider_keys|webhook_secret|access_key|secret|token|password|private_key|seed_hex|authorization|credential)/i;
+
+export function resolvePrivateBackupsDir(mediaDir) {
+  const dir = path.resolve(mediaDir || "./data/media", "..", "backups");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function scrubNestedSecrets(val, counter) {
+  if (!val || typeof val !== "object") return val;
+  if (Array.isArray(val)) return val.map((item) => scrubNestedSecrets(item, counter));
+  const out = {};
+  for (const [k, v] of Object.entries(val)) {
+    if (SECRET_KEY_RE.test(k)) {
+      if (v) counter.redactedCount += 1;
+      continue;
+    }
+    out[k] = scrubNestedSecrets(v, counter);
+  }
+  return out;
+}
 
 function resolveAgencyPrivateKey(kp) {
   if (kp.privateKey) return kp.privateKey;
@@ -47,16 +67,18 @@ function publicKeyFromHex(pubHex) {
 
 function sanitizeSettingsForExport(rawSettings = {}) {
   const clean = {};
-  let redactedCount = 0;
+  const counter = { redactedCount: 0 };
   for (const [k, v] of Object.entries(rawSettings || {})) {
     if (k === "studio_snapshots_v65") continue; // avoid recursive snapshot bloat
     if (SECRET_KEY_RE.test(k)) {
-      if (v) redactedCount += 1;
+      if (v && (typeof v !== "object" || Object.keys(v).length > 0)) {
+        counter.redactedCount += 1;
+      }
       continue;
     }
-    clean[k] = v;
+    clean[k] = scrubNestedSecrets(v, counter);
   }
-  return { clean, redactedCount };
+  return { clean, redactedCount: counter.redactedCount };
 }
 
 export function listStudioSnapshots(db) {
@@ -315,28 +337,29 @@ export function createStudioSnapshotCore(
   zipEntries.push({ name: "RESTORE_GUIDE.md", data: restoreGuide });
   zipEntries.push({ name: "SNAPSHOT_MANIFEST.json", data: JSON.stringify(signedManifest, null, 2) });
 
+  const backupsDir = resolvePrivateBackupsDir(mediaDir);
   const zipFile = `${snapId}_fraymus_backup.zip`;
-  const zipPath = path.join(mediaDir, zipFile);
+  const zipPath = path.join(backupsDir, zipFile);
   const zipBuf = buildZipBuffer(zipEntries);
   fs.writeFileSync(zipPath, zipBuf);
 
   const zipSha256 = crypto.createHash("sha256").update(zipBuf).digest("hex");
 
-  // Persist companion state file so restore & offline verification work deterministically
+  // Persist companion state file inside private backups dir (NEVER inside public mediaDir)
   const manifestFile = `${snapId}_SNAPSHOT_MANIFEST.json`;
   const stateFile = `${snapId}_DATABASE_EXPORT.json`;
-  fs.writeFileSync(path.join(mediaDir, manifestFile), JSON.stringify(signedManifest, null, 2), "utf8");
-  fs.writeFileSync(path.join(mediaDir, stateFile), dbExportBuf);
+  fs.writeFileSync(path.join(backupsDir, manifestFile), JSON.stringify(signedManifest, null, 2), "utf8");
+  fs.writeFileSync(path.join(backupsDir, stateFile), dbExportBuf);
 
   const record = {
     id: snapId,
     label: cleanLabel,
     created_at: createdAt,
-    zip_url: `/api/media-files/${zipFile}`,
+    zip_url: `/api/media/backup-sync/download/${zipFile}`,
     zip_filename: zipFile,
     zip_bytes: zipBuf.length,
     zip_sha256: zipSha256,
-    manifest_url: `/api/media-files/${manifestFile}`,
+    manifest_url: `/api/media/backup-sync/download/${manifestFile}`,
     manifest_filename: manifestFile,
     state_filename: stateFile,
     manifest_sha256: manifestSha256,
@@ -371,9 +394,16 @@ export function verifyStudioSnapshotCore(db, mediaDir, snapshotId) {
     throw err;
   }
 
-  const zipPath = path.join(mediaDir, snap.zip_filename);
-  const manifestPath = path.join(mediaDir, snap.manifest_filename);
-  const statePath = path.join(mediaDir, snap.state_filename);
+  const backupsDir = resolvePrivateBackupsDir(mediaDir);
+  const resolveSnapFile = (name) => {
+    const priv = path.join(backupsDir, name);
+    if (fs.existsSync(priv)) return priv;
+    return path.join(mediaDir, name); // legacy fallback for pre-v8.3.1 snapshots
+  };
+
+  const zipPath = resolveSnapFile(snap.zip_filename);
+  const manifestPath = resolveSnapFile(snap.manifest_filename);
+  const statePath = resolveSnapFile(snap.state_filename);
 
   const zipExists = fs.existsSync(zipPath);
   const manifestExists = fs.existsSync(manifestPath);
@@ -443,7 +473,9 @@ export function restoreStudioSnapshotCore(db, mediaDir, snapshotId, { mode = "me
   }
 
   const snap = listStudioSnapshots(db).find((s) => s.id === snapshotId);
-  const statePath = path.join(mediaDir, snap.state_filename);
+  const backupsDir = resolvePrivateBackupsDir(mediaDir);
+  const privState = path.join(backupsDir, snap.state_filename);
+  const statePath = fs.existsSync(privState) ? privState : path.join(mediaDir, snap.state_filename);
   const parsed = JSON.parse(fs.readFileSync(statePath, "utf8"));
   const incomingSettings = parsed?.kv_settings || {};
   const currentSettings = db?.getSettings ? db.getSettings() : {};
@@ -491,12 +523,15 @@ export function deleteStudioSnapshotCore(db, mediaDir, snapshotId) {
   saveStudioSnapshots(db, next);
 
   if (target) {
+    const backupsDir = resolvePrivateBackupsDir(mediaDir);
     for (const f of [target.zip_filename, target.manifest_filename, target.state_filename]) {
       if (!f) continue;
-      const abs = path.join(mediaDir, f);
-      try {
-        if (fs.existsSync(abs)) fs.unlinkSync(abs);
-      } catch { /* ignore */ }
+      for (const dir of [backupsDir, mediaDir]) {
+        const abs = path.join(dir, f);
+        try {
+          if (fs.existsSync(abs)) fs.unlinkSync(abs);
+        } catch { /* ignore */ }
+      }
     }
   }
   return { deleted: next.length !== existing.length, items: next };

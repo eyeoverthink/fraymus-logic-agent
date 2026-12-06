@@ -190,6 +190,13 @@ export function generateBlenderPrevizScript({
   const normBlendPath = String(blendOutPath || "").replace(/\\/g, "/");
 
   if (sceneId === "custom-bpy" && customBpy && customBpy.trim().length > 20) {
+    if (process.env.FRAYMUS_ALLOW_CUSTOM_BPY !== "1") {
+      const err = new Error(
+        "Custom Blender Python execution (custom-bpy) is disabled by default to prevent arbitrary host OS execution. Set FRAYMUS_ALLOW_CUSTOM_BPY=1 to explicitly opt in."
+      );
+      err.status = 403;
+      throw err;
+    }
     // Wrap user's custom Claude/Copilot bpy script with deterministic output render config
     return `# FRAYMUS Blender 5.3 Custom Previz Wrapper
 import bpy, os

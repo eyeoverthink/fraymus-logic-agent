@@ -79,17 +79,21 @@ export function synthesizeNeuralVoiceover({
     // Fall back to offline Windows SAPI below
   }
 
-  // Offline fallback: Windows System.Speech WAV -> MP3
+  // Offline fallback: Windows System.Speech WAV -> MP3 (env-var passed; immune to smart-quote / PS injection)
   const wavPath = `${outAudioPath}.wav`;
-  const ps = `
-Add-Type -AssemblyName System.Speech
-$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-$s.Rate = 1
-$s.SetOutputToWaveFile('${wavPath.replace(/'/g, "''")}')
-$s.Speak('${text.replace(/'/g, "''")}')
-$s.Dispose()
-`;
-  execFileSync("powershell", ["-NoProfile", "-Command", ps], { stdio: "pipe", timeout: 30_000 });
+  const ps = [
+    "Add-Type -AssemblyName System.Speech",
+    "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+    "$s.Rate = 1",
+    "$s.SetOutputToWaveFile($env:FRAYMUS_TTS_WAV)",
+    "$s.Speak($env:FRAYMUS_TTS_TEXT)",
+    "$s.Dispose()",
+  ].join("; ");
+  execFileSync("powershell", ["-NoProfile", "-Command", ps], {
+    stdio: "pipe",
+    timeout: 30_000,
+    env: { ...process.env, FRAYMUS_TTS_WAV: wavPath, FRAYMUS_TTS_TEXT: String(text || "") },
+  });
   execFileSync("ffmpeg", ["-y", "-i", wavPath, "-c:a", "libmp3lame", "-b:a", "192k", outAudioPath], { stdio: "pipe" });
   const durationSec = probeAudioDuration(outAudioPath);
   const words = text.trim().split(/\s+/).filter(Boolean);

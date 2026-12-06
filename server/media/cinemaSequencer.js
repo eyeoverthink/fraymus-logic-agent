@@ -863,11 +863,11 @@ export async function assembleCinemaCutCore(
 
   if (!offline_only && fullNarration.length >= 6) {
     try {
+      const outVoPath = path.join(mediaDir, `${seq.id}_vo_${stamp}.mp3`);
       const vo = await synthesizeNeuralVoiceover({
         text: fullNarration,
         voice: seq.voice || "en-US-AndrewMultilingualNeural",
-        outDir: mediaDir,
-        prefix: `${seq.id}_vo_${stamp}`,
+        outAudioPath: outVoPath,
       });
       if (vo?.audioPath && fs.existsSync(vo.audioPath)) {
         voicePath = vo.audioPath;
@@ -929,7 +929,7 @@ export async function assembleCinemaCutCore(
             seq.look_id === "neon-cyber"
               ? "sleek neo-noir synthwave film underscore, deep atmospheric pads, crisp rhythmic bass, instrumental, no vocals"
               : "warm cinematic 35mm indie documentary film underscore, felt piano, subtle deep pulse, instrumental, no vocals",
-          durationSec: Math.min(30, Math.ceil(totalDur + 2)),
+          duration: Math.min(30, Math.ceil(totalDur + 2)),
           outPath: outMus,
         });
         if (fs.existsSync(outMus)) musicPath = outMus;

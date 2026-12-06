@@ -691,7 +691,7 @@ export async function masterMultiTrackAudioCore(
     loudness_preset: loudCfg.id,
     target_lufs: loudCfg.target_lufs,
     measured_lufs: ebu?.integrated_lufs ?? loudCfg.target_lufs,
-    measured_true_peak: ebu?.true_peak_dbtp ?? loudCfg.tp,
+    measured_true_peak: ebu?.true_peak_dbfs ?? ebu?.true_peak_dbtp ?? loudCfg.tp,
     sidechain_ducking: appliedSidechain,
     ducking_profile: duckCfg.id,
     tracks: {

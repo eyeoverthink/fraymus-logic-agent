@@ -19,6 +19,7 @@ import { probeComfyUI } from "./comfyClient.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { listLaunchEmpireRuns } from "./launchEmpireAutopilot.js";
 import { buildZipBuffer, listPremierePortals } from "./premierePortal.js";
+import { signWebhookPayloadHmac, validateSafeWebhookUrl } from "./webhookSecurity.js";
 
 export const DISTRIBUTION_PLATFORMS = [
   { id: "youtube", name: "YouTube 16:9 Master", max_chars: 5000, format: "16:9 MP4 + Chapters + 1280x720 Thumb" },
@@ -511,18 +512,7 @@ function buildPlatformPackages({ title, channelName, clientName, empireRun, prem
   };
 }
 
-function isBlockedPrivateWebhookHost(rawUrl) {
-  try {
-    const u = new URL(rawUrl);
-    if (u.protocol !== "https:" && u.protocol !== "http:") return true;
-    const host = u.hostname.toLowerCase();
-    // Allow explicit localhost loopback only for self-hosted n8n/local webhook receivers; block cloud metadata IPs
-    if (host === "169.254.169.254" || host === "metadata.google.internal") return true;
-    return false;
-  } catch {
-    return true;
-  }
-}
+// Outbound webhook SSRF checks are centralized in ./webhookSecurity.js (DNS + CIDR + IPv6 + redirect:error)
 
 export async function getDistributionCommandContext(db, mediaDir) {
   const empireRuns = listLaunchEmpireRuns(db);
@@ -631,10 +621,7 @@ export async function dispatchDistributionCampaignCore(
 
   const payloadStr = JSON.stringify(webhookEnvelope);
   const payloadSha256 = crypto.createHash("sha256").update(payloadStr, "utf8").digest("hex");
-  const hmacHex = crypto
-    .createHmac("sha256", String(webhook_secret || kp.fxId || "fraymus-local-secret"))
-    .update(payloadStr, "utf8")
-    .digest("hex");
+  const hmacHex = signWebhookPayloadHmac(db, payloadStr, webhook_secret);
 
   // Outbound webhook dispatch (dry-run simulated cleanly or real POST with HMAC signature header)
   let webhookResult = {
@@ -649,7 +636,8 @@ export async function dispatchDistributionCampaignCore(
 
   const cleanHookUrl = String(webhook_url || "").trim();
   if (!dry_run && cleanHookUrl) {
-    if (isBlockedPrivateWebhookHost(cleanHookUrl)) {
+    const ssrf = await validateSafeWebhookUrl(cleanHookUrl, { allowLoopback: false });
+    if (!ssrf.safe) {
       webhookResult = {
         mode: "blocked",
         target_url: cleanHookUrl,
@@ -657,12 +645,13 @@ export async function dispatchDistributionCampaignCore(
         http_status: 403,
         hmac_sha256: hmacHex,
         payload_sha256: payloadSha256,
-        note: "Blocked unsafe/metadata webhook URL by SSRF guard.",
+        note: `Blocked unsafe webhook URL by SSRF guard: ${ssrf.reason}`,
       };
     } else {
       try {
         const res = await fetch(cleanHookUrl, {
           method: "POST",
+          redirect: "error",
           headers: {
             "Content-Type": "application/json",
             "X-Fraymus-Signature-256": `sha256=${hmacHex}`,

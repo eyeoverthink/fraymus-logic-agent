@@ -1076,24 +1076,46 @@ export function buildPremierePortalHtml(portal) {
 
     if (LOCALIZED[0]?.vtt_url) loadVttCues(LOCALIZED[0].vtt_url);
 
-    // Clickable [MM:SS] timestamp jump links inside any posted client review notes
+    // Clickable [MM:SS] timestamp jump links inside any posted client review notes (XSS-safe DOM nodes, zero innerHTML)
     function enhanceReviewTimestamps(rootEl) {
       if (!rootEl) return;
       rootEl.querySelectorAll("p").forEach((p) => {
         if (p.dataset.tsBound) return;
         p.dataset.tsBound = "1";
         const raw = p.textContent || "";
-        if (!/\\[\\d{2}:\\d{2}\\]/.test(raw)) return;
-        p.innerHTML = raw.replace(/\\[(\\d{2}):(\\d{2})\\]/g, (_, mm, ss) => {
+        const re = /\\[(\\d{2}):(\\d{2})\\]/g;
+        if (!re.test(raw)) return;
+        re.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        let lastIdx = 0;
+        let match;
+        while ((match = re.exec(raw)) !== null) {
+          if (match.index > lastIdx) {
+            frag.appendChild(document.createTextNode(raw.slice(lastIdx, match.index)));
+          }
+          const mm = match[1];
+          const ss = match[2];
           const sec = Number(mm) * 60 + Number(ss);
-          return '<button type="button" class="speed-btn" style="color:var(--cyan);margin-right:4px;padding:1px 6px;" data-seek="' + sec + '">@ ' + mm + ':' + ss + '</button>';
-        });
-        p.querySelectorAll("[data-seek]").forEach((btn) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "speed-btn";
+          btn.style.color = "var(--cyan)";
+          btn.style.marginRight = "4px";
+          btn.style.padding = "1px 6px";
+          btn.dataset.seek = String(sec);
+          btn.textContent = "@ " + mm + ":" + ss;
           btn.addEventListener("click", () => {
             const v = stageBox.querySelector("video");
             if (v) { v.currentTime = Number(btn.dataset.seek) || 0; v.play().catch(() => {}); }
           });
-        });
+          frag.appendChild(btn);
+          lastIdx = re.lastIndex;
+        }
+        if (lastIdx < raw.length) {
+          frag.appendChild(document.createTextNode(raw.slice(lastIdx)));
+        }
+        p.textContent = "";
+        p.appendChild(frag);
       });
     }
     enhanceReviewTimestamps(document.getElementById("fb-list"));
@@ -1220,11 +1242,25 @@ export function buildPremierePortalHtml(portal) {
         const list = document.getElementById("fb-list");
         const div = document.createElement("div");
         div.className = "fb-item";
-        div.innerHTML = '<div class="fb-head"><strong>' + data.feedback.reviewer_name + '</strong><span class="pill ' +
-          (data.feedback.verdict === "approved_for_launch" ? "pill-green" : "pill-amber") + '">' +
-          (data.feedback.verdict === "approved_for_launch" ? "APPROVED FOR LAUNCH" : "REVISION NOTES") +
-          '</span></div>' + (data.feedback.notes ? '<p>' + data.feedback.notes + '</p>' : '') +
-          '<small>Just now</small>';
+        const head = document.createElement("div");
+        head.className = "fb-head";
+        const strong = document.createElement("strong");
+        strong.textContent = String(data.feedback.reviewer_name || "Client");
+        const badge = document.createElement("span");
+        const isApproved = data.feedback.verdict === "approved_for_launch";
+        badge.className = "pill " + (isApproved ? "pill-green" : "pill-amber");
+        badge.textContent = isApproved ? "APPROVED FOR LAUNCH" : "REVISION NOTES";
+        head.appendChild(strong);
+        head.appendChild(badge);
+        div.appendChild(head);
+        if (data.feedback.notes) {
+          const noteP = document.createElement("p");
+          noteP.textContent = String(data.feedback.notes);
+          div.appendChild(noteP);
+        }
+        const tsSmall = document.createElement("small");
+        tsSmall.textContent = "Just now";
+        div.appendChild(tsSmall);
         list.prepend(div);
         enhanceReviewTimestamps(div);
         document.getElementById("rev-notes").value = "";

@@ -1920,9 +1920,11 @@ export async function generateTwinNeuralLoopCore(
 
   try {
     if (comfy.online && comfy.hasWan22) {
+      const twinDesc = String(twin.description || twin.visual_prompt || twin.name || "the exact subject shown in the reference portrait").trim();
+      const styleDesc = String(twin.style_name || twin.style || "exact visual art style, lighting, and background of the reference portrait").trim();
       const defaultPrompt = isIdle
-        ? "calm listening portrait of the exact same man wearing a brown fedora hat, dark glasses, mustache and goatee, mouth gently closed in a relaxed confident expression, natural subtle eye blinking behind glasses, slow gentle breathing shoulders and tiny attentive head micro-nods, locked studio camera, preserving exact stylized graphic-novel cel-shaded art style and warm golden bokeh background, sharp focus, 24fps"
-        : "smooth animated talking-head portrait of the exact same man wearing a brown fedora hat, dark glasses, mustache and goatee, speaking warmly and naturally directly to camera, subtle realistic mouth movement and jaw articulation while talking, natural eye blinking behind glasses, gentle expressive head nods and breathing shoulders, locked studio camera, preserving exact stylized graphic-novel cel-shaded art style and warm golden bokeh background, sharp focus, 24fps";
+        ? `calm listening portrait of ${twinDesc}, preserving exact facial identity, wardrobe, and accessories from the reference image, mouth gently closed in a relaxed confident expression, natural subtle eye blinking, slow gentle breathing shoulders and tiny attentive head micro-nods, locked studio camera, preserving ${styleDesc}, sharp focus, 24fps`
+        : `smooth animated talking-head portrait of ${twinDesc}, preserving exact facial identity, wardrobe, and accessories from the reference image, speaking warmly and naturally directly to camera, subtle realistic mouth movement and jaw articulation while talking, natural eye blinking, gentle expressive head nods and breathing shoulders, locked studio camera, preserving ${styleDesc}, sharp focus, 24fps`;
       const prompt = String(motion_prompt || "").trim() || defaultPrompt;
       await generateWan22Video({
         prompt,

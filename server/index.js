@@ -227,6 +227,8 @@ import {
   runEpistemicJudgeAudit,
   runForgePitchArena,
   runFraymusBandSession,
+  recoverStuckRenderJobs,
+  resolvePrivateBackupsDir,
   runLaunchEmpireAutopilotCore,
   runReaEvidenceTeardown,
   runSelfDiagnosticsCore,
@@ -234,6 +236,8 @@ import {
   runThinkSelfRepairLoopCore,
   runUnifiedSecurityScanCore,
   runVisualDag,
+  sanitizePhoneCamBaseUrl,
+  sanitizePhoneCamSessionId,
   saveCreatorDna,
   saveDigitalTwin,
   savePhoneCamTake,
@@ -563,6 +567,7 @@ export function createAppServer({
   const resolvedDistDir = path.resolve(distDir);
   const db = createDatabase(dbPath);
   db.seedWorkspaceIfEmpty();
+  recoverStuckRenderJobs(db, mediaDir);
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -623,43 +628,130 @@ export function createAppServer({
         });
       }
 
-      // ------------------------------------------------- Media Files (HTTP 206 Byte-Range Streaming!)
+      // ------------------------------------------------- Media Files (Hardened HTTP 206 Byte-Range Streaming)
       if (method === "GET" && pathname.startsWith("/api/media-files/")) {
-        const filename = path.basename(pathname.slice("/api/media-files/".length));
-        if (!filename || filename.includes("..") || filename.includes("/") || filename.includes("\\")) {
+        const rawName = pathname.slice("/api/media-files/".length);
+        let decodedName = rawName;
+        try {
+          decodedName = decodeURIComponent(rawName);
+        } catch {
+          return sendJson(res, 400, { error: "Invalid filename encoding" });
+        }
+        const filename = path.basename(decodedName);
+        if (!filename || filename !== decodedName || filename.includes("..") || filename.includes("/") || filename.includes("\\")) {
           return sendJson(res, 400, { error: "Invalid filename" });
+        }
+        // Never expose cold-backup archives or database exports on the public media route
+        if (/(_fraymus_backup\.zip|_DATABASE_EXPORT\.json|_SNAPSHOT_MANIFEST\.json)$/i.test(filename)) {
+          return sendJson(res, 403, { error: "Backup snapshots require authenticated /api/media/backup-sync/download/:filename" });
+        }
+        // When FRAYMUS_ACCESS_KEY is configured, restrict unauthenticated /api/media-files/* to published public portal assets
+        const authConfigured = Boolean((process.env.FRAYMUS_ACCESS_KEY || "").trim());
+        if (authConfigured && !isAuthorized(req)) {
+          const needle = `/api/media-files/${filename}`;
+          const premieres = listPremierePortals(db);
+          const isPublicPremiereAsset = premieres.some((p) => JSON.stringify(p).includes(needle));
+          let isPublicShowcaseAsset = false;
+          if (!isPublicPremiereAsset) {
+            const settings = db.getSettings() || {};
+            const publicKeys = [
+              "creator_vault_items_v71",
+              "split_reaction_runs_v53",
+              "nle_timelines_v62",
+              "merch_stencil_packs_v68",
+              "retro_2bit_renders_v68",
+              "viral_clips_v50",
+            ];
+            isPublicShowcaseAsset = publicKeys.some((k) => String(settings[k] || "").includes(needle));
+          }
+          if (!isPublicPremiereAsset && !isPublicShowcaseAsset) {
+            return sendJson(res, 401, { error: "Unauthorized: private media file requires valid FRAYMUS_ACCESS_KEY" });
+          }
         }
         const filePath = path.join(mediaDir, filename);
         if (!fs.existsSync(filePath)) return sendJson(res, 404, { error: "Media file not found" });
+        const stat = fs.statSync(filePath);
+        if (!stat.isFile()) return sendJson(res, 404, { error: "Media file not found" });
+
         const ext = path.extname(filename).toLowerCase();
         const contentType = MIME_TYPES[ext] || "application/octet-stream";
-        const stat = fs.statSync(filePath);
         const totalSize = stat.size;
+        const safeHeaders = {
+          "X-Content-Type-Options": "nosniff",
+        };
+        const isActiveHtmlOrScript = ext === ".html" || ext === ".htm" || ext === ".js" || ext === ".mjs";
+        const isSvgOrXml = ext === ".svg" || ext === ".xml";
+        if (isActiveHtmlOrScript || isSvgOrXml) {
+          safeHeaders["Content-Security-Policy"] =
+            "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'";
+        }
+        if (isActiveHtmlOrScript) {
+          const safeAttachName = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+          safeHeaders["Content-Disposition"] = `attachment; filename="${safeAttachName}"`;
+        }
+
+        const pipeSafeStream = (opts) => {
+          const stream = opts ? fs.createReadStream(filePath, opts) : fs.createReadStream(filePath);
+          res.on("close", () => {
+            if (!stream.destroyed) stream.destroy();
+          });
+          stream.on("error", () => {
+            if (!res.headersSent) {
+              res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+              res.end(JSON.stringify({ error: "Media stream error" }));
+            } else {
+              res.destroy();
+            }
+          });
+          stream.pipe(res);
+        };
+
         const rangeHeader = req.headers.range;
         if (rangeHeader && typeof rangeHeader === "string" && rangeHeader.startsWith("bytes=")) {
-          const [startStr, endStr] = rangeHeader.replace(/bytes=/, "").split("-");
-          const start = Math.max(0, Number.parseInt(startStr, 10) || 0);
-          const end = endStr ? Math.min(totalSize - 1, Number.parseInt(endStr, 10)) : totalSize - 1;
-          if (start >= totalSize || end < start) {
-            res.writeHead(416, { "Content-Range": `bytes */${totalSize}` });
+          const rm = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+          if (!rm || (!rm[1] && !rm[2]) || totalSize === 0) {
+            res.writeHead(416, { "Content-Range": `bytes */${totalSize}`, ...safeHeaders });
+            res.end();
+            return;
+          }
+          let start;
+          let end;
+          if (rm[1] === "") {
+            // Suffix range: bytes=-N
+            const suffix = Number.parseInt(rm[2], 10);
+            if (!Number.isFinite(suffix) || suffix <= 0) {
+              res.writeHead(416, { "Content-Range": `bytes */${totalSize}`, ...safeHeaders });
+              res.end();
+              return;
+            }
+            start = Math.max(0, totalSize - suffix);
+            end = totalSize - 1;
+          } else {
+            start = Number.parseInt(rm[1], 10);
+            end = rm[2] === "" ? totalSize - 1 : Math.min(totalSize - 1, Number.parseInt(rm[2], 10));
+          }
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= totalSize || end < start) {
+            res.writeHead(416, { "Content-Range": `bytes */${totalSize}`, ...safeHeaders });
             res.end();
             return;
           }
           res.writeHead(206, {
+            ...safeHeaders,
             "Content-Range": `bytes ${start}-${end}/${totalSize}`,
             "Accept-Ranges": "bytes",
             "Content-Length": end - start + 1,
             "Content-Type": contentType,
           });
-          fs.createReadStream(filePath, { start, end }).pipe(res);
+          pipeSafeStream({ start, end });
           return;
         }
         res.writeHead(200, {
+          ...safeHeaders,
           "Content-Type": contentType,
           "Content-Length": totalSize,
           "Accept-Ranges": "bytes",
         });
-        fs.createReadStream(filePath).pipe(res);
+        pipeSafeStream();
         return;
       }
 
@@ -1330,11 +1422,13 @@ export function createAppServer({
         }
         const phoneAddonMatch = pathname.match(/^\/api\/media\/blender\/phone\/([^/]+)\/addon\.py$/);
         if (method === "GET" && phoneAddonMatch) {
-          const sid = decodeURIComponent(phoneAddonMatch[1]);
-          const host = req.headers.host || "127.0.0.1:3002";
-          const py = buildLiveBlenderAddonScript({ baseUrl: `http://${host}`, sessionId: sid });
+          const sid = sanitizePhoneCamSessionId(decodeURIComponent(phoneAddonMatch[1]));
+          const rawHost = String(req.headers.host || "127.0.0.1:3002").replace(/[\r\n"'\\<>]/g, "");
+          const safeBase = sanitizePhoneCamBaseUrl(`http://${rawHost}`);
+          const py = buildLiveBlenderAddonScript({ baseUrl: safeBase, sessionId: sid });
           res.writeHead(200, {
             "Content-Type": "text/x-python; charset=utf-8",
+            "X-Content-Type-Options": "nosniff",
             "Content-Disposition": `attachment; filename="fraymus_phone_cam_${sid}.py"`,
           });
           res.end(py);
@@ -1982,6 +2076,34 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/backup-sync/snapshot") {
           const body = await readJsonBody(req);
           return sendJson(res, 201, createStudioSnapshotCore(db, mediaDir, body || {}));
+        }
+        const snapDownloadMatch = pathname.match(/^\/api\/media\/backup-sync\/download\/([^/]+)$/);
+        if (method === "GET" && snapDownloadMatch) {
+          const rawFile = decodeURIComponent(snapDownloadMatch[1]);
+          const safeFile = path.basename(rawFile);
+          if (!safeFile || safeFile !== rawFile || safeFile.includes("..") || !/\.(zip|json)$/i.test(safeFile)) {
+            return sendJson(res, 400, { error: "Invalid snapshot filename" });
+          }
+          const backupsDir = resolvePrivateBackupsDir(mediaDir);
+          let filePath = path.join(backupsDir, safeFile);
+          if (!fs.existsSync(filePath)) filePath = path.join(mediaDir, safeFile); // legacy fallback
+          if (!fs.existsSync(filePath)) return sendJson(res, 404, { error: "Snapshot file not found" });
+          const st = fs.statSync(filePath);
+          if (!st.isFile()) return sendJson(res, 404, { error: "Snapshot file not found" });
+          const ext = path.extname(safeFile).toLowerCase();
+          res.writeHead(200, {
+            "Content-Type": ext === ".zip" ? "application/zip" : "application/json; charset=utf-8",
+            "Content-Length": st.size,
+            "X-Content-Type-Options": "nosniff",
+            "Content-Disposition": `attachment; filename="${safeFile.replace(/[^a-zA-Z0-9._-]/g, "_")}"`,
+          });
+          const stream = fs.createReadStream(filePath);
+          res.on("close", () => {
+            if (!stream.destroyed) stream.destroy();
+          });
+          stream.on("error", () => res.destroy());
+          stream.pipe(res);
+          return;
         }
         const snapVerMatch = pathname.match(/^\/api\/media\/backup-sync\/([^/]+)\/verify$/);
         if (method === "POST" && snapVerMatch) {

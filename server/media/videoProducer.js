@@ -140,10 +140,12 @@ export function measureEbuR128(videoPath) {
   const iMatch = summary.match(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/);
   const lraMatch = summary.match(/LRA:\s*(-?\d+(?:\.\d+)?)\s*LU/);
   const peakMatch = summary.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/);
+  const peakVal = peakMatch ? Number(peakMatch[1]) : null;
   return {
     integrated_lufs: iMatch ? Number(iMatch[1]) : null,
     lra_lu: lraMatch ? Number(lraMatch[1]) : null,
-    true_peak_dbfs: peakMatch ? Number(peakMatch[1]) : null,
+    true_peak_dbfs: peakVal,
+    true_peak_dbtp: peakVal,
   };
 }
 

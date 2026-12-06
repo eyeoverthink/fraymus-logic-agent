@@ -242,14 +242,32 @@ export function resetPhoneCamPose(sessionId) {
  * Generates a live Blender 5.3 GUI Add-on Bridge script (`bpy.app.timers`) so users who open Blender
  * directly can watch their phone drive the live Blender 3D viewport camera at 20Hz!
  */
+export function sanitizePhoneCamSessionId(raw = "") {
+  const clean = String(raw || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+  return clean || "session";
+}
+
+export function sanitizePhoneCamBaseUrl(raw = "http://127.0.0.1:3002") {
+  try {
+    const u = new URL(String(raw || "http://127.0.0.1:3002").trim());
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "http://127.0.0.1:3002";
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return "http://127.0.0.1:3002";
+  }
+}
+
 export function buildLiveBlenderAddonScript({ baseUrl = "http://127.0.0.1:3002", sessionId = "" } = {}) {
+  const safeBase = sanitizePhoneCamBaseUrl(baseUrl);
+  const safeSid = sanitizePhoneCamSessionId(sessionId);
+  const safeUrl = JSON.stringify(`${safeBase}/api/media/blender/phone/${safeSid}`);
   return `# FRAYMUS Live Phone-to-Blender 5.3 Camera Bridge (Zero Paid Plugins!)
 # Open Blender 5.3 -> Scripting workspace -> Open or Paste this script -> Click Run Script.
 # Your phone viewfinder (QR code in FRAYMUS Media Forge) will drive the active Blender camera live!
 
 import bpy, json, math, urllib.request
 
-FRAYMUS_SESSION_URL = "${baseUrl}/api/media/blender/phone/${sessionId}"
+FRAYMUS_SESSION_URL = ${safeUrl}
 POLL_INTERVAL_SEC = 0.05  # 20Hz live camera telemetry
 
 def fraymus_poll_phone_cam():

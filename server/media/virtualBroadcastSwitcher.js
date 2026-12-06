@@ -511,7 +511,7 @@ export function recordVirtualBroadcastCore(
       },
       audio_source: audioSourceLabel,
       measured_lufs: ebu?.integrated_lufs ?? -14,
-      measured_true_peak: ebu?.true_peak_dbtp ?? -1.5,
+      measured_true_peak: ebu?.true_peak_dbfs ?? ebu?.true_peak_dbtp ?? -1.5,
       probe,
       fx_id: glyph.fx_id,
       glyph_stamp: glyph.stamped_glyph,

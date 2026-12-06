@@ -21,6 +21,7 @@ import { getNleStitcherContext, renderNleTimelineCore } from "./nleTimelineStitc
 import { createStudioSnapshotCore } from "./studioBackupSync.js";
 import { generateCtrAbPackCore } from "./thumbnailCtrLab.js";
 import { extractViralClipsCore } from "./viralClipExtractor.js";
+import { signWebhookPayloadHmac, validateSafeWebhookUrl } from "./webhookSecurity.js";
 
 const queueEmitter = new EventEmitter();
 queueEmitter.setMaxListeners(50);
@@ -442,9 +443,9 @@ async function notifyCompletionWebhook(db, job) {
   const url = String(job.webhook_url || "").trim();
   if (!url) return null;
   try {
-    const u = new URL(url);
-    if ((u.protocol !== "https:" && u.protocol !== "http:") || u.hostname === "169.254.169.254") {
-      return { delivered: false, note: "Blocked unsafe webhook URL" };
+    const ssrf = await validateSafeWebhookUrl(url, { allowLoopback: false });
+    if (!ssrf.safe) {
+      return { delivered: false, note: `Blocked unsafe webhook URL: ${ssrf.reason}` };
     }
     const kp = getOrCreateAgencyKeypair(db);
     const body = JSON.stringify({
@@ -457,9 +458,10 @@ async function notifyCompletionWebhook(db, job) {
       fx_id: kp.fxId,
       completed_at: job.completed_at,
     });
-    const hmac = crypto.createHmac("sha256", kp.fxId || "fraymus-queue").update(body).digest("hex");
+    const hmac = signWebhookPayloadHmac(db, body);
     const res = await fetch(url, {
       method: "POST",
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         "X-Fraymus-Signature-256": `sha256=${hmac}`,
@@ -474,7 +476,31 @@ async function notifyCompletionWebhook(db, job) {
   }
 }
 
+export function recoverStuckRenderJobs(db, mediaDir) {
+  const ws = getWorkerState(mediaDir);
+  if (ws.processing) return 0;
+  const jobs = listRenderQueueJobs(db);
+  let recovered = 0;
+  const next = jobs.map((j) => {
+    if (j.status === "running") {
+      recovered += 1;
+      return {
+        ...j,
+        status: "queued",
+        recovered_from_crash: true,
+        updated_at: new Date().toISOString(),
+      };
+    }
+    return j;
+  });
+  if (recovered > 0) {
+    saveRenderQueueJobs(db, next);
+  }
+  return recovered;
+}
+
 export async function processRenderQueueNext(db, mediaDir) {
+  recoverStuckRenderJobs(db, mediaDir);
   const ws = getWorkerState(mediaDir);
   if (ws.paused || ws.processing) return null;
 
