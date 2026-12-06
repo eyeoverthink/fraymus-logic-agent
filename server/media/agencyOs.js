@@ -75,7 +75,12 @@ const LANGUAGE_PATTERNS = [
   { code: "pt", re: /\b(pt|portuguese|português)\b/i },
 ];
 
-export function triagePremiereRevisionCore(db, slug, feedback = {}) {
+export function triagePremiereRevisionCore(
+  db,
+  slug,
+  feedback = {},
+  { portal = null, trustedOperator = false } = {}
+) {
   const verdict =
     feedback.verdict === "revision_requested" ? "revision_requested" : "approved_for_launch";
   const reviewerName = String(feedback.reviewer_name || "Client Reviewer").trim() || "Client Reviewer";
@@ -146,31 +151,38 @@ export function triagePremiereRevisionCore(db, slug, feedback = {}) {
   }
 
   let syncedEngagementId = "";
+  let pendingOperatorConfirmation = false;
   if (db?.listEngagements && db?.updateEngagement) {
-    const cleanSlug = String(slug || "").toLowerCase();
-    const engagements = db.listEngagements({ limit: 200 }) || [];
-    const matched = engagements.find((e) => {
-      const eSlug = String(e.slug || "").toLowerCase();
-      const eLive = String(e.live_url || "").toLowerCase();
-      const eNotes = String(e.notes || "").toLowerCase();
-      return (
-        (eSlug && (cleanSlug.includes(eSlug) || eSlug.includes(cleanSlug))) ||
-        (eLive && cleanSlug && eLive.includes(cleanSlug)) ||
-        (eNotes && cleanSlug && eNotes.includes(cleanSlug))
-      );
-    });
+    const cleanSlug = String(slug || "").trim().toLowerCase();
+    const explicitEngId = String(portal?.engagement_id || feedback?.engagement_id || "").trim();
+    const portalUrl = String(portal?.premiere_url || "").trim().toLowerCase();
+    let matched = explicitEngId && db.getEngagement ? db.getEngagement(explicitEngId) : null;
+    if (!matched && cleanSlug) {
+      const engagements = db.listEngagements({ limit: 200 }) || [];
+      matched = engagements.find((e) => {
+        const eSlug = String(e.slug || "").trim().toLowerCase();
+        const eLive = String(e.live_url || "").trim().toLowerCase();
+        return (
+          (eSlug && eSlug === cleanSlug) ||
+          (portalUrl && eLive && eLive === portalUrl)
+        );
+      });
+    }
     if (matched) {
       syncedEngagementId = matched.id;
       const stamp = new Date().toISOString();
       const appendNote =
         verdict === "approved_for_launch"
-          ? `[${stamp}] Premiere ${slug} APPROVED_FOR_LAUNCH by ${reviewerName}.`
+          ? `[${stamp}] Premiere ${slug} SIGN-OFF (${trustedOperator ? "OPERATOR CONFIRMED" : "PENDING OPERATOR CONFIRMATION"}) by ${reviewerName}.`
           : `[${stamp}] Premiere ${slug} REVISION_REQUESTED by ${reviewerName} (${patchTickets.length} patch ticket(s)): ${notes.slice(0, 160)}`;
       const mergedNotes = matched.notes ? `${matched.notes}\n${appendNote}` : appendNote;
-      db.updateEngagement(matched.id, {
-        stage: verdict === "approved_for_launch" ? "completed" : "delivery",
-        notes: mergedNotes,
-      });
+      const patchFields = { notes: mergedNotes };
+      if (trustedOperator) {
+        patchFields.stage = verdict === "approved_for_launch" ? "completed" : "delivery";
+      } else {
+        pendingOperatorConfirmation = verdict === "approved_for_launch";
+      }
+      db.updateEngagement(matched.id, patchFields);
     }
   }
 
@@ -182,6 +194,7 @@ export function triagePremiereRevisionCore(db, slug, feedback = {}) {
     notes,
     patch_tickets: patchTickets,
     synced_engagement_id: syncedEngagementId,
+    pending_operator_confirmation: pendingOperatorConfirmation,
     triaged_at: new Date().toISOString(),
   };
 
@@ -464,7 +477,7 @@ export function exportTimelineOtioCore({
     name: c.name,
     source_range: {
       OTIO_SCHEMA: "TimeRange.1",
-      start_time: { OTIO_SCHEMA: "RationalTime.1", value: 0, rate },
+      start_time: { OTIO_SCHEMA: "RationalTime.1", value: Math.round(c.start_sec * rate), rate },
       duration: { OTIO_SCHEMA: "RationalTime.1", value: Math.round(c.duration_sec * rate), rate },
     },
     media_reference: {
@@ -497,7 +510,7 @@ export function exportTimelineOtioCore({
     OTIO_SCHEMA: "Timeline.1",
     name: cleanTitle,
     metadata: {
-      fraymus_version: "9.0.0",
+      fraymus_version: "9.0.1",
       otio_spec: "0.16",
       fps: rate,
     },
@@ -508,17 +521,36 @@ export function exportTimelineOtioCore({
     },
   };
 
+  const toFcpxmlUri = (rawUrl) => {
+    const s = String(rawUrl || "").trim();
+    if (/^(file|https?):\/\//i.test(s)) return s;
+    const rel = s.replace(/^\/api\/media-files\//i, "").replace(/^\/+/, "");
+    return `file:///media/${rel}`;
+  };
+
   let offsetFrames = 0;
+  let assetCounter = 2;
   const assetTags = [];
-  const spineClips = normalizedClips.map((c, idx) => {
+  const spineClips = normalizedClips.map((c) => {
     const frames = Math.max(1, Math.round(c.duration_sec * rate));
-    const assetId = `r${idx + 2}`;
+    const startFrames = Math.max(0, Math.round(c.start_sec * rate));
+    const assetId = `r${assetCounter++}`;
     assetTags.push(
-      `      <asset id="${assetId}" name="${escapeXml(c.name)}" src="${escapeXml(c.source_url)}" start="0/${rate}s" duration="${frames}/${rate}s" hasVideo="1" />`
+      `      <asset id="${assetId}" name="${escapeXml(c.name)}" start="${startFrames}/${rate}s" duration="${frames}/${rate}s" hasVideo="1">\n        <media-rep kind="original-media" src="${escapeXml(toFcpxmlUri(c.source_url))}" />\n      </asset>`
     );
-    const clipXml = `          <asset-clip name="${escapeXml(c.name)}" ref="${assetId}" offset="${offsetFrames}/${rate}s" start="0/${rate}s" duration="${frames}/${rate}s" />`;
+    const clipXml = `          <asset-clip name="${escapeXml(c.name)}" ref="${assetId}" offset="${offsetFrames}/${rate}s" start="${startFrames}/${rate}s" duration="${frames}/${rate}s" />`;
     offsetFrames += frames;
     return clipXml;
+  });
+
+  const audioSpineClips = normalizedAudio.map((a) => {
+    const frames = Math.max(1, Math.round(a.duration_sec * rate));
+    const offsetAudio = Math.max(0, Math.round(a.start_sec * rate));
+    const assetId = `r${assetCounter++}`;
+    assetTags.push(
+      `      <asset id="${assetId}" name="${escapeXml(a.name)}" start="0/${rate}s" duration="${frames}/${rate}s" hasAudio="1" audioSources="1" audioChannels="2">\n        <media-rep kind="original-media" src="${escapeXml(toFcpxmlUri(a.source_url))}" />\n      </asset>`
+    );
+    return `          <asset-clip name="${escapeXml(a.name)}" ref="${assetId}" lane="-1" offset="${offsetAudio}/${rate}s" start="0/${rate}s" duration="${frames}/${rate}s" />`;
   });
 
   const fcpxml = [
@@ -535,6 +567,7 @@ export function exportTimelineOtioCore({
     `        <sequence format="r1" duration="${offsetFrames}/${rate}s">`,
     `          <spine>`,
     ...spineClips,
+    ...audioSpineClips,
     `          </spine>`,
     `        </sequence>`,
     `      </project>`,

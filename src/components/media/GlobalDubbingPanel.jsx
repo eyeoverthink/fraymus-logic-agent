@@ -46,7 +46,7 @@ function fmtBytes(bytes = 0) {
   return `${Math.max(1, Math.round(n / 1024))} KB`;
 }
 
-export default function GlobalDubbingPanel() {
+export default function GlobalDubbingPanel({ handoffAsset = null, onClearHandoff = null }) {
   const [loading, setLoading] = useState(true);
   const [dubbing, setDubbing] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -70,6 +70,19 @@ export default function GlobalDubbingPanel() {
   const [includeNeuralTwinPip, setIncludeNeuralTwinPip] = useState(true);
   const [avatarTwinId, setAvatarTwinId] = useState("");
   const [pipPosition, setPipPosition] = useState("bottom-right");
+
+  useEffect(() => {
+    if (!handoffAsset?.videoUrl) return;
+    setSourceVideoUrl(handoffAsset.videoUrl);
+    if (handoffAsset.title) setTitle(handoffAsset.title);
+    setVideos((prev) =>
+      prev.some((v) => v.url === handoffAsset.videoUrl)
+        ? prev
+        : [{ url: handoffAsset.videoUrl, file: `${handoffAsset.title || "NLE Master"} (Handoff)` }, ...prev]
+    );
+    toast.success(`Loaded "${handoffAsset.title || "NLE Master"}" into Global Dubbing`);
+    onClearHandoff?.();
+  }, [handoffAsset, onClearHandoff]);
 
   useEffect(() => {
     let active = true;

@@ -21,7 +21,7 @@ import { getNleStitcherContext, renderNleTimelineCore } from "./nleTimelineStitc
 import { createStudioSnapshotCore } from "./studioBackupSync.js";
 import { generateCtrAbPackCore } from "./thumbnailCtrLab.js";
 import { extractViralClipsCore } from "./viralClipExtractor.js";
-import { signWebhookPayloadHmac, validateSafeWebhookUrl } from "./webhookSecurity.js";
+import { postSafePinnedJsonWebhook, signWebhookPayloadHmac } from "./webhookSecurity.js";
 
 const queueEmitter = new EventEmitter();
 queueEmitter.setMaxListeners(50);
@@ -444,10 +444,6 @@ async function notifyCompletionWebhook(db, job) {
   const url = String(job.webhook_url || "").trim();
   if (!url) return null;
   try {
-    const ssrf = await validateSafeWebhookUrl(url, { allowLoopback: false });
-    if (!ssrf.safe) {
-      return { delivered: false, note: `Blocked unsafe webhook URL: ${ssrf.reason}` };
-    }
     const kp = getOrCreateAgencyKeypair(db);
     const body = JSON.stringify({
       schema: "FRAYMUS-QUEUE-WEBHOOK/1",
@@ -460,17 +456,17 @@ async function notifyCompletionWebhook(db, job) {
       completed_at: job.completed_at,
     });
     const hmac = signWebhookPayloadHmac(db, body);
-    const res = await fetch(url, {
-      method: "POST",
-      redirect: "error",
+    const res = await postSafePinnedJsonWebhook(url, {
       headers: {
         "Content-Type": "application/json",
         "X-Fraymus-Signature-256": `sha256=${hmac}`,
         "X-Fraymus-Fx-Id": kp.fxId,
       },
       body,
-      signal: AbortSignal.timeout(5000),
+      timeoutMs: 5000,
+      allowLoopback: false,
     });
+    if (res.blocked) return { delivered: false, note: `Blocked unsafe webhook URL: ${res.reason}` };
     return { delivered: res.ok, http_status: res.status };
   } catch (err) {
     return { delivered: false, note: err.message };

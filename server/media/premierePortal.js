@@ -646,8 +646,9 @@ export function recordPremiereFeedbackCore(
   };
   savePremierePortal(db, updated);
 
+  let busEvent = null;
   if (db?.createBusEvent) {
-    db.createBusEvent({
+    busEvent = db.createBusEvent({
       event_type: "studio.premiere.client_signoff",
       chain_run_id: "",
       source_system: "premiere_portal",
@@ -656,9 +657,12 @@ export function recordPremiereFeedbackCore(
     });
   }
 
-  const revisionTriage = triagePremiereRevisionCore(db, slug, entry);
+  const revisionTriage = triagePremiereRevisionCore(db, slug, entry, {
+    portal: updated,
+    trustedOperator: false,
+  });
 
-  return { portal: updated, feedback: entry, revision_triage: revisionTriage };
+  return { portal: updated, feedback: entry, bus_event: busEvent, revision_triage: revisionTriage };
 }
 
 // ========================================================================= Standalone Cinema Screening Room HTML (/premiere/:slug)

@@ -132,6 +132,19 @@ export function getShowCartridge(db, id) {
   return listShowCartridges(db).find((c) => c.id === id) || null;
 }
 
+const MUTABLE_CARTRIDGE_FIELDS = [
+  "aspect",
+  "look_id",
+  "target_lufs",
+  "bpm",
+  "caption_style",
+  "languages",
+  "pipeline",
+  "tags",
+  "summary",
+  "studio_tab",
+];
+
 export function forkShowCartridgeCore(
   db,
   { parent_id = "founder-docu-launch", new_title = "", creator = "Studio Operator", overrides = {} } = {}
@@ -143,6 +156,15 @@ export function forkShowCartridgeCore(
     throw err;
   }
 
+  const safeOverrides = {};
+  if (overrides && typeof overrides === "object" && !Array.isArray(overrides)) {
+    for (const key of MUTABLE_CARTRIDGE_FIELDS) {
+      if (Object.prototype.hasOwnProperty.call(overrides, key) && overrides[key] !== undefined) {
+        safeOverrides[key] = overrides[key];
+      }
+    }
+  }
+
   const parentCanonical = JSON.stringify(parent);
   const parentSha256 = crypto.createHash("sha256").update(parentCanonical, "utf8").digest("hex");
   const kp = getOrCreateAgencyKeypair(db);
@@ -151,7 +173,7 @@ export function forkShowCartridgeCore(
 
   const draft = {
     ...parent,
-    ...(overrides && typeof overrides === "object" ? overrides : {}),
+    ...safeOverrides,
     id: forkId,
     schema: "FRAYMUS-SHOW-CARTRIDGE/1",
     title: cleanTitle,

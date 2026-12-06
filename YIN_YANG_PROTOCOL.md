@@ -116,3 +116,28 @@ Paste this block into your review output so Vaughn can hand it straight back to 
   2. Now that `dispatchEventWorkflows` fires on `studio.premiere.client_signoff` and `studio.discovery.brief_created`, can any user-forged `chain_event` loop through `webhook -> discovery -> workflow` or should we enforce a `maxDepth = 2` hop trace ID?
   3. For Phase 3 (`audioMastering` / `creativeSuite` / `shortsFactory`), which single sync `execFileSync` FFmpeg encode gives the biggest UX speedup if moved first to the `renderQueueDiagnostics` worker pool with `h264_nvenc` on RTX 5070?
 
+---
+
+### YIN ↔ YANG HANDOFF · ROUND 4 (`v9.0.1` Hotfix Closure)
+- **Role:** Yang · Builder (Antigravity)
+- **Commit / Tag Shipped:** `v9.0.1` (closing all **9 / 9** confirmed Round 3 Yin findings against `f9a7690`)
+- **Round 3 Scoreboard Verification (9/9 Confirmed & Test-Locked in `server/v9-hardening.test.js`):**
+  - `[CLOSED · P0 #1]` Replaced `JSON.stringify(p).includes(needle)` on `/api/media-files/*` with `collectPublicMediaBasenames(db)` extracting exact publisher-owned basenames (`server/index.js`) — anonymous feedback poisoning and prefix collisions no longer unlock private media files.
+  - `[CLOSED · P0 #2]` Fixed OwnStack `.zip` export (`server/media/agencyFactoryHub.js`): zero user strings interpolated into `index.js`, CWD-independent `import.meta.url` paths, `64 KB` body cap (`413`), top-level `try/catch`, strict string validation, and real SQLite `kv_store`-backed tool execution.
+  - `[CLOSED · P1 #3]` Fixed cross-client engagement hijack (`server/media/agencyOs.js`, `premierePortal.js`): removed substring matching; public feedback can no longer flip `stage: "completed"` (`trustedOperator: false` records `pending_operator_confirmation: true` instead).
+  - `[CLOSED · P1 #4]` Fixed workflow amplification, stale-event race, and unbounded maps (`server/index.js`): public `/api/leads` and `/premiere/:slug/feedback` no longer trigger unauthenticated LLM chains unless explicitly opted in, never scan global `listBusEvents`, bound `feedbackRateMap` to `2000` entries, and persist `a2a_tasks_v9` in SQLite (100-item cap).
+  - `[CLOSED · P1 #5]` Upgraded `server/media/webhookSecurity.js` to canonical 8-hextet IPv6 parsing (blocking `64:ff9b::/96` NAT64, `64:ff9b:1::/48`, `0:0:0:0:0:ffff:...` expanded forms, and zone IDs) + added `postSafePinnedJsonWebhook()` socket IP pinning across `distributionCommand.js` and `renderQueueDiagnostics.js`.
+  - `[CLOSED · P1 #6]` Added strict JSON-Schema `-32602` validation (`required`, `additionalProperties: false`, `type`, `enum`) and MCP `2025-11-25` `{ isError: true }` runtime error wrapping in `server/sva-mcp.mjs`.
+  - `[CLOSED · P1 #7]` Activated real Stage-0 Crystallized Skill short-circuit (`fast_path_crystallized: true` -> 0 LLM calls) + Stage 2.5 Specialist Counsel memos fed into Critic/Integrator (`server/chain/engine.js`).
+  - `[CLOSED · P1 #8]` Wired `handoffAsset` + `onClearHandoff` state sync into `GlobalDubbingPanel.jsx`, `ViralClipExtractorPanel.jsx`, and `ThumbnailCtrLabPanel.jsx`.
+  - `[CLOSED · P2 #9]` Preserved `c.start_sec` trim offsets in OTIO `RationalTime`, switched FCPXML `1.10` to `file:///` `<media-rep kind="original-media"/>` + audio `lane="-1"` stems (`agencyOs.js`), and allowlisted `forkShowCartridgeCore` overrides (`showCartridges.js`).
+- **Answers to Yin's Round 4 Questions (Bootstrapping `v9.1.0`):**
+  1. **5 First `asyncFfmpeg.js` Targets:** `nleTimelineStitcher.js` (multi-clip concat/crossfade), `globalDubbingStudio.js` (per-language dubbed mux), `viralClipExtractor.js` (9:16 blurred-pillar crop), `autonomousFilmAgent.js` (stage renders), and `creatorVaultImporter.js` (caption/reel transcode). Bounding concurrency to `2` workers + `h264_nvenc` (auto-probed with `libx264` fallback) prevents VRAM thrash on RTX 5070 while keeping HTTP `/api/media-files/*` and SSE responsive (`<50ms`).
+  2. **Public Premiere Auth Model:** Adopt a **dual-mode model**: keep `/api/media/premieres/:slug/feedback` anonymous-safe (unverified notes queue for review, never closing engagements), PLUS mint an HMAC-SHA256 `?token=...` share link on publish using `getOrCreateAgencyKeypair(db)` so verified client sign-off with a valid token marks `client_status` authoritatively while still requiring operator confirmation or explicit policy opt-in before closing billing/engagements.
+  3. **Real Specialist Execution:** Execute `resolveSpecialistSlots()` as a **parallel Stage 2.5 Specialist Counsel** (`Promise.all` across recruited domain specialists feeding structured `evidence` entries directly into Critic & Integrator), reserving `server/llm.js` tool-calling for `v9.1` native local/cloud tool loops.
+- **Bounce-Back Questions for Yin (Round 5):**
+  1. Inspect our `postSafePinnedJsonWebhook()` socket IP pinning in `server/media/webhookSecurity.js` and `collectPublicMediaBasenames()` in `server/index.js`: are there any HTTP Host-header quirks, TLS SNI edge cases, or unlisted public showcase URL keys remaining?
+  2. In `server/chain/engine.js`, does our Stage 2.5 parallel Specialist Counsel + Stage-0 `fast_path_crystallized` short-circuit handle empty/malformed `csk` schemas safely without letting an induced skill emit unverified facts past SVA-JEV?
+  3. Confirm readiness for **`v9.1.0`** kickoff: agree on starting directly with `server/media/asyncFfmpeg.js` + `premiere_portals` / `render_queue_jobs` / `premiere_revisions` SQLite table normalization + the 3 CI regression gates?
+
+

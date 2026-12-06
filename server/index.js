@@ -354,6 +354,16 @@ function isAuthorized(req) {
 const feedbackRateMap = new Map();
 function checkFeedbackRateLimit(ip) {
   const now = Date.now();
+  if (feedbackRateMap.size >= 2000) {
+    for (const [k, v] of feedbackRateMap.entries()) {
+      if (now - v.windowStart > 60_000) feedbackRateMap.delete(k);
+    }
+    while (feedbackRateMap.size >= 2000) {
+      const oldestKey = feedbackRateMap.keys().next().value;
+      if (oldestKey === undefined) break;
+      feedbackRateMap.delete(oldestKey);
+    }
+  }
   const key = String(ip || "127.0.0.1");
   const entry = feedbackRateMap.get(key);
   if (!entry || now - entry.windowStart > 60_000) {
@@ -362,6 +372,88 @@ function checkFeedbackRateLimit(ip) {
   }
   entry.count += 1;
   return entry.count <= 20;
+}
+
+function addPublicBasename(set, rawUrlOrName) {
+  const s = String(rawUrlOrName || "").trim();
+  if (!s) return;
+  const noQuery = s.split("?")[0].split("#")[0];
+  const base = path.posix.basename(noQuery.replace(/\\/g, "/"));
+  if (base && !base.includes("..")) set.add(base);
+}
+
+function collectPublicMediaBasenames(db) {
+  const allowed = new Set();
+  for (const p of listPremierePortals(db) || []) {
+    addPublicBasename(allowed, p.master_video_url);
+    addPublicBasename(allowed, p.release_zip_url);
+    addPublicBasename(allowed, p.manifest_url);
+    addPublicBasename(allowed, p.portal_html_url);
+    if (p.social_pack && typeof p.social_pack === "object") {
+      addPublicBasename(allowed, p.social_pack.youtube_16x9_url);
+      addPublicBasename(allowed, p.social_pack.shorts_9x16_url);
+      addPublicBasename(allowed, p.social_pack.linkedin_1x1_url);
+      addPublicBasename(allowed, p.social_pack.thumbnail_url);
+    }
+    if (p.extra_assets && typeof p.extra_assets === "object") {
+      addPublicBasename(allowed, p.extra_assets.standalone_html_url);
+    }
+    for (const f of Array.isArray(p.files) ? p.files : []) {
+      addPublicBasename(allowed, f?.filename);
+      addPublicBasename(allowed, f?.url);
+    }
+    for (const rel of Array.isArray(p.localized_releases) ? p.localized_releases : []) {
+      addPublicBasename(allowed, rel?.video_url);
+      addPublicBasename(allowed, rel?.audio_url);
+      addPublicBasename(allowed, rel?.vtt_url);
+      addPublicBasename(allowed, rel?.srt_url);
+    }
+  }
+  const settings = db.getSettings() || {};
+  const publicKeys = [
+    "creator_vault_items_v71",
+    "split_reaction_runs_v53",
+    "nle_timelines_v62",
+    "merch_stencil_packs_v68",
+    "retro_2bit_renders_v68",
+    "viral_clips_v50",
+  ];
+  const urlFields = [
+    "video_url", "audio_url", "voice_mp3_url", "frame_url", "thumbnail_url",
+    "thumb_url", "image_url", "top_clip_url", "warhol_url", "htv_png_url",
+    "vinyl_svg_url", "htv_svg_url", "stl_url", "zip_url", "vtt_url", "srt_url", "url",
+  ];
+  for (const key of publicKeys) {
+    let items = settings[key];
+    if (typeof items === "string") {
+      try { items = JSON.parse(items); } catch { items = []; }
+    }
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
+      if (!item || typeof item !== "object") continue;
+      for (const f of urlFields) addPublicBasename(allowed, item[f]);
+      for (const c of Array.isArray(item.clips) ? item.clips : []) {
+        if (c && typeof c === "object") {
+          addPublicBasename(allowed, c.video_url);
+          addPublicBasename(allowed, c.url);
+        }
+      }
+    }
+  }
+  return allowed;
+}
+
+function saveA2aTask(db, task) {
+  const existing = db.getSetting ? db.getSetting("a2a_tasks_v9", []) : [];
+  const list = Array.isArray(existing) ? existing : [];
+  const next = [task, ...list.filter((t) => t && t.id !== task.id)].slice(0, 100);
+  if (db.setSetting) db.setSetting("a2a_tasks_v9", next);
+}
+
+function loadA2aTask(db, taskId) {
+  const existing = db.getSetting ? db.getSetting("a2a_tasks_v9", []) : [];
+  const list = Array.isArray(existing) ? existing : [];
+  return list.find((t) => t && t.id === taskId) || null;
 }
 
 const ExecuteChainSchema = z.object({
@@ -589,7 +681,6 @@ export function createAppServer({
   db.seedWorkspaceIfEmpty();
   recoverStuckRenderJobs(db, mediaDir);
   const mcpHandler = createFraymusMcpHandler({ getDb: () => db, mediaDir });
-  const a2aTasks = new Map();
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -627,11 +718,12 @@ export function createAppServer({
         return;
       }
       if (method === "POST" && pathname === "/api/leads") {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, 32_000);
         const ip = String(req.socket?.remoteAddress || "127.0.0.1");
         const out = capturePublicLeadCore(db, { ip, body: body || {} });
-        const recentEv = db.listBusEvents({ limit: 3 }).filter((e) => e.event_type === "studio.discovery.brief_created");
-        if (recentEv.length) dispatchEventWorkflows(db, [recentEv[0]], 0, recentEv[0].payload_summary).catch(() => {});
+        if (process.env.FRAYMUS_ALLOW_PUBLIC_WORKFLOW_TRIGGERS === "1" && out?.bus_event) {
+          dispatchEventWorkflows(db, [out.bus_event], 0, out.bus_event.payload_summary).catch(() => {});
+        }
         return sendJson(res, 201, out);
       }
 
@@ -681,12 +773,12 @@ export function createAppServer({
               },
             ],
           };
-          a2aTasks.set(taskId, task);
+          saveA2aTask(db, task);
           return sendJson(res, 200, { jsonrpc: "2.0", id: id ?? null, result: task });
         }
         if (rpcMethod === "tasks/get") {
           const taskId = String(params?.id || "");
-          const task = a2aTasks.get(taskId);
+          const task = loadA2aTask(db, taskId);
           if (!task) {
             return sendJson(res, 200, {
               jsonrpc: "2.0",
@@ -711,7 +803,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "9.0.0",
+          version: "9.0.1",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           mcp_tools: 16,
@@ -739,26 +831,11 @@ export function createAppServer({
         if (/(_fraymus_backup\.zip|_DATABASE_EXPORT\.json|_SNAPSHOT_MANIFEST\.json)$/i.test(filename)) {
           return sendJson(res, 403, { error: "Backup snapshots require authenticated /api/media/backup-sync/download/:filename" });
         }
-        // When FRAYMUS_ACCESS_KEY is configured, restrict unauthenticated /api/media-files/* to published public portal assets
+        // When FRAYMUS_ACCESS_KEY is configured, restrict unauthenticated /api/media-files/* strictly to publisher-owned portal/showcase basenames (never feedback/notes)
         const authConfigured = Boolean((process.env.FRAYMUS_ACCESS_KEY || "").trim());
         if (authConfigured && !isAuthorized(req)) {
-          const needle = `/api/media-files/${filename}`;
-          const premieres = listPremierePortals(db);
-          const isPublicPremiereAsset = premieres.some((p) => JSON.stringify(p).includes(needle));
-          let isPublicShowcaseAsset = false;
-          if (!isPublicPremiereAsset) {
-            const settings = db.getSettings() || {};
-            const publicKeys = [
-              "creator_vault_items_v71",
-              "split_reaction_runs_v53",
-              "nle_timelines_v62",
-              "merch_stencil_packs_v68",
-              "retro_2bit_renders_v68",
-              "viral_clips_v50",
-            ];
-            isPublicShowcaseAsset = publicKeys.some((k) => String(settings[k] || "").includes(needle));
-          }
-          if (!isPublicPremiereAsset && !isPublicShowcaseAsset) {
+          const publicBasenames = collectPublicMediaBasenames(db);
+          if (!publicBasenames.has(filename)) {
             return sendJson(res, 401, { error: "Unauthorized: private media file requires valid FRAYMUS_ACCESS_KEY" });
           }
         }
@@ -916,8 +993,9 @@ export function createAppServer({
         const slug = decodeURIComponent(premiereFeedbackPublic[1]);
         const body = await readJsonBody(req, 16_000);
         const out = recordPremiereFeedbackCore(db, slug, body || {});
-        const recentEv = db.listBusEvents({ limit: 4 }).filter((e) => e.event_type === "studio.premiere.client_signoff");
-        if (recentEv.length) dispatchEventWorkflows(db, [recentEv[0]], 0, recentEv[0].payload_summary).catch(() => {});
+        if (process.env.FRAYMUS_ALLOW_PUBLIC_WORKFLOW_TRIGGERS === "1" && out?.bus_event) {
+          dispatchEventWorkflows(db, [out.bus_event], 0, out.bus_event.payload_summary).catch(() => {});
+        }
         return sendJson(res, 200, out);
       }
 
@@ -2306,8 +2384,7 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/agency-factory/discovery") {
           const body = await readJsonBody(req);
           const out = createDiscoveryBriefCore(db, body || {});
-          const recentEv = db.listBusEvents({ limit: 3 }).filter((e) => e.event_type === "studio.discovery.brief_created");
-          if (recentEv.length) dispatchEventWorkflows(db, [recentEv[0]], 0, recentEv[0].payload_summary).catch(() => {});
+          if (out?.bus_event) dispatchEventWorkflows(db, [out.bus_event], 0, out.bus_event.payload_summary).catch(() => {});
           return sendJson(res, 201, out);
         }
         // FRAYMUS v9.0.0 — Sovereign Agency OS, Commercial Clearance, OTIO/FCPXML Export & Show Cartridges

@@ -41,7 +41,7 @@ function fmtBytes(bytes = 0) {
   return `${Math.max(1, Math.round(n / 1024))} KB`;
 }
 
-export default function ViralClipExtractorPanel() {
+export default function ViralClipExtractorPanel({ handoffAsset = null, onClearHandoff = null }) {
   const [loading, setLoading] = useState(true);
   const [extracting, setExtracting] = useState(false);
 
@@ -58,6 +58,19 @@ export default function ViralClipExtractorPanel() {
   const [clipCount, setClipCount] = useState(3);
   const [reframeMode, setReframeMode] = useState("blurred-pillars");
   const [burnHookBanner, setBurnHookBanner] = useState(true);
+
+  useEffect(() => {
+    if (!handoffAsset?.videoUrl) return;
+    setSourceVideoUrl(handoffAsset.videoUrl);
+    if (handoffAsset.title) setTitle(handoffAsset.title);
+    setVideos((prev) =>
+      prev.some((v) => v.url === handoffAsset.videoUrl)
+        ? prev
+        : [{ url: handoffAsset.videoUrl, file: `${handoffAsset.title || "NLE Master"} (Handoff)` }, ...prev]
+    );
+    toast.success(`Loaded "${handoffAsset.title || "NLE Master"}" into Viral Clip Extractor`);
+    onClearHandoff?.();
+  }, [handoffAsset, onClearHandoff]);
 
   useEffect(() => {
     let active = true;

@@ -107,8 +107,9 @@ export function createDiscoveryBriefCore(
   };
 
   writeList(db, "discovery_leads_v69", [lead, ...readList(db, "discovery_leads_v69")]);
+  let busEvent = null;
   if (db?.createBusEvent) {
-    db.createBusEvent({
+    busEvent = db.createBusEvent({
       event_type: "studio.discovery.brief_created",
       chain_run_id: "",
       source_system: "discovery_copilot",
@@ -116,7 +117,7 @@ export function createDiscoveryBriefCore(
       payload_summary: `Discovery brief for "${lead.client_name}" (${lead.categories.map((c) => c.code).join("+")} · src=${lead.source_code}).`,
     });
   }
-  return { lead };
+  return { lead, bus_event: busEvent };
 }
 
 export function capturePublicLeadCore(db, { ip = "127.0.0.1", body = {} } = {}) {
@@ -333,17 +334,23 @@ export function generateAgentWorkspaceZipCore(
     scripts: { start: "node index.js" },
   };
 
-  const runtimeJs = `// Owned Standalone Agent Workspace for ${business_name} (${licenseId})
+  const runtimeJs = `// Owned Standalone Agent Workspace Runtime
 // Zero external dependencies — Node.js >= 22.5 (embedded SQLite WAL + Least-Privilege Tool Enforcement)
 import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 
-const manifest = JSON.parse(fs.readFileSync("./ecs/app.manifest.json", "utf8"));
-fs.mkdirSync("./data", { recursive: true });
-const db = new DatabaseSync(path.resolve("./data/workspace.db"));
+const BASE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const MANIFEST_PATH = path.join(BASE_DIR, "ecs", "app.manifest.json");
+const DATA_DIR = path.join(BASE_DIR, "data");
+const MAX_BODY_BYTES = 64 * 1024;
+
+const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const db = new DatabaseSync(path.join(DATA_DIR, "workspace.db"));
 db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;");
 db.exec(\`
   CREATE TABLE IF NOT EXISTS audit_log (
@@ -371,69 +378,149 @@ function isAuthorized(req) {
   return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
 }
 
-function readJson(req) {
+function readJson(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (c) => chunks.push(c));
+    let total = 0;
+    let settled = false;
+    req.on("data", (c) => {
+      if (settled) return;
+      total += c.length;
+      if (total > maxBytes) {
+        settled = true;
+        req.pause();
+        const err = new Error(\`Payload exceeds \${maxBytes} byte limit\`);
+        err.status = 413;
+        reject(err);
+        return;
+      }
+      chunks.push(c);
+    });
     req.on("end", () => {
+      if (settled) return;
       try {
         resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {});
-      } catch (e) {
-        reject(e);
+      } catch {
+        const err = new Error("Invalid JSON body");
+        err.status = 400;
+        reject(err);
       }
     });
-    req.on("error", reject);
+    req.on("error", (e) => {
+      if (!settled) reject(e);
+    });
   });
 }
 
 function json(res, status, data) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  const headers = { "Content-Type": "application/json; charset=utf-8" };
+  if (status >= 400) headers.Connection = "close";
+  res.writeHead(status, headers);
   res.end(JSON.stringify(data, null, 2));
 }
 
-http.createServer(async (req, res) => {
-  const url = new URL(req.url || "/", "http://127.0.0.1");
-  if (!isAuthorized(req)) return json(res, 401, { error: "Unauthorized" });
-
-  if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-    return json(res, 200, {
-      ok: true,
-      workspace: manifest.business_name,
-      license_id: manifest.license_id,
-      fx_id: manifest.fx_id || "",
-      sqlite: "wal",
-      agents_count: manifest.agents.length,
-      agents: manifest.agents,
-    });
+function executeBuiltinTool(tool, input = {}) {
+  const now = new Date().toISOString();
+  const args = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+  if (tool === "kv_set" || tool === "draft_brief" || tool === "create_checklist" || tool === "classify_lead" || tool === "draft_social" || tool === "schedule_drop") {
+    const key = String(args.key || args.id || \`\${tool}:\${crypto.randomBytes(3).toString("hex")}\`).slice(0, 128);
+    const val = JSON.stringify({ tool, payload: args, saved_at: now });
+    db.prepare("INSERT INTO kv_store (k, v, updated_at) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at")
+      .run(key, val, now);
+    return { stored: true, key, updated_at: now };
   }
-
-  if (req.method === "GET" && url.pathname === "/api/agents") {
-    return json(res, 200, { agents: manifest.agents });
-  }
-
-  if (req.method === "GET" && url.pathname === "/api/audit") {
-    const rows = db.prepare("SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 50").all();
-    return json(res, 200, { entries: rows });
-  }
-
-  if (req.method === "POST" && url.pathname === "/api/tools/call") {
-    const body = await readJson(req).catch(() => ({}));
-    const agent = manifest.agents.find((a) => a.id === body.agent_id || a.name === body.agent_id);
-    if (!agent) return json(res, 403, { error: "Unknown agent_id (fail-closed)" });
-    if (!Array.isArray(agent.tools) || !agent.tools.includes(body.tool)) {
-      return json(res, 403, { error: \`Tool "\${body.tool}" is not allowed for agent "\${agent.id}"\` });
+  if (tool === "kv_get" || tool === "read_memory" || tool === "read_notes" || tool === "read_tasks") {
+    if (typeof args.key === "string" && args.key) {
+      const row = db.prepare("SELECT k, v, updated_at FROM kv_store WHERE k = ?").get(args.key);
+      return { found: Boolean(row), item: row || null };
     }
-    const auditId = "aud_" + crypto.randomBytes(4).toString("hex");
-    const ts = new Date().toISOString();
-    const output = { ok: true, agent_id: agent.id, tool: body.tool, executed_at: ts, echo: body.input ?? {} };
-    const sha256 = crypto.createHash("sha256").update(JSON.stringify({ agent_id: agent.id, tool: body.tool, input: body.input ?? {}, output })).digest("hex");
-    db.prepare("INSERT INTO audit_log (id, agent_id, tool, input_json, output_json, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(auditId, agent.id, body.tool, JSON.stringify(body.input ?? {}), JSON.stringify(output), sha256, ts);
-    return json(res, 200, { ok: true, audit_id: auditId, sha256, output });
+    const items = db.prepare("SELECT k, v, updated_at FROM kv_store ORDER BY updated_at DESC LIMIT 25").all();
+    return { count: items.length, items };
   }
+  if (tool === "export_snapshot") {
+    const kv = db.prepare("SELECT k, v, updated_at FROM kv_store ORDER BY updated_at DESC LIMIT 100").all();
+    const audit = db.prepare("SELECT id, agent_id, tool, sha256, created_at FROM audit_log ORDER BY created_at DESC LIMIT 100").all();
+    return { exported_at: now, license_id: manifest.license_id, kv_count: kv.length, audit_count: audit.length, kv };
+  }
+  if (tool === "scan_pii") {
+    const text = String(args.text || "");
+    const redacted = text
+      .replace(/\\b(sk-[A-Za-z0-9_-]{10,}|ghp_[A-Za-z0-9]{12,}|AKIA[0-9A-Z]{16})\\b/g, "[SECRET]")
+      .replace(/\\b\\d{3}-\\d{2}-\\d{4}\\b/g, "[SSN]")
+      .replace(/\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b/g, "[EMAIL]");
+    return { changed: redacted !== text, redacted_text: redacted };
+  }
+  if (tool === "verify_ed25519" || tool === "verify_receipt") {
+    const digest = crypto.createHash("sha256").update(JSON.stringify(args)).digest("hex");
+    return { verified_digest: digest, license_id: manifest.license_id, fx_id: manifest.fx_id || "" };
+  }
+  throw new Error(\`No handler bound for allowed tool "\${tool}"\`);
+}
 
-  return json(res, 404, { error: "Not found" });
-}).listen(process.env.PORT || 8080, () => console.log("OwnStack Workspace live on port", process.env.PORT || 8080));
+http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    if (!isAuthorized(req)) return json(res, 401, { error: "Unauthorized" });
+
+    if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
+      const kvCount = db.prepare("SELECT COUNT(*) as c FROM kv_store").get().c;
+      const auditCount = db.prepare("SELECT COUNT(*) as c FROM audit_log").get().c;
+      return json(res, 200, {
+        ok: true,
+        workspace: manifest.business_name,
+        license_id: manifest.license_id,
+        fx_id: manifest.fx_id || "",
+        sqlite: "wal",
+        kv_count: kvCount,
+        audit_count: auditCount,
+        agents_count: manifest.agents.length,
+        agents: manifest.agents,
+      });
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/agents") {
+      return json(res, 200, { agents: manifest.agents });
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/audit") {
+      const rows = db.prepare("SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 50").all();
+      return json(res, 200, { entries: rows });
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/tools/call") {
+      const body = await readJson(req);
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json(res, 400, { error: "Request body must be a JSON object" });
+      }
+      if (typeof body.agent_id !== "string" || !body.agent_id.trim()) {
+        return json(res, 400, { error: "agent_id must be a non-empty string" });
+      }
+      if (typeof body.tool !== "string" || !body.tool.trim()) {
+        return json(res, 400, { error: "tool must be a non-empty string" });
+      }
+      const agent = manifest.agents.find((a) => a.id === body.agent_id || a.name === body.agent_id);
+      if (!agent) return json(res, 403, { error: "Unknown agent_id (fail-closed)" });
+      if (!Array.isArray(agent.tools) || !agent.tools.includes(body.tool)) {
+        return json(res, 403, { error: \`Tool "\${body.tool}" is not allowed for agent "\${agent.id}"\` });
+      }
+      const auditId = "aud_" + crypto.randomBytes(4).toString("hex");
+      const ts = new Date().toISOString();
+      const output = executeBuiltinTool(body.tool, body.input);
+      const sha256 = crypto
+        .createHash("sha256")
+        .update(JSON.stringify({ agent_id: agent.id, tool: body.tool, input: body.input ?? {}, output }))
+        .digest("hex");
+      db.prepare("INSERT INTO audit_log (id, agent_id, tool, input_json, output_json, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .run(auditId, agent.id, body.tool, JSON.stringify(body.input ?? {}), JSON.stringify(output), sha256, ts);
+      return json(res, 200, { ok: true, audit_id: auditId, sha256, output });
+    }
+
+    return json(res, 404, { error: "Not found" });
+  } catch (err) {
+    const status = Number.isInteger(err?.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
+    return json(res, status, { error: err?.message || "Internal workspace error" });
+  }
+}).listen(Number(process.env.PORT || 8080), "127.0.0.1", () => console.log("OwnStack Workspace live"));
 `;
 
   const envExample = `PORT=8080\nAGENT_ACCESS_KEY=\nLLM_PROVIDER=local\nOLLAMA_HOST=http://127.0.0.1:11434\nOPENAI_API_KEY=\n`;

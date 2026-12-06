@@ -19,7 +19,7 @@ import { probeComfyUI } from "./comfyClient.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { listLaunchEmpireRuns } from "./launchEmpireAutopilot.js";
 import { buildZipBuffer, listPremierePortals } from "./premierePortal.js";
-import { signWebhookPayloadHmac, validateSafeWebhookUrl } from "./webhookSecurity.js";
+import { postSafePinnedJsonWebhook, signWebhookPayloadHmac } from "./webhookSecurity.js";
 
 export const DISTRIBUTION_PLATFORMS = [
   { id: "youtube", name: "YouTube 16:9 Master", max_chars: 5000, format: "16:9 MP4 + Chapters + 1280x720 Thumb" },
@@ -636,30 +636,28 @@ export async function dispatchDistributionCampaignCore(
 
   const cleanHookUrl = String(webhook_url || "").trim();
   if (!dry_run && cleanHookUrl) {
-    const ssrf = await validateSafeWebhookUrl(cleanHookUrl, { allowLoopback: false });
-    if (!ssrf.safe) {
-      webhookResult = {
-        mode: "blocked",
-        target_url: cleanHookUrl,
-        delivered: false,
-        http_status: 403,
-        hmac_sha256: hmacHex,
-        payload_sha256: payloadSha256,
-        note: `Blocked unsafe webhook URL by SSRF guard: ${ssrf.reason}`,
-      };
-    } else {
-      try {
-        const res = await fetch(cleanHookUrl, {
-          method: "POST",
-          redirect: "error",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Fraymus-Signature-256": `sha256=${hmacHex}`,
-            "X-Fraymus-Fx-Id": kp.fxId,
-          },
-          body: payloadStr,
-          signal: AbortSignal.timeout(8000),
-        });
+    try {
+      const res = await postSafePinnedJsonWebhook(cleanHookUrl, {
+        headers: {
+          "Content-Type": "application/json",
+          "X-Fraymus-Signature-256": `sha256=${hmacHex}`,
+          "X-Fraymus-Fx-Id": kp.fxId,
+        },
+        body: payloadStr,
+        timeoutMs: 8000,
+        allowLoopback: false,
+      });
+      if (res.blocked) {
+        webhookResult = {
+          mode: "blocked",
+          target_url: cleanHookUrl,
+          delivered: false,
+          http_status: res.status || 403,
+          hmac_sha256: hmacHex,
+          payload_sha256: payloadSha256,
+          note: `Blocked unsafe webhook URL by SSRF guard: ${res.reason}`,
+        };
+      } else {
         webhookResult = {
           mode: "live-webhook",
           target_url: cleanHookUrl,
@@ -669,17 +667,17 @@ export async function dispatchDistributionCampaignCore(
           payload_sha256: payloadSha256,
           note: res.ok ? `Delivered signed webhook (HTTP ${res.status})` : `Webhook returned HTTP ${res.status}`,
         };
-      } catch (err) {
-        webhookResult = {
-          mode: "live-webhook",
-          target_url: cleanHookUrl,
-          delivered: false,
-          http_status: 0,
-          hmac_sha256: hmacHex,
-          payload_sha256: payloadSha256,
-          note: `Webhook network error: ${err.message}`,
-        };
       }
+    } catch (err) {
+      webhookResult = {
+        mode: "live-webhook",
+        target_url: cleanHookUrl,
+        delivered: false,
+        http_status: 0,
+        hmac_sha256: hmacHex,
+        payload_sha256: payloadSha256,
+        note: `Webhook network error: ${err.message}`,
+      };
     }
   }
 

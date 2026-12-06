@@ -270,6 +270,7 @@ export const TOOLS = [
         prompt: { type: "string", description: "Task prompt to synthesize and audit." },
         task_mode: { type: "string", enum: ["software", "media", "research"], description: "Chain specialization mode." },
         auto_promote_memory: { type: "boolean", description: "Automatically promote verified claim to Chandra memory." },
+        fast_path_crystallized: { type: "boolean", description: "Short-circuit full LLM stages at 0 LLM calls when a Stage-0 Crystallized Skill matches." },
       },
       required: ["prompt"],
     },
@@ -535,7 +536,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.0.0",
+        version: "9.0.1",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -566,6 +567,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
         prompt: String(args.prompt || ""),
         task_mode: args.task_mode || "software",
         auto_promote_memory: Boolean(args.auto_promote_memory),
+        fast_path_crystallized: Boolean(args.fast_path_crystallized),
       });
       return {
         run_id: res.run.id,
@@ -574,6 +576,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
         jev_score: res.run.jev_score,
         fx_id: res.sva?.fxId || "",
         specialists_recruited: res.sva?.specialists_recruited || [],
+        specialist_memos: res.sva?.specialist_memos || [],
         stage0_crystallized: res.sva?.stage0_crystallized || null,
         final_artifact: res.run.final_artifact,
       };
@@ -592,10 +595,53 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
       return verifyPremierePortalCore(db, resolvedMediaDir, String(args.slug || ""));
     }
     if (name === "fraymus_triage_revision") {
-      return triagePremiereRevisionCore(db, String(args.slug || ""), args || {});
+      return triagePremiereRevisionCore(db, String(args.slug || ""), args || {}, { trustedOperator: true });
     }
 
     throw new Error(`Unknown MCP tool: ${name}`);
+  }
+
+  function validateToolArgs(tool, rawArgs) {
+    const schema = tool?.inputSchema || {};
+    const args = rawArgs === undefined ? {} : rawArgs;
+    if (!args || typeof args !== "object" || Array.isArray(args)) {
+      return "Arguments must be a JSON object";
+    }
+    const props = schema.properties || {};
+    if (schema.additionalProperties === false) {
+      for (const k of Object.keys(args)) {
+        if (!Object.prototype.hasOwnProperty.call(props, k)) {
+          return `Unknown property "${k}" (additionalProperties: false)`;
+        }
+      }
+    }
+    for (const reqKey of schema.required || []) {
+      const val = args[reqKey];
+      if (val === undefined || val === null) {
+        return `Missing required property "${reqKey}"`;
+      }
+      if (props[reqKey]?.type === "string" && String(val).trim().length === 0) {
+        return `Required string property "${reqKey}" must be non-empty`;
+      }
+    }
+    for (const [k, val] of Object.entries(args)) {
+      if (val === undefined) continue;
+      const spec = props[k];
+      if (!spec) continue;
+      if (spec.type === "string" && typeof val !== "string") return `Property "${k}" must be a string`;
+      if (spec.type === "number" && (typeof val !== "number" || !Number.isFinite(val))) {
+        return `Property "${k}" must be a finite number`;
+      }
+      if (spec.type === "boolean" && typeof val !== "boolean") return `Property "${k}" must be a boolean`;
+      if (spec.type === "array" && !Array.isArray(val)) return `Property "${k}" must be an array`;
+      if (spec.type === "object" && (typeof val !== "object" || val === null || Array.isArray(val))) {
+        return `Property "${k}" must be an object`;
+      }
+      if (Array.isArray(spec.enum) && !spec.enum.includes(val)) {
+        return `Property "${k}" must be one of: ${spec.enum.join(", ")}`;
+      }
+    }
+    return null;
   }
 
   async function handleJsonRpc(req) {
@@ -617,7 +663,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.0.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.0.1" },
         },
       };
     }
@@ -625,8 +671,18 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
       return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
     }
     if (method === "tools/call") {
+      const toolName = params?.name;
+      const toolDef = TOOLS.find((t) => t.name === toolName);
+      if (!toolDef) {
+        return { jsonrpc: "2.0", id, error: { code: -32602, message: `Unknown MCP tool: ${toolName}` } };
+      }
+      const rawArgs = params?.arguments === undefined ? {} : params.arguments;
+      const schemaErr = validateToolArgs(toolDef, rawArgs);
+      if (schemaErr) {
+        return { jsonrpc: "2.0", id, error: { code: -32602, message: `Invalid params: ${schemaErr}` } };
+      }
       try {
-        const out = await callTool(params?.name, params?.arguments || {});
+        const out = await callTool(toolName, rawArgs);
         return {
           jsonrpc: "2.0",
           id,
@@ -636,7 +692,14 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
           },
         };
       } catch (err) {
-        return { jsonrpc: "2.0", id, error: { code: -32000, message: err.message } };
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            content: [{ type: "text", text: err?.message || "Tool execution failed" }],
+            isError: true,
+          },
+        };
       }
     }
     if (id !== undefined) {
@@ -652,18 +715,21 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const mcp = createFraymusMcpHandler();
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
-  rl.on("line", async (line) => {
-    const trimmed = line.trim();
-    if (!trimmed) return;
-    let req;
-    try {
-      req = JSON.parse(trimmed);
-    } catch {
-      return;
-    }
-    const reply = await mcp.handleJsonRpc(req);
-    if (reply) {
-      process.stdout.write(`${JSON.stringify(reply)}\n`);
-    }
+  let lineQueue = Promise.resolve();
+  rl.on("line", (line) => {
+    lineQueue = lineQueue.then(async () => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      let req;
+      try {
+        req = JSON.parse(trimmed);
+      } catch {
+        return;
+      }
+      const reply = await mcp.handleJsonRpc(req);
+      if (reply) {
+        process.stdout.write(`${JSON.stringify(reply)}\n`);
+      }
+    });
   });
 }

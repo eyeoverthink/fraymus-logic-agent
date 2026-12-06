@@ -39,7 +39,7 @@ function pickBestHeroVideo(videos = []) {
   return videos[0]?.url || "";
 }
 
-export default function ThumbnailCtrLabPanel() {
+export default function ThumbnailCtrLabPanel({ handoffAsset = null, onClearHandoff = null }) {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
 
@@ -59,6 +59,19 @@ export default function ThumbnailCtrLabPanel() {
   const [feedMode, setFeedMode] = useState("desktop"); // "desktop" | "mobile"
   const [selectedVariantKey, setSelectedVariantKey] = useState("A");
   const [selectedTitleIdx, setSelectedTitleIdx] = useState(0);
+
+  useEffect(() => {
+    if (!handoffAsset?.videoUrl) return;
+    setSourceVideoUrl(handoffAsset.videoUrl);
+    if (handoffAsset.title) setTopic(handoffAsset.title);
+    setVideos((prev) =>
+      prev.some((v) => v.url === handoffAsset.videoUrl)
+        ? prev
+        : [{ url: handoffAsset.videoUrl, file: `${handoffAsset.title || "NLE Master"} (Handoff)` }, ...prev]
+    );
+    toast.success(`Loaded "${handoffAsset.title || "NLE Master"}" into CTR Thumbnail Lab`);
+    onClearHandoff?.();
+  }, [handoffAsset, onClearHandoff]);
 
   useEffect(() => {
     let active = true;

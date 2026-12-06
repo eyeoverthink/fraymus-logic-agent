@@ -1,9 +1,12 @@
-// FRAYMUS v8.3.1 — Hardened Outbound Webhook SSRF Guard & Private HMAC-SHA256 Signing
-// Blocks private/reserved IPv4 & IPv6 ranges (including DNS-resolved targets and IPv4-mapped IPv6),
-// rejects redirects (redirect: "error"), and signs payloads using a private persisted secret (never public fxId).
+// FRAYMUS v9.0.1 — Canonical 8-Hextet IPv6 / NAT64 SSRF Guard, Pinned-IP Webhook Delivery & Private HMAC Signing
+// Expands compressed/expanded/IPv4-embedded IPv6 literals into 8 exact 16-bit hextets, blocks NAT64 (64:ff9b::/96,
+// 64:ff9b:1::/48) & all private/reserved IPv4/IPv6 ranges, eliminates DNS-rebinding TOCTOU by pinning the resolved
+// IP address directly on outbound node:http/node:https sockets, and enforces timing-safe secret comparison.
 
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -16,59 +19,125 @@ const BLOCKED_HOSTNAMES = new Set([
 ]);
 
 function ipv4ToInt(ip) {
-  const parts = ip.split(".").map((n) => Number.parseInt(n, 10));
+  const parts = String(ip || "").split(".").map((n) => Number.parseInt(n, 10));
   if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
     return null;
   }
   return ((parts[0] << 24) >>> 0) + (parts[1] << 16) + (parts[2] << 8) + parts[3];
 }
 
+function isPrivateOrReservedIpv4Int(n) {
+  if (n === null) return true;
+  const a = n >>> 24;
+  const b = (n >>> 16) & 0xff;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8 (RFC1918)
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 127) return true; // 127.0.0.0/8 (loopback)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 (RFC1918)
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16 (RFC1918)
+  if (a === 192 && b === 0 && ((n >>> 8) & 0xff) === 0) return true; // 192.0.0.0/24
+  if (a >= 224) return true; // multicast & reserved
+  return false;
+}
+
+export function parseIpv6ToHextets(rawIp) {
+  const cleaned = String(rawIp || "").trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  if (!cleaned || net.isIP(cleaned) !== 6) return null;
+
+  let work = cleaned;
+  // Convert trailing embedded IPv4 (e.g. ::ffff:169.254.169.254 or 64:ff9b::169.254.169.254)
+  const lastColon = work.lastIndexOf(":");
+  if (lastColon !== -1 && work.slice(lastColon + 1).includes(".")) {
+    const v4Int = ipv4ToInt(work.slice(lastColon + 1));
+    if (v4Int === null) return null;
+    const hi = ((v4Int >>> 16) & 0xffff).toString(16);
+    const lo = (v4Int & 0xffff).toString(16);
+    work = `${work.slice(0, lastColon)}:${hi}:${lo}`;
+  }
+
+  const sides = work.split("::");
+  if (sides.length > 2) return null;
+  const parseGroup = (part) => (part ? part.split(":").map((h) => Number.parseInt(h || "0", 16)) : []);
+
+  if (sides.length === 2) {
+    const left = parseGroup(sides[0]);
+    const right = parseGroup(sides[1]);
+    const missing = 8 - (left.length + right.length);
+    if (missing < 1) return null;
+    const full = [...left, ...new Array(missing).fill(0), ...right];
+    if (full.length !== 8 || full.some((h) => !Number.isInteger(h) || h < 0 || h > 0xffff)) return null;
+    return full;
+  }
+
+  const full = parseGroup(work);
+  if (full.length !== 8 || full.some((h) => !Number.isInteger(h) || h < 0 || h > 0xffff)) return null;
+  return full;
+}
+
 export function isLoopbackIp(ip) {
-  const s = String(ip || "").trim().toLowerCase().split("%")[0];
-  if (s === "::1" || s === "0:0:0:0:0:0:0:1") return true;
-  if (s.startsWith("::ffff:")) return isLoopbackIp(s.slice(7));
+  const s = String(ip || "").trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   const v4 = ipv4ToInt(s);
-  if (v4 === null) return false;
-  return (v4 >>> 24) === 127;
+  if (v4 !== null) return (v4 >>> 24) === 127;
+
+  const h = parseIpv6ToHextets(s);
+  if (!h) return false;
+  // Canonical ::1 (0000:...:0001)
+  if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0 && h[6] === 0 && h[7] === 1) {
+    return true;
+  }
+  // IPv4-mapped ::ffff:127.0.0.0/104
+  if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0xffff) {
+    return ((h[6] >>> 8) & 0xff) === 127;
+  }
+  return false;
 }
 
 export function isPrivateOrReservedIp(ip) {
-  const raw = String(ip || "").trim().toLowerCase().split("%")[0];
+  const raw = String(ip || "").trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   if (!raw) return true;
-
-  // Handle IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1 or ::ffff:169.254.169.254)
-  if (raw.startsWith("::ffff:")) {
-    return isPrivateOrReservedIp(raw.slice(7));
-  }
 
   const ver = net.isIP(raw);
   if (ver === 4) {
-    const n = ipv4ToInt(raw);
-    if (n === null) return true;
-    const a = n >>> 24;
-    const b = (n >>> 16) & 0xff;
-    if (a === 0) return true; // 0.0.0.0/8
-    if (a === 10) return true; // 10.0.0.0/8 (RFC1918)
-    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
-    if (a === 127) return true; // 127.0.0.0/8 (loopback)
-    if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local / cloud metadata)
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 (RFC1918)
-    if (a === 192 && b === 168) return true; // 192.168.0.0/16 (RFC1918)
-    if (a === 192 && b === 0 && ((n >>> 8) & 0xff) === 0) return true; // 192.0.0.0/24
-    if (a >= 224) return true; // multicast & reserved
-    return false;
+    return isPrivateOrReservedIpv4Int(ipv4ToInt(raw));
   }
 
   if (ver === 6) {
-    if (raw === "::" || raw === "::1") return true;
-    const firstHextet = Number.parseInt(raw.split(":")[0] || "0", 16);
-    if (Number.isNaN(firstHextet)) return true;
-    // fc00::/7 (Unique Local)
-    if ((firstHextet & 0xfe00) === 0xfc00) return true;
-    // fe80::/10 (Link-Local)
-    if ((firstHextet & 0xffc0) === 0xfe80) return true;
-    // ff00::/8 (Multicast)
-    if ((firstHextet & 0xff00) === 0xff00) return true;
+    const h = parseIpv6ToHextets(raw);
+    if (!h) return true;
+
+    const allZero = h.every((x) => x === 0);
+    if (allZero || isLoopbackIp(raw)) return true;
+
+    // IPv4-mapped ::ffff:0:0/96 (both compressed and expanded 0:0:0:0:0:ffff:xxxx:xxxx)
+    if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0xffff) {
+      const embeddedV4 = (((h[6] << 16) >>> 0) | h[7]) >>> 0;
+      return isPrivateOrReservedIpv4Int(embeddedV4);
+    }
+    // IPv4-translated ::ffff:0:0:0/96
+    if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0xffff && h[5] === 0) {
+      const embeddedV4 = (((h[6] << 16) >>> 0) | h[7]) >>> 0;
+      return isPrivateOrReservedIpv4Int(embeddedV4);
+    }
+    // RFC 6052 NAT64 well-known 64:ff9b::/96 (blocks NAT64-wrapped private IPv4 targets)
+    if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
+      return true;
+    }
+    // RFC 8215 NAT64 local-use 64:ff9b:1::/48
+    if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0x0001) {
+      return true;
+    }
+    // 100::/64 Discard prefix
+    if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) return true;
+    // 2001:db8::/32 Documentation prefix
+    if (h[0] === 0x2001 && h[1] === 0x0db8) return true;
+    // fc00::/7 Unique Local
+    if ((h[0] & 0xfe00) === 0xfc00) return true;
+    // fe80::/10 Link-Local
+    if ((h[0] & 0xffc0) === 0xfe80) return true;
+    // ff00::/8 Multicast
+    if ((h[0] & 0xff00) === 0xff00) return true;
     return false;
   }
 
@@ -99,15 +168,13 @@ export async function validateSafeWebhookUrl(rawUrl, { allowLoopback = false } =
     }
   }
 
-  // Direct IP literal check
   if (net.isIP(host)) {
     if (isPrivateOrReservedIp(host) && !(allowLoopback && isLoopbackIp(host))) {
       return { safe: false, reason: `Blocked private/reserved IP "${host}"` };
     }
-    return { safe: true, url: u.toString(), resolved_ips: [host] };
+    return { safe: true, url: u.toString(), pinned_ip: host, resolved_ips: [host] };
   }
 
-  // DNS resolution check to prevent DNS-to-private-IP SSRF
   try {
     const records = await dns.lookup(host, { all: true, verbatim: true });
     if (!records || records.length === 0) {
@@ -121,10 +188,65 @@ export async function validateSafeWebhookUrl(rawUrl, { allowLoopback = false } =
         };
       }
     }
-    return { safe: true, url: u.toString(), resolved_ips: records.map((r) => r.address) };
+    return {
+      safe: true,
+      url: u.toString(),
+      pinned_ip: records[0].address,
+      resolved_ips: records.map((r) => r.address),
+    };
   } catch (err) {
     return { safe: false, reason: `DNS resolution failed for "${host}": ${err.message}` };
   }
+}
+
+export async function postSafePinnedJsonWebhook(
+  rawUrl,
+  { headers = {}, body = "{}", timeoutMs = 5000, allowLoopback = false } = {}
+) {
+  const ssrf = await validateSafeWebhookUrl(rawUrl, { allowLoopback });
+  if (!ssrf.safe) {
+    return { blocked: true, ok: false, status: 403, reason: ssrf.reason };
+  }
+
+  const u = new URL(ssrf.url);
+  const pinnedIp = ssrf.pinned_ip;
+  const family = net.isIP(pinnedIp) || 4;
+  const transport = u.protocol === "https:" ? https : http;
+  const payload = String(body || "");
+
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      {
+        hostname: u.hostname,
+        port: u.port || (u.protocol === "https:" ? 443 : 80),
+        path: `${u.pathname}${u.search}`,
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Length": Buffer.byteLength(payload, "utf8"),
+        },
+        // Pin DNS resolution to the pre-verified IP to eliminate TOCTOU DNS-rebinding windows
+        lookup: (_hostname, _opts, cb) => cb(null, pinnedIp, family),
+        servername: net.isIP(u.hostname) ? undefined : u.hostname,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        res.resume();
+        const status = res.statusCode || 0;
+        // Fail closed on redirects rather than following to another host
+        if (status >= 300 && status < 400) {
+          resolve({ blocked: true, ok: false, status, reason: "Redirect rejected by SSRF guard" });
+          return;
+        }
+        resolve({ blocked: false, ok: status >= 200 && status < 300, status });
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error(`Webhook request timed out after ${timeoutMs}ms`));
+    });
+    req.on("error", reject);
+    req.end(payload);
+  });
 }
 
 export function getOrCreatePrivateWebhookSecret(db) {
