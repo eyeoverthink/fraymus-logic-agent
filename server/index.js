@@ -120,6 +120,7 @@ import {
   generateLocationSheetCore,
   generateMultiAngleCoverageCore,
   generateOrthoFlatSheetCore,
+  generateStencilMerchPackCore,
   generateTwinNeuralLoopCore,
   generateUgcRealismPersonaCore,
   getAdMultiplierContext,
@@ -131,6 +132,7 @@ import {
   getCinemaStudioContext,
   getCloneDirectorContext,
   getCreatorDna,
+  getCreativeForgeExpansionContext,
   getCtrLabContext,
   getDistributionCommandContext,
   getDistributionContext,
@@ -184,6 +186,8 @@ import {
   renderCinemaShotCore,
   renderGreenScreenTwinVideoCore,
   renderProductBrollCore,
+  renderProThumbnailForgeCore,
+  renderRetroRecipeVideoCore,
   renderSplitScreenReactionCore,
   renderStudioShotCore,
   renderWan22TalkingTwinMp4,
@@ -563,7 +567,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.7.0",
+          version: "6.8.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -2007,6 +2011,23 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/security-hub/attacks") {
           const body = await readJsonBody(req);
           return sendJson(res, 200, { lab: runAll14AdversarialAttacks({ replayProtection: body?.replayProtection !== false }) });
+        }
+
+        // FRAYMUS v6.8.0 — Pro Layer Thumbnail Forge, Physical Merch & Stencil Studio & 2-Bit/Comic Recipes
+        if (method === "GET" && pathname === "/api/media/creative-forge/context") {
+          return sendJson(res, 200, getCreativeForgeExpansionContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/creative-forge/thumbnail") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, renderProThumbnailForgeCore(db, mediaDir, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/creative-forge/merch") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, generateStencilMerchPackCore(db, mediaDir, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/creative-forge/recipe") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, renderRetroRecipeVideoCore(db, mediaDir, body || {}));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

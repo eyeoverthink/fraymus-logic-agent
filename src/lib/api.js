@@ -421,6 +421,12 @@ export const api = {
   runSvaEpistemicJudge: (payload) => request("/api/media/security-hub/judge", { method: "POST", body: payload }),
   runSva14Attacks: (payload) => request("/api/media/security-hub/attacks", { method: "POST", body: payload }),
 
+  // FRAYMUS v6.8.0 — Pro Layer Thumbnail Forge, Stencil Merch Studio & 2-Bit/Comic Video Recipes
+  getCreativeForgeContext: () => request("/api/media/creative-forge/context"),
+  renderProThumbnailForge: (payload) => request("/api/media/creative-forge/thumbnail", { method: "POST", body: payload }),
+  generateStencilMerchPack: (payload) => request("/api/media/creative-forge/merch", { method: "POST", body: payload }),
+  renderRetroRecipeVideo: (payload) => request("/api/media/creative-forge/recipe", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

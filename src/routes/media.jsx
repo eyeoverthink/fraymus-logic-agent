@@ -75,6 +75,7 @@ import DistributionCommandPanel from "@/components/media/DistributionCommandPane
 import BackupSyncPanel from "@/components/media/BackupSyncPanel";
 import RenderQueueDiagnosticsPanel from "@/components/media/RenderQueueDiagnosticsPanel";
 import SvaSecurityHubPanel from "@/components/media/SvaSecurityHubPanel";
+import CreativeForgeExpansionPanel from "@/components/media/CreativeForgeExpansionPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -86,7 +87,7 @@ const ASPECTS = [
 const MEDIA_SKILLS = skillsForDomain("media");
 
 const STUDIO_WORKSPACES = [
-  { id: "all", label: "All Studios (36)", tabs: null },
+  { id: "all", label: "All Studios (37)", tabs: null },
   {
     id: "avatars",
     label: "Avatars & Clones",
@@ -95,7 +96,7 @@ const STUDIO_WORKSPACES = [
   {
     id: "shorts",
     label: "Shorts & Channels",
-    tabs: ["render-queue", "distribution-command", "launch-empire", "viral-clips", "pixel-explainer", "channel-batch", "ctr-lab", "shorts", "distribution"],
+    tabs: ["creative-forge", "render-queue", "distribution-command", "launch-empire", "viral-clips", "pixel-explainer", "channel-batch", "ctr-lab", "shorts", "distribution"],
   },
   {
     id: "cinema",
@@ -418,7 +419,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v6.7
+              FORGE Pro Studio · v6.8
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -483,7 +484,7 @@ export default function MediaForgePage() {
             <Input
               value={tabQuery}
               onChange={(e) => setTabQuery(e.target.value)}
-              placeholder="Filter 36 studios (e.g. SVA, Queue, NLE)..."
+              placeholder="Filter 37 studios (e.g. Merch, SVA, NLE)..."
               className="h-7 text-xs"
             />
           </div>
@@ -491,6 +492,7 @@ export default function MediaForgePage() {
 
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           {[
+            { value: "creative-forge", label: "Thumb Forge, Merch & 2-Bit (v6.8)", icon: <Wand2 className="w-3.5 h-3.5 text-pink-500" />, bold: true },
             { value: "security-hub", label: "SVA v2.1 Security & Judge (v6.7)", icon: <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />, bold: true },
             { value: "render-queue", label: "Render Queue & Diagnostics (v6.6)", icon: <Cpu className="w-3.5 h-3.5 text-emerald-500" />, bold: true },
             { value: "backup-sync", label: "Backup, Restore & LAN Sync (v6.5)", icon: <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />, bold: true },
@@ -645,6 +647,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SVA v2.1 SECURITY HUB & EPISTEMIC JUDGE (v6.7.0) */}
         <TabsContent value="security-hub" className="space-y-5">
           <SvaSecurityHubPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: PRO THUMBNAIL FORGE, MERCH STENCIL & 2-BIT RECIPES (v6.8.0) */}
+        <TabsContent value="creative-forge" className="space-y-5">
+          <CreativeForgeExpansionPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}
