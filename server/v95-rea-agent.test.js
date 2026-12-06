@@ -948,6 +948,8 @@ test("v9.6.1 Round 11 Closures: Windows NTFS ADS bypass, REA URL/hash/PAT/DB scr
       'const u4 = "https://glpat-SINGLETOKEN999999@gitlab.example.com/org/repo.git";',
       'const u5 = "redis://:RedisEmptyUserPass99@cache.internal:6379";',
       'const u6 = "postgres://admin:SuperSecretDbPass99@db.internal:5432/prod";',
+      'const u7 = "wss://admin:WsSuperSecret99@rt.internal:8443/stream";',
+      'const authHdr = "Authorization: Basic YWRtaW46U3VwZXJTZWNyZXRQYXNzOTk=";',
       'const pat = "github_pat_11AABBCCDDEEFFGGHHIIJJ_1234567890abcdef1234567890";',
     ].join("\n");
     writeWorkspaceFile(wsDir, "samples/r11-leaks.js", leakFixture);
@@ -966,6 +968,8 @@ test("v9.6.1 Round 11 Closures: Windows NTFS ADS bypass, REA URL/hash/PAT/DB scr
       "SINGLETOKEN999999",
       "RedisEmptyUserPass99",
       "SuperSecretDbPass99",
+      "WsSuperSecret99",
+      "YWRtaW46U3VwZXJTZWNyZXRQYXNzOTk=",
       "github_pat_11AABB",
     ]) {
       assert.ok(!allOutputs.includes(secret), `Secret "${secret}" must never leak in REA output or SQLite ledger`);
@@ -973,7 +977,8 @@ test("v9.6.1 Round 11 Closures: Windows NTFS ADS bypass, REA URL/hash/PAT/DB scr
 
     const expRuleIds = new Set(expEv.normalized_result.findings.map((f) => f.check_id));
     assert.ok(expRuleIds.has("EXP-CRED-GITHUB-FINE-PAT"), "EXPOSURE_RULES must detect github_pat_");
-    assert.ok(expRuleIds.has("EXP-CRED-URL-OR-DB"), "EXPOSURE_RULES must detect postgres:// and redis:// credentials");
+    assert.ok(expRuleIds.has("EXP-CRED-URL-OR-DB"), "EXPOSURE_RULES must detect postgres://, redis://, and wss:// credentials");
+    assert.ok(expRuleIds.has("EXP-CRED-BASIC-AUTH"), "EXPOSURE_RULES must detect Authorization: Basic credentials");
 
     // 3. [P1 #3] auditReleaseExposureCore() directory scan must inspect .env, .env.local, and .env.production
     writeWorkspaceFile(wsDir, "envproj/index.js", "export const ok = true;\n");

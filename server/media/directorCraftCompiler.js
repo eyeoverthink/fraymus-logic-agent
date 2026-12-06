@@ -404,29 +404,50 @@ const CONFLICTING_EDIT_AXES = [
   { axis: "framing", re: /\b(?:extreme\s+close[- ]?up|close[- ]?up|wide\s+shot|wide\s+angle|medium\s+shot|aerial\s+view|bird'?s[- ]?eye)\b/gi },
 ];
 
+function escapeReLiteral(s) {
+  return String(s || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function matchesPublicDomainMaster(text, master) {
+  const re = new RegExp(`(?<![A-Za-z0-9-])${escapeReLiteral(master)}(?![A-Za-z0-9-])`, "i");
+  return re.test(text);
+}
+
 export function rewriteRightsSafePromptCore({
   prompt = "",
   previous_prompt = "",
   edit_instruction = "",
   referenced_asset_ids = [],
 } = {}) {
-  const rawInput = String(prompt || previous_prompt || "").trim();
+  const isRefactorMode = Boolean(String(previous_prompt || "").trim() && String(edit_instruction || "").trim());
+  const rawInput = isRefactorMode
+    ? String(previous_prompt).trim()
+    : String(prompt || previous_prompt || "").trim();
   const editNote = String(edit_instruction || "").trim();
   let working = rawInput;
   const rewrites = [];
   const publicDomainPreserved = [];
 
   // 1. If editing a previous prompt, refactor conflicting axes instead of blind concatenation
-  if (previous_prompt && editNote) {
+  if (isRefactorMode) {
     let base = String(previous_prompt).trim();
     const replacedAxes = [];
     for (const ax of CONFLICTING_EDIT_AXES) {
       const probeRe = new RegExp(ax.re.source, "i");
       if (probeRe.test(editNote) && probeRe.test(base)) {
-        base = base.replace(new RegExp(ax.re.source, "gi"), "").replace(/\s{2,}/g, " ").replace(/,\s*,/g, ",");
+        base = base.replace(new RegExp(ax.re.source, "gi"), "");
         replacedAxes.push(ax.axis);
       }
     }
+    // Clean up orphaned prepositions/articles and punctuation left behind by axis removal
+    base = base
+      .replace(/\s{2,}/g, " ")
+      .replace(/^\s*(?:of|in|at|on|during)\s+/i, "")
+      .replace(/\b(?:at|in|during|on|of)\s+(?=(?:with|and|or|,|\.|;|$))/gi, "")
+      .replace(/\s+([,.;])/g, "$1")
+      .replace(/,\s*,+/g, ",")
+      .replace(/\s{2,}/g, " ")
+      .trim();
     working = `${base.replace(/[.,;\s]+$/, "")}, refactored with ${editNote}`.trim();
     rewrites.push({
       type: "prompt_refactor",
@@ -435,11 +456,14 @@ export function rewriteRightsSafePromptCore({
     });
   }
 
-  // 2. Preserve pre-1912 public-domain masters explicitly
-  const lowerCheck = working.toLowerCase();
-  for (const master of PUBLIC_DOMAIN_MASTERS) {
-    if (lowerCheck.includes(master)) {
-      publicDomainPreserved.push(master);
+  // 2. Preserve pre-1912 public-domain masters explicitly (strict word/hyphen boundaries + longest-first alias dedupe)
+  const sortedMasters = [...PUBLIC_DOMAIN_MASTERS].sort((a, b) => b.length - a.length);
+  for (const master of sortedMasters) {
+    if (matchesPublicDomainMaster(working, master)) {
+      const alreadyCovered = publicDomainPreserved.some((existing) => existing.includes(master));
+      if (!alreadyCovered) {
+        publicDomainPreserved.push(master);
+      }
     }
   }
 
@@ -473,6 +497,27 @@ export function rewriteRightsSafePromptCore({
     }
   }
 
+  // 4b. Detect unlisted living-artist/studio style references not in PUBLIC_DOMAIN_MASTERS
+  const unverifiedStyleRefs = [];
+  const styleClauseRe = /\b(?:in\s+the\s+style\s+of|style\s+of|(?:drawn|painted|illustrated|directed|animated)\s+by)\s+([^.,;\n]+)/gi;
+  for (const m of working.matchAll(styleClauseRe)) {
+    const rawClause = String(m[1] || "").trim();
+    if (!rawClause || /aesthetic rooted in/i.test(rawClause)) continue;
+    const parts = rawClause
+      .split(/\s*(?:,|&|\band\b)\s*/i)
+      .map((p) => p.replace(/^(?:the|a|an)\s+/i, "").trim())
+      .filter(Boolean);
+    for (const part of parts) {
+      if (PUBLIC_DOMAIN_MASTERS.some((master) => matchesPublicDomainMaster(part, master))) continue;
+      // Flag capitalized proper-noun artist/studio names (e.g. "Akira Toriyama", "Studio Trigger")
+      if (/\b[A-Z][a-zA-Z'-]{1,}(?:\s+[A-Z][a-zA-Z'-]{1,}){0,3}\b/.test(part)) {
+        if (!unverifiedStyleRefs.includes(part)) {
+          unverifiedStyleRefs.push(part);
+        }
+      }
+    }
+  }
+
   // 5. Run semantic homonym disambiguation pass
   const lint = lintDirectorPrompt(working);
   const finalPrompt = lint.rewritten_prompt.replace(/\s{2,}/g, " ").trim();
@@ -482,12 +527,13 @@ export function rewriteRightsSafePromptCore({
 
   return {
     ok: true,
-    rights_safe: true,
+    rights_safe: unverifiedStyleRefs.length === 0,
     original_prompt: rawInput,
     refactored_prompt: finalPrompt,
     word_count: finalPrompt ? finalPrompt.split(/\s+/).length : 0,
     rewrite_count: rewrites.length,
     rewrites,
+    unverified_style_references: unverifiedStyleRefs,
     public_domain_masters_preserved: publicDomainPreserved,
     referenced_asset_ids: refIds,
     disambiguation_bans: lint.bans,

@@ -429,7 +429,11 @@ export function auditRightsClearanceCore(
   }
 
   const safePromptRewrite = prompt ? rewriteRightsSafePromptCore({ prompt }) : null;
-  if (safePromptRewrite && safePromptRewrite.rewrite_count > 0) {
+  if (safePromptRewrite && !safePromptRewrite.rights_safe) {
+    const msg = `Prompt contains unverified style/artist reference(s) (${safePromptRewrite.unverified_style_references.join(", ")}); replace with adjectives + era + medium before commercial use.`;
+    warnings.push({ code: "PROMPT_UNVERIFIED_STYLE_REF", severity: "warn", message: msg });
+    checks.push({ id: "prompt_ip_clearance", passed: false, status: "WARN", detail: msg });
+  } else if (safePromptRewrite && safePromptRewrite.rewrite_count > 0) {
     const msg = `Prompt contained ${safePromptRewrite.rewrite_count} protected style/character reference(s); auto-generated commercial-safe rewrite.`;
     warnings.push({ code: "PROMPT_IP_REWRITE_REQUIRED", severity: "warn", message: msg });
     checks.push({ id: "prompt_ip_clearance", passed: false, status: "WARN", detail: msg });
@@ -531,7 +535,7 @@ export function exportTimelineOtioCore({
     OTIO_SCHEMA: "Timeline.1",
     name: cleanTitle,
     metadata: {
-      fraymus_version: "9.6.1",
+      fraymus_version: "9.6.2",
       otio_spec: "0.16",
       fps: rate,
     },

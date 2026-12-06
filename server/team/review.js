@@ -119,8 +119,11 @@ export class AutoReviewEngine {
     const askRules = rules.filter((r) => r.kind === "ask_first");
     const allowRules = rules.filter((r) => r.kind === "allow_auto");
 
+    const isUrlFetchTool = toolName === "fetch_url" || toolName === "batch_fetch_urls";
+
     // 1. Explicit "Always allow" rules saved from prior cards, unless superseded by a newer ask_first rule
-    const explicitAllow = this.findExplicitAlwaysAllow(allowRules, toolName, actionSummary);
+    // NEVER match fetch_url / batch_fetch_urls via lossy/truncated actionSummary (prevents slice(0,3) & 90-char prefix bypasses)
+    const explicitAllow = isUrlFetchTool ? null : this.findExplicitAlwaysAllow(allowRules, toolName, actionSummary);
     if (explicitAllow) {
       const newerAsk = askRules
         .filter((r) => r.created_at > explicitAllow.created_at)
@@ -147,7 +150,9 @@ export class AutoReviewEngine {
     }
 
     // 2b. Built-in untrusted-URL provenance gate (prevents indirect prompt-injection exfiltration via fetched pages)
-    if ((toolName === "fetch_url" || toolName === "batch_fetch_urls") && authorizedUrls instanceof Set) {
+    // Validates EVERY requested canonical URL individually against operator-provided URLs ∪ exact full-URL allow rules.
+    if (isUrlFetchTool && authorizedUrls instanceof Set) {
+      const explicitlyAllowedUrls = this.extractExplicitlyAllowedCanonicalUrls(allowRules, askRules, toolName, args);
       const requestedUrls =
         toolName === "fetch_url"
           ? [args.url].filter(Boolean)
@@ -156,7 +161,7 @@ export class AutoReviewEngine {
           : [];
       const untrusted = requestedUrls
         .map(canonicalizeUrlForProvenance)
-        .filter((u) => u && !authorizedUrls.has(u));
+        .filter((u) => u && !authorizedUrls.has(u) && !explicitlyAllowedUrls.has(u));
       if (untrusted.length > 0) {
         return {
           requires_approval: true,
@@ -214,6 +219,24 @@ export class AutoReviewEngine {
     }
 
     return { requires_approval: false, risk_note: "" };
+  }
+
+  extractExplicitlyAllowedCanonicalUrls(allowRules, askRules, toolName, args) {
+    const allowed = new Set();
+    const urlRuleRe = /^allow\s+automatically\s+\[(?:url|fetch_url)\]:\s*(https?:\/\/\S+)$/i;
+    for (const r of allowRules) {
+      const m = String(r.rule || "").trim().match(urlRuleRe);
+      if (!m) continue;
+      const newerAsk = askRules
+        .filter((a) => a.created_at > r.created_at)
+        .find((a) => this.doesRuleMatchAction(a, toolName, args));
+      if (newerAsk) continue;
+      const canon = canonicalizeUrlForProvenance(m[1]);
+      if (/^https?:\/\//i.test(canon)) {
+        allowed.add(canon);
+      }
+    }
+    return allowed;
   }
 
   findExplicitAlwaysAllow(allowRules, toolName, actionSummary) {
@@ -360,10 +383,40 @@ export class AutoReviewEngine {
       entry.card.status = "allowed";
     } else if (decision === "always_allow") {
       entry.card.status = "always_allowed";
-      this.db.addReviewRule(
-        "allow_auto",
-        `Allow automatically [${entry.card.tool_name}]: ${entry.card.action_summary}`
-      );
+      if (entry.card.tool_name === "fetch_url" || entry.card.tool_name === "batch_fetch_urls") {
+        let parsedArgs = {};
+        try {
+          parsedArgs = JSON.parse(entry.card.arguments_json || "{}");
+        } catch {
+          parsedArgs = {};
+        }
+        const rawUrls =
+          entry.card.tool_name === "fetch_url"
+            ? [parsedArgs.url].filter(Boolean)
+            : Array.isArray(parsedArgs.urls)
+            ? parsedArgs.urls.filter(Boolean)
+            : [];
+        const existingRules = new Set(
+          this.db
+            .listReviewRules()
+            .filter((r) => r.kind === "allow_auto")
+            .map((r) => String(r.rule || "").trim().toLowerCase())
+        );
+        for (const u of rawUrls) {
+          const canon = canonicalizeUrlForProvenance(u);
+          if (!/^https?:\/\//i.test(canon)) continue;
+          const exactRule = `Allow automatically [url]: ${canon}`;
+          if (!existingRules.has(exactRule.toLowerCase())) {
+            this.db.addReviewRule("allow_auto", exactRule);
+            existingRules.add(exactRule.toLowerCase());
+          }
+        }
+      } else {
+        this.db.addReviewRule(
+          "allow_auto",
+          `Allow automatically [${entry.card.tool_name}]: ${entry.card.action_summary}`
+        );
+      }
     } else {
       entry.card.status = "denied";
     }

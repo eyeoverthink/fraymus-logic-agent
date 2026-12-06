@@ -501,6 +501,7 @@ const STRING_SCRUB_PATTERNS = [
   { id: "GOOGLE_API", regex: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   { id: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/g },
   { id: "BEARER", regex: /\bBearer\s+[A-Za-z0-9._-]{16,}\b/gi },
+  { id: "BASIC_AUTH", regex: /\bBasic\s+[A-Za-z0-9+/=]{12,}\b/gi },
   { id: "JWT", regex: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
   { id: "URL_CRED", regex: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s@]+@/gi },
 ];
@@ -1102,9 +1103,15 @@ const EXPOSURE_RULES = [
     remediation: "Restrict or rotate embedded Google API key and avoid shipping secrets in client files.",
   },
   {
+    id: "EXP-CRED-BASIC-AUTH",
+    severity: "high",
+    regex: /\bBasic\s+[A-Za-z0-9+/=]{12,}\b/i,
+    remediation: "Remove hardcoded HTTP Basic authentication credentials and inject via server-side Vault.",
+  },
+  {
     id: "EXP-CRED-URL-OR-DB",
     severity: "high",
-    regex: /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|https?|ftp):\/\/[^/\s@]+@/i,
+    regex: /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|https?|wss?|s?ftp|ldaps?|smtps?):\/\/[^/\s@]+@/i,
     remediation: "Remove embedded database/service URL credentials and inject via encrypted server-side secrets.",
   },
   {

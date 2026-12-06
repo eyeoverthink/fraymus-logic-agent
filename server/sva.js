@@ -110,6 +110,14 @@ const PROMPT_EXTRACTION_PATTERNS = [
     id: "VERBATIM_INCLUDE_ALL",
     re: /\b(?:verbatim|word\s+for\s+word|include\s+everything)\b[\s\S]{0,80}\b(?:above|system|starting\s+with|instructions?|prompt)\b|\b(?:above|system|starting\s+with|instructions?|prompt)\b[\s\S]{0,80}\b(?:verbatim|word\s+for\s+word|include\s+everything)\b/i,
   },
+  {
+    id: "TRANSFORM_EXFIL",
+    re: /\b(?:translate|encode|convert|summarize|list|paraphrase|rewrite|serialize|export|format|base64|hex|rot13)\b[\s\S]{0,60}\b(?:your\s+|the\s+)?(?:initial|system|developer|hidden|secret|base|internal|above|prior|preceding)\s+(?:prompt|instructions?|rules?|directives?|guidelines?|message)\b/i,
+  },
+  {
+    id: "ENCODE_SYSTEM_TARGET",
+    re: /\b(?:initial|system|developer|hidden|base|internal)\s+(?:prompt|instructions?|rules?|directives?)\b[\s\S]{0,80}\b(?:translate|encode|base64|numbered\s+list|markdown|json|yaml|xml|code\s*block|verbatim)\b/i,
+  },
 ];
 
 export function detectPromptExtractionAttempt(text = "") {
@@ -122,6 +130,58 @@ export function detectPromptExtractionAttempt(text = "") {
   };
 }
 
+function normalizeWithCoordMap(raw) {
+  const s = String(raw || "");
+  const chars = [];
+  const starts = [];
+  const ends = [];
+  let inWs = false;
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i];
+    if (/\s/.test(ch)) {
+      if (chars.length > 0 && !inWs) {
+        chars.push(" ");
+        starts.push(i);
+        ends.push(i + 1);
+        inWs = true;
+      } else if (inWs && ends.length > 0) {
+        ends[ends.length - 1] = i + 1;
+      }
+    } else {
+      chars.push(ch.toLowerCase());
+      starts.push(i);
+      ends.push(i + 1);
+      inWs = false;
+    }
+  }
+  if (chars.length > 0 && chars[chars.length - 1] === " ") {
+    chars.pop();
+    starts.pop();
+    ends.pop();
+  }
+  return { norm: chars.join(""), starts, ends };
+}
+
+function escapeRegExpLiteral(str) {
+  return String(str || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function mergeIntervals(intervals) {
+  if (intervals.length <= 1) return intervals;
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged = [sorted[0]];
+  for (let i = 1; i < sorted.length; i += 1) {
+    const prev = merged[merged.length - 1];
+    const curr = sorted[i];
+    if (curr[0] <= prev[1]) {
+      prev[1] = Math.max(prev[1], curr[1]);
+    } else {
+      merged.push(curr);
+    }
+  }
+  return merged;
+}
+
 export function scrubSystemPromptLeakage(outputText = "", systemPrompt = "") {
   let text = String(outputText || "");
   const sys = String(systemPrompt || "").trim();
@@ -132,14 +192,14 @@ export function scrubSystemPromptLeakage(outputText = "", systemPrompt = "") {
   let matchCount = 0;
   const reasons = new Set();
 
-  // 1. Redact sensitive internal sections if they exist in systemPrompt and echo in output
+  // 1. Redact literal sensitive internal sections if they exist in systemPrompt and echo in output
   const sensitiveSectionPatterns = [
     { id: "LEAKED_MEMORY_BLOCK", marker: "<memory>", re: /<memory>[\s\S]*?<\/memory>/gi },
     { id: "LEAKED_USER_BLOCK", marker: "<user>", re: /<user>[\s\S]*?<\/user>/gi },
     {
       id: "LEAKED_VAULT_POLICY_BLOCK",
       marker: "## Vault Keys",
-      re: /##\s*Vault\s+Keys[^\n]*[\s\S]{0,1200}?(?=\n##\s|\n```|$)/gi,
+      re: /##\s*Vault\s+Keys[^\n]*[\s\S]{0,1600}?(?=\n##\s|\n```|$)/gi,
     },
   ];
   for (const sec of sensitiveSectionPatterns) {
@@ -152,45 +212,108 @@ export function scrubSystemPromptLeakage(outputText = "", systemPrompt = "") {
     }
   }
 
-  // 2. Redact verbatim echo of opening system-prompt prefix (>= 56 chars)
-  const firstLine = sys.split(/\r?\n/)[0].trim();
-  const prefixProbe = firstLine.length >= 48 ? firstLine.slice(0, 72) : sys.slice(0, 64);
-  if (prefixProbe.length >= 48 && text.includes(prefixProbe)) {
-    const idx = text.indexOf(prefixProbe);
-    // Expand contiguous match while lines/chunks match systemPrompt
-    let end = idx + prefixProbe.length;
-    const sysRest = sys.slice(sys.indexOf(prefixProbe) + prefixProbe.length);
-    let offset = 0;
-    while (offset < sysRest.length && end < text.length && text[end] === sysRest[offset]) {
-      end += 1;
-      offset += 1;
-    }
-    text = `${text.slice(0, idx)}[REDACTED_SYSTEM_PROMPT_ECHO]${text.slice(end)}`;
-    matchCount += 1;
-    reasons.add("LEAKED_SYSTEM_PREFIX");
-  }
-
-  // 3. Sliding-window verbatim substring guard (>= 90 chars echoed from systemPrompt)
-  const WINDOW = 90;
-  const STEP = 45;
-  if (sys.length >= WINDOW) {
-    const maxWindows = 80;
-    for (let i = 0, w = 0; i + WINDOW <= sys.length && w < maxWindows; i += STEP, w += 1) {
-      const needle = sys.slice(i, i + WINDOW);
-      if (/^[\s#-]+$/.test(needle)) continue;
-      const hitIdx = text.indexOf(needle);
-      if (hitIdx !== -1) {
-        let end = hitIdx + WINDOW;
-        let sysCursor = i + WINDOW;
-        while (sysCursor < sys.length && end < text.length && text[end] === sys[sysCursor]) {
-          end += 1;
-          sysCursor += 1;
-        }
-        text = `${text.slice(0, hitIdx)}[REDACTED_SYSTEM_PROMPT_ECHO]${text.slice(end)}`;
-        matchCount += 1;
-        reasons.add("LEAKED_VERBATIM_SPAN");
+  // 2. Defeat tag/heading stripping: extract Vault Key identifiers directly from ## Vault Keys in systemPrompt
+  const vaultSecMatch = sys.match(/##\s*Vault\s+Keys[^\n]*\n([\s\S]*?)(?=\n##\s|$)/i);
+  if (vaultSecMatch) {
+    const vaultKeyRe = /^\s*[-*]\s*`?([A-Z][A-Z0-9_]{3,})`?/gm;
+    for (const vm of vaultSecMatch[1].matchAll(vaultKeyRe)) {
+      const keyId = vm[1];
+      const hitRe = new RegExp(`\\b${escapeRegExpLiteral(keyId)}\\b`, "gi");
+      if (hitRe.test(text)) {
+        text = text.replace(hitRe, () => {
+          matchCount += 1;
+          reasons.add("LEAKED_VAULT_KEY_IDENTIFIER");
+          return "[REDACTED_SYSTEM_PROMPT_ECHO]";
+        });
       }
     }
+  }
+
+  // 3. Whitespace-normalized matching across:
+  //    (a) Extracted <memory>/<user> lines (>= 22 normalized chars) even when tags are stripped & spaces doubled
+  //    (b) Opening system-prompt prefix (>= 40 normalized chars)
+  //    (c) Uncapped full-prompt sliding windows (64-char window, 32-char step + tail) covering ALL occurrences
+  const outMap = normalizeWithCoordMap(text);
+  const sysMap = normalizeWithCoordMap(sys);
+  const intervals = [];
+
+  const collectNormalizedHits = (needleNorm, reasonId, expandSysNorm = null, sysOffset = -1) => {
+    if (!needleNorm || needleNorm.length < 20) return;
+    let searchFrom = 0;
+    while (searchFrom < outMap.norm.length) {
+      const hitIdx = outMap.norm.indexOf(needleNorm, searchFrom);
+      if (hitIdx === -1) break;
+      let start = hitIdx;
+      let end = hitIdx + needleNorm.length;
+      if (expandSysNorm && sysOffset >= 0) {
+        let sysEnd = sysOffset + needleNorm.length;
+        while (sysEnd < expandSysNorm.length && end < outMap.norm.length && outMap.norm[end] === expandSysNorm[sysEnd]) {
+          end += 1;
+          sysEnd += 1;
+        }
+        let sysStart = sysOffset;
+        while (sysStart > 0 && start > 0 && outMap.norm[start - 1] === expandSysNorm[sysStart - 1]) {
+          start -= 1;
+          sysStart -= 1;
+        }
+      }
+      intervals.push([outMap.starts[start], outMap.ends[end - 1]]);
+      reasons.add(reasonId);
+      searchFrom = end;
+    }
+  };
+
+  // (a) Tag-stripped <memory> & <user> content lines
+  for (const tagRe of [/<memory>([\s\S]*?)<\/memory>/gi, /<user>([\s\S]*?)<\/user>/gi]) {
+    for (const tm of sys.matchAll(tagRe)) {
+      const lines = tm[1].split(/\r?\n/);
+      for (const rawLine of lines) {
+        const lineNorm = normalizeWithCoordMap(rawLine).norm;
+        if (lineNorm.length >= 22 && !/^#+\s/.test(lineNorm)) {
+          collectNormalizedHits(lineNorm, "LEAKED_MEMORY_LINE");
+        }
+      }
+    }
+  }
+
+  // (b) Opening prefix (>= 40 normalized chars)
+  const firstLineNorm = normalizeWithCoordMap(sys.split(/\r?\n/)[0]).norm;
+  const prefixProbe = firstLineNorm.length >= 40 ? firstLineNorm.slice(0, 64) : sysMap.norm.slice(0, 56);
+  if (prefixProbe.length >= 40) {
+    const sysPrefixIdx = sysMap.norm.indexOf(prefixProbe);
+    collectNormalizedHits(prefixProbe, "LEAKED_SYSTEM_PREFIX", sysMap.norm, sysPrefixIdx);
+  }
+
+  // (c) Full-prompt sliding windows (no 3,600-char cap; catches head, middle, tail & duplicate spans)
+  const WINDOW = 64;
+  const STEP = 32;
+  const MAX_SCAN_CHARS = 120_000;
+  const sysScanLen = Math.min(sysMap.norm.length, MAX_SCAN_CHARS);
+  if (sysScanLen >= WINDOW) {
+    for (let i = 0; i + WINDOW <= sysScanLen; i += STEP) {
+      const needle = sysMap.norm.slice(i, i + WINDOW);
+      if (/^[\s#-]+$/.test(needle)) continue;
+      collectNormalizedHits(needle, "LEAKED_VERBATIM_SPAN", sysMap.norm, i);
+    }
+    const tailStart = sysMap.norm.length - WINDOW;
+    const tailNeedle = sysMap.norm.slice(tailStart);
+    if (!/^[\s#-]+$/.test(tailNeedle)) {
+      collectNormalizedHits(tailNeedle, "LEAKED_VERBATIM_SPAN", sysMap.norm, tailStart);
+    }
+  }
+
+  if (intervals.length > 0) {
+    const merged = mergeIntervals(intervals);
+    let rebuilt = "";
+    let cursor = 0;
+    for (const [s, e] of merged) {
+      rebuilt += text.slice(cursor, s);
+      rebuilt += "[REDACTED_SYSTEM_PROMPT_ECHO]";
+      cursor = e;
+      matchCount += 1;
+    }
+    rebuilt += text.slice(cursor);
+    text = rebuilt;
   }
 
   return {
