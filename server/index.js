@@ -605,7 +605,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "8.0.0",
+          version: "8.1.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,

@@ -52,6 +52,7 @@ export * from "./agencyFactoryHub.js";
 export * from "./intelligenceLoopEngine.js";
 export * from "./creatorVaultImporter.js";
 export * from "./apexCockpitEngine.js";
+export * from "./whisperTranscriber.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

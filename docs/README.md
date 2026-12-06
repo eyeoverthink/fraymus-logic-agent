@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v8.0.0` Grand Touring) — Documentation Hub
+# FRAYMUS Logic Agent (`v8.1.0` Grand Touring) — Documentation Hub
 
-Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v8.0.0` Grand Touring · Apex Cockpit)** — a 100% sovereign one-stop local AI studio, SVA v2.1 security & epistemic governance engine, physical merch & `2-Bit Game Boy` forge, client discovery & owned agent factory, self-repairing intelligence workstation, Sovereign Creator Vault + Global Premiere Launcher, and full-coverage **Apex Cockpit** uniting **41 studios** with **86 live-verified screenshots**.
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v8.1.0` Grand Touring · Apex Cockpit)** — uniting **41 sovereign studios**, local **`faster-whisper` neural STT**, and the **Grand Touring Luxury `/premiere/:slug` Theater** with **87 live-verified screenshots**.
 
 ---
 
@@ -26,6 +26,7 @@ Every major release from `v1.0.0` through `v7.0.0` is verified live against a re
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v8.1.0`** | **Local `faster-whisper` Neural STT + Grand Touring Luxury `/premiere/:slug` Theater** (Real `1.8s` local Whisper transcription of 90s `@eyeoverthink4709` audio into `17` `.vtt`/`.srt` cues + Obsidian Theater with `0.75×–1.5×` speed, clickable WebVTT cue seeking, `10/10 SHA-256 + Ed25519 VERIFIED`, and `@ Pin Current Time` sign-off) | ![v8.1.0 Grand Touring Luxury Premiere Theater](screenshots/87-grand-touring-premiere-whisper-v81.png) |
 | **`v8.0.0`** | **Grand Touring "Apex Cockpit" — Obsidian/Pearl Paint, `Ctrl+K` Steering Wheel, Live `RTX 5070` HUD, 6-Point Emissions Gate, Passport, Insurance & Roadside** (41 Studios · 5-Bay Garage · Live `RTX 5070 37°C/41°C` · `6/6 PASS · STREET LEGAL ✓` Ed25519 Emissions Cert · `3,368 KB` Redacted Backup Insurance · `7/8` Roadside Doctor · `0` errors) | ![v8.0.0 Grand Touring Apex Cockpit](screenshots/86-apex-cockpit-grand-touring-v80.png) |
 | **`v7.2.0`** | **Real-Footage Creator-to-Digital-Twin Promoter, `.vtt/.srt` Phrase Captioner & 1-Click Global Premiere Launch** (Promoted real `Vaughn Scott · Live Acoustic Twin` from `@eyeoverthink4709`, extracted `.vtt`/`.srt`, and published live `10/10 SHA-256 + Ed25519 VERIFIED ✓` `/premiere/:slug` in `ES / FR / JP` + `10.8% CTR` Thumbnail in `32.6s`) | ![v7.2.0 Creator Twin and Global Premiere Launch](screenshots/85-creator-twin-global-premiere-v72.png) |
 | **`v7.1.0`** | **Sovereign Creator Vault Importer & Real-Content 4-Studio Benchmark** (Pulled 3 real `@eyeoverthink4709` videos via `yt-dlp`, extracted `<=12s` vocal/voice clips & hero frames, and passed 4 real studios in `18.4s`: NLE Sizzle Reel · Viral `9:16` Shorts `Hook 96/100` · Warhol + `303 KB` 3D `.stl` Merch Pack · `2-Bit Game Boy` Remix) | ![v7.1.0 Creator Vault Importer and Real-Content Benchmark](screenshots/84-creator-vault-real-benchmark-v71.png) |
@@ -66,4 +67,4 @@ Every major release from `v1.0.0` through `v7.0.0` is verified live against a re
 | **`v4.1.0`** | **Sovereign Premiere Delivery Portal & Approve-to-Publish** (`/premiere/:slug` Screening Room + offline SHA-256/Ed25519 audit + Client Sign-Off) | ![v4.1.0 Premiere Screening Room](screenshots/51-sovereign-premiere-screening-room-v41.png) |
 | **`v4.0.0`** | **Autonomous 6-Stage Film Director Agent** (1-Brief → Blender 5.3 `.glb` → Master MP4 → Social Pack → Premiere Dossier in `27.1s`) | ![v4.0.0 Autonomous Director](screenshots/50-autonomous-film-director-v4.png) |
 
-All 86 historical screenshots (from `01` through `86`) live inside [`docs/screenshots/`](screenshots/).
+All 87 historical screenshots (from `01` through `87`) live inside [`docs/screenshots/`](screenshots/).

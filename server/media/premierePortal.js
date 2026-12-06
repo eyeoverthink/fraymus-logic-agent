@@ -733,63 +733,75 @@ export function buildPremierePortalHtml(portal) {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Premiere Screening Room — ${escapeHtml(portal.title)}</title>
   <style>
-    :root { --bg:#050814; --panel:#0c1326; --border:#1e2944; --text:#f1f5f9; --muted:#94a3b8; --emerald:#10b981; --amber:#f59e0b; --cyan:#22d3ee; --indigo:#818cf8; }
+    :root { --bg:#070911; --panel:#0d111e; --border:#1f2740; --text:#f3f5fa; --muted:#94a3b8; --emerald:#10b981; --amber:#f59e0b; --cyan:#38bdf8; --indigo:#8b5cf6; }
     * { box-sizing: border-box; }
-    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(circle at top, #121c38 0%, var(--bg) 55%); color: var(--text); min-height: 100vh; }
-    .wrap { max-width: 1220px; margin: 0 auto; padding: 28px 20px 64px; }
-    .top { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:16px; border-bottom:1px solid var(--border); padding-bottom:20px; margin-bottom:24px; }
-    .eyebrow { font-size:11px; text-transform:uppercase; letter-spacing:0.14em; color:var(--amber); font-weight:700; }
-    h1 { margin:6px 0 8px; font-size:28px; line-height:1.15; letter-spacing:-0.02em; }
-    .sub { color:var(--muted); font-size:14px; max-width:680px; margin:0; }
-    .badges { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
-    .pill { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 11px; font-size:11px; font-weight:700; border:1px solid var(--border); background:#0f172a; }
+    body { margin:0; font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(110% 80% at 0% 0%, rgba(139,92,246,0.16) 0%, transparent 55%), radial-gradient(90% 70% at 100% 0%, rgba(245,158,11,0.12) 0%, transparent 50%), var(--bg); color: var(--text); min-height: 100vh; }
+    .wrap { max-width: 1260px; margin: 0 auto; padding: 24px 20px 64px; }
+    .top { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:16px; border-bottom:1px solid var(--border); padding-bottom:20px; margin-bottom:22px; }
+    .eyebrow { font-size:11px; text-transform:uppercase; letter-spacing:0.14em; color:var(--amber); font-weight:800; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .gt-tag { background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.45); color:#fcd34d; padding:2px 7px; border-radius:6px; font-family:ui-monospace,monospace; font-size:10px; }
+    h1 { margin:8px 0 6px; font-size:28px; line-height:1.15; letter-spacing:-0.025em; }
+    .sub { color:var(--muted); font-size:13.5px; max-width:680px; margin:0; line-height:1.5; }
+    .badges { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+    .pill { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 11px; font-size:11px; font-weight:700; border:1px solid var(--border); background:#111629; }
     .pill-green { background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.45); color:#6ee7b7; }
-    .pill-indigo { background:rgba(129,140,248,0.14); border-color:rgba(129,140,248,0.45); color:#c7d2fe; font-family:ui-monospace,monospace; }
+    .pill-indigo { background:rgba(139,92,246,0.16); border-color:rgba(139,92,246,0.45); color:#ddd6fe; font-family:ui-monospace,monospace; }
     .pill-amber { background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.45); color:#fcd34d; }
-    .actions { display:flex; flex-wrap:wrap; gap:10px; }
-    .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 16px; border-radius:10px; font-size:13px; font-weight:700; text-decoration:none; cursor:pointer; border:1px solid transparent; transition:transform .12s ease, opacity .12s ease; }
-    .btn:hover { opacity:0.92; transform:translateY(-1px); }
-    .btn-primary { background:var(--emerald); color:#022c22; }
-    .btn-cyan { background:rgba(34,211,238,0.14); border-color:rgba(34,211,238,0.45); color:#a5f3fc; }
-    .btn-ghost { background:#111a31; border-color:var(--border); color:var(--text); }
-    .grid-main { display:grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap:20px; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .btn { display:inline-flex; align-items:center; gap:7px; padding:9px 14px; border-radius:10px; font-size:12.5px; font-weight:700; text-decoration:none; cursor:pointer; border:1px solid transparent; transition:transform .12s ease, opacity .12s ease, border-color .12s ease; }
+    .btn:hover { opacity:0.94; transform:translateY(-1px); }
+    .btn-primary { background:linear-gradient(135deg, #10b981, #059669); color:#022c22; }
+    .btn-violet { background:rgba(139,92,246,0.18); border-color:rgba(139,92,246,0.5); color:#ddd6fe; }
+    .btn-cyan { background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.45); color:#bae6fd; }
+    .btn-ghost { background:#111629; border-color:var(--border); color:var(--text); }
+    .grid-main { display:grid; grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr); gap:20px; }
     @media (max-width: 920px) { .grid-main { grid-template-columns: 1fr; } }
-    .card { background:rgba(12,19,38,0.92); border:1px solid var(--border); border-radius:16px; padding:18px; }
+    .card { background:rgba(13,17,30,0.92); border:1px solid var(--border); border-radius:16px; padding:18px; box-shadow: 0 12px 32px rgba(0,0,0,0.32); }
     .card h2 { margin:0 0 12px; font-size:15px; display:flex; align-items:center; justify-content:space-between; }
     .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
-    .tab { background:#0f172a; border:1px solid var(--border); color:var(--muted); border-radius:9px; padding:7px 12px; font-size:12px; font-weight:600; cursor:pointer; }
+    .tab { background:#111629; border:1px solid var(--border); color:var(--muted); border-radius:9px; padding:6px 11px; font-size:12px; font-weight:600; cursor:pointer; }
     .tab.active { background:rgba(245,158,11,0.18); border-color:var(--amber); color:#fde68a; }
-    .lang-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; margin-bottom:12px; border-radius:12px; background:#070d1d; border:1px solid rgba(16,185,129,0.35); }
+    .lang-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 12px; margin-bottom:12px; border-radius:12px; background:#090d1a; border:1px solid rgba(139,92,246,0.35); }
     .lang-pills { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-    .lang-btn { display:inline-flex; align-items:center; gap:6px; background:#0f172a; border:1px solid var(--border); color:var(--muted); border-radius:999px; padding:5px 11px; font-size:12px; font-weight:600; cursor:pointer; }
+    .lang-btn { display:inline-flex; align-items:center; gap:6px; background:#111629; border:1px solid var(--border); color:var(--muted); border-radius:999px; padding:5px 11px; font-size:12px; font-weight:600; cursor:pointer; }
     .lang-btn .flag { font-family:ui-monospace,monospace; font-size:10px; font-weight:800; padding:1px 5px; border-radius:4px; background:rgba(148,163,184,0.18); color:var(--text); }
     .lang-btn.active { background:rgba(16,185,129,0.2); border-color:var(--emerald); color:#a7f3d0; }
     .lang-btn.active .flag { background:var(--emerald); color:#022c22; }
-    .cc-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 11px; border-radius:999px; font-size:11px; font-weight:700; cursor:pointer; border:1px solid rgba(34,211,238,0.45); background:rgba(34,211,238,0.14); color:#a5f3fc; font-family:ui-monospace,monospace; }
-    .cc-btn.off { border-color:var(--border); background:#0f172a; color:var(--muted); }
-    .lang-meta { margin-top:10px; padding:11px 13px; border-radius:11px; background:#070d1d; border:1px solid var(--border); font-size:12px; }
+    .ctrl-group { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    .speed-btn { background:#111629; border:1px solid var(--border); color:var(--muted); border-radius:8px; padding:4px 8px; font-size:11px; font-family:ui-monospace,monospace; font-weight:700; cursor:pointer; }
+    .speed-btn.active { border-color:var(--amber); color:#fcd34d; background:rgba(245,158,11,0.14); }
+    .cc-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 11px; border-radius:999px; font-size:11px; font-weight:700; cursor:pointer; border:1px solid rgba(56,189,248,0.45); background:rgba(56,189,248,0.14); color:#bae6fd; font-family:ui-monospace,monospace; }
+    .cc-btn.off { border-color:var(--border); background:#111629; color:var(--muted); }
+    .lang-meta { margin-top:10px; padding:11px 13px; border-radius:11px; background:#090d1a; border:1px solid var(--border); font-size:12px; }
     .lang-meta-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; }
     .lang-script { color:#e2e8f0; line-height:1.5; margin:0; font-size:13px; }
-    .stage-box { background:#020617; border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:360px; }
+    .cue-drawer { margin-top:10px; padding:10px 12px; border-radius:11px; background:#090d1a; border:1px solid var(--border); }
+    .cue-head { display:flex; align-items:center; justify-content:space-between; font-size:11px; font-weight:700; color:var(--amber); margin-bottom:8px; }
+    .cue-list { display:flex; flex-direction:column; gap:5px; max-height:140px; overflow-y:auto; }
+    .cue-row { display:flex; align-items:flex-start; gap:8px; width:100%; text-align:left; background:#111629; border:1px solid transparent; border-radius:8px; padding:6px 9px; color:#e2e8f0; font-size:12px; cursor:pointer; }
+    .cue-row:hover { border-color:rgba(139,92,246,0.5); background:rgba(139,92,246,0.12); }
+    .cue-ts { font-family:ui-monospace,monospace; font-size:11px; color:var(--cyan); font-weight:700; flex-shrink:0; }
+    .stage-box { background:#02040a; border:1px solid var(--border); border-radius:12px; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:360px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03); }
     .stage-box video, .stage-box img { max-width:100%; max-height:480px; width:100%; display:block; }
     .strip { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-top:16px; }
-    .mini { background:#070d1d; border:1px solid var(--border); border-radius:12px; padding:10px; }
+    .mini { background:#090d1a; border:1px solid var(--border); border-radius:12px; padding:10px; transition:border-color .15s ease; }
+    .mini:hover { border-color:rgba(139,92,246,0.5); }
     .mini .lbl { font-size:11px; color:var(--cyan); font-weight:700; margin-bottom:6px; display:flex; justify-content:space-between; }
     .mini video, .mini img { width:100%; height:112px; object-fit:cover; border-radius:8px; background:#000; }
-    .verify-box { background:#070d1d; border:1px solid var(--border); border-radius:12px; padding:12px; font-size:12px; margin-bottom:14px; }
+    .verify-box { background:#090d1a; border:1px solid rgba(16,185,129,0.35); border-radius:12px; padding:12px; font-size:12px; margin-bottom:14px; }
     .verify-res { margin-top:10px; padding:9px 11px; border-radius:9px; font-family:ui-monospace,monospace; font-size:11px; display:none; }
     .verify-res.ok { display:block; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.45); color:#6ee7b7; }
     .verify-res.err { display:block; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.45); color:#fca5a5; }
     label { display:block; font-size:11px; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin:10px 0 4px; }
-    input, textarea, select { width:100%; background:#070d1d; border:1px solid var(--border); color:var(--text); border-radius:9px; padding:9px 11px; font-size:13px; font-family:inherit; }
+    input, textarea, select { width:100%; background:#090d1a; border:1px solid var(--border); color:var(--text); border-radius:9px; padding:9px 11px; font-size:13px; font-family:inherit; }
     textarea { min-height:76px; resize:vertical; }
     .fb-list { margin-top:14px; display:flex; flex-direction:column; gap:8px; }
-    .fb-item { background:#070d1d; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12px; }
+    .fb-item { background:#090d1a; border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12px; }
     .fb-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
     .fb-item p { margin:4px 0; color:#cbd5e1; }
     .fb-item small { color:var(--muted); font-size:10px; }
     .cap-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:12px; margin-top:20px; }
-    .cap { background:#070d1d; border:1px solid var(--border); border-radius:12px; padding:12px; font-size:12px; }
+    .cap { background:#090d1a; border:1px solid var(--border); border-radius:12px; padding:12px; font-size:12px; }
     .cap pre { white-space:pre-wrap; font-family:inherit; color:#cbd5e1; margin:8px 0 0; font-size:12px; line-height:1.45; }
   </style>
 </head>
@@ -797,7 +809,7 @@ export function buildPremierePortalHtml(portal) {
   <div class="wrap">
     <header class="top">
       <div>
-        <div class="eyebrow">FRAYMUS v4.8 · SOVEREIGN ${hasLocalized ? "MULTILINGUAL " : ""}PREMIERE SCREENING ROOM · ${escapeHtml(portal.client_name)}</div>
+        <div class="eyebrow"><span class="gt-tag">FRAYMUS GT · v8.1</span> SOVEREIGN ${hasLocalized ? "MULTILINGUAL " : ""}PREMIERE SCREENING ROOM · ${escapeHtml(portal.client_name)}</div>
         <h1>${escapeHtml(portal.title)}</h1>
         <p class="sub">${escapeHtml(portal.brief || "")}</p>
         <div class="badges">
@@ -809,9 +821,11 @@ export function buildPremierePortalHtml(portal) {
         </div>
       </div>
       <div class="actions">
-        <a class="btn btn-primary" href="${escapeHtml(portal.release_zip_url)}" download>⬇ Download Full Release Kit .zip (${zipSizeLabel})</a>
-        ${hasThreeJs ? `<a class="btn btn-cyan" href="${escapeHtml(portal.extra_assets.standalone_html_url)}" target="_blank" rel="noreferrer">◈ Open Interactive 3D Three.js Showcase ↗</a>` : ""}
-        <a class="btn btn-ghost" href="${escapeHtml(portal.manifest_url)}" download>Verify Manifest JSON</a>
+        <a class="btn btn-primary" href="${escapeHtml(portal.release_zip_url)}" download>⬇ Download Release Kit .zip (${zipSizeLabel})</a>
+        <button class="btn btn-violet" type="button" id="copy-share-btn">🔗 Copy Share Link</button>
+        ${hasThreeJs ? `<a class="btn btn-cyan" href="${escapeHtml(portal.extra_assets.standalone_html_url)}" target="_blank" rel="noreferrer">◈ Open 3D Showcase ↗</a>` : ""}
+        <a class="btn btn-ghost" href="/media">← Apex Cockpit</a>
+        <a class="btn btn-ghost" href="${escapeHtml(portal.manifest_url)}" download>Manifest JSON</a>
       </div>
     </header>
 
@@ -825,7 +839,13 @@ export function buildPremierePortalHtml(portal) {
           hasLocalized
             ? `<div class="lang-bar">
                 <div class="lang-pills" id="lang-pills">${langButtonsHtml}</div>
-                <button type="button" id="cc-toggle" class="cc-btn">CC ON · WebVTT</button>
+                <div class="ctrl-group">
+                  <button type="button" class="speed-btn" data-rate="0.75">0.75×</button>
+                  <button type="button" class="speed-btn active" data-rate="1">1×</button>
+                  <button type="button" class="speed-btn" data-rate="1.25">1.25×</button>
+                  <button type="button" class="speed-btn" data-rate="1.5">1.5×</button>
+                  <button type="button" id="cc-toggle" class="cc-btn">CC ON · WebVTT</button>
+                </div>
               </div>`
             : `<div class="tabs">
                 <button class="tab active" type="button" data-view="yt">16:9 YouTube Master</button>
@@ -838,6 +858,14 @@ export function buildPremierePortalHtml(portal) {
           <video id="main-video" src="${ytUrl}" poster="${thumbUrl}" controls playsinline crossorigin="anonymous">
             ${defaultLoc?.vtt_url ? `<track id="main-track" kind="subtitles" srclang="${escapeHtml(defaultLoc.code)}" label="${escapeHtml(defaultLoc.name)}" src="${escapeHtml(defaultLoc.vtt_url)}" default />` : ""}
           </video>
+        </div>
+
+        <div class="cue-drawer" id="cue-drawer" style="display:none;">
+          <div class="cue-head">
+            <span>Interactive WebVTT Transcript Cues (Click Any Line to Seek)</span>
+            <span id="cue-count" style="font-family:ui-monospace,monospace;color:var(--muted);"></span>
+          </div>
+          <div class="cue-list" id="cue-list"></div>
         </div>
 
         ${
@@ -894,8 +922,11 @@ export function buildPremierePortalHtml(portal) {
             <option value="approved_for_launch">✓ Approved for Public Launch</option>
             <option value="revision_requested">✎ Request Revision Notes</option>
           </select>
-          <label for="rev-notes">Screening Notes (Optional)</label>
-          <textarea id="rev-notes" placeholder="Looks broadcast ready! Ship 16:9 to YouTube and 9:16 to Reels."></textarea>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;">
+            <label for="rev-notes" style="margin:0;">Screening Notes (Frame-Accurate)</label>
+            <button type="button" id="pin-time-btn" class="speed-btn" style="color:var(--cyan);border-color:rgba(56,189,248,0.4);">@ Pin Current Time</button>
+          </div>
+          <textarea id="rev-notes" placeholder="Looks broadcast ready! Click '@ Pin Current Time' to attach an exact frame timestamp."></textarea>
           <button type="submit" id="signoff-btn" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:12px;">Submit Client Sign-Off</button>
         </form>
 
@@ -950,6 +981,7 @@ export function buildPremierePortalHtml(portal) {
       translated_script: ${JSON.stringify(portal.brief || "")}
     };
     let ccEnabled = true;
+    let currentRate = 1;
 
     const stageBox = document.getElementById("stage-box");
     function applyCcMode(vid) {
@@ -957,7 +989,92 @@ export function buildPremierePortalHtml(portal) {
       for (let i = 0; i < vid.textTracks.length; i++) {
         vid.textTracks[i].mode = ccEnabled ? "showing" : "hidden";
       }
+      try { vid.playbackRate = currentRate; } catch {}
     }
+
+    function parseVttTime(str) {
+      const parts = String(str || "").trim().split(":").map(Number);
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      return 0;
+    }
+
+    async function loadVttCues(vttUrl) {
+      const drawer = document.getElementById("cue-drawer");
+      const list = document.getElementById("cue-list");
+      const countEl = document.getElementById("cue-count");
+      if (!drawer || !list) return;
+      if (!vttUrl) { drawer.style.display = "none"; return; }
+      try {
+        const res = await fetch(vttUrl);
+        if (!res.ok) { drawer.style.display = "none"; return; }
+        const txt = await res.text();
+        const blocks = txt.split(/\\r?\\n\\r?\\n/);
+        const cues = [];
+        for (const b of blocks) {
+          const lines = b.split(/\\r?\\n/).map((l) => l.trim()).filter(Boolean);
+          const tsIdx = lines.findIndex((l) => l.includes("-->"));
+          if (tsIdx === -1) continue;
+          const startStr = lines[tsIdx].split("-->")[0].trim();
+          const sec = parseVttTime(startStr);
+          const body = lines.slice(tsIdx + 1).join(" ");
+          if (body) cues.push({ sec, label: startStr.slice(0, 8), text: body });
+        }
+        if (!cues.length) { drawer.style.display = "none"; return; }
+        drawer.style.display = "block";
+        if (countEl) countEl.textContent = cues.length + " cues";
+        list.innerHTML = "";
+        cues.forEach((c) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cue-row";
+          btn.innerHTML = '<span class="cue-ts">' + c.label + '</span><span></span>';
+          btn.lastChild.textContent = c.text;
+          btn.addEventListener("click", () => {
+            const v = stageBox.querySelector("video");
+            if (v) { v.currentTime = c.sec; v.play().catch(() => {}); }
+          });
+          list.appendChild(btn);
+        });
+      } catch {
+        drawer.style.display = "none";
+      }
+    }
+
+    document.querySelectorAll(".speed-btn[data-rate]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentRate = Number(btn.dataset.rate) || 1;
+        document.querySelectorAll(".speed-btn[data-rate]").forEach((b) => b.classList.toggle("active", b === btn));
+        const v = stageBox.querySelector("video");
+        if (v) v.playbackRate = currentRate;
+      });
+    });
+
+    const copyShareBtn = document.getElementById("copy-share-btn");
+    if (copyShareBtn) {
+      copyShareBtn.addEventListener("click", () => {
+        if (navigator.clipboard) navigator.clipboard.writeText(window.location.href);
+        copyShareBtn.textContent = "✓ Link Copied!";
+        setTimeout(() => { copyShareBtn.textContent = "🔗 Copy Share Link"; }, 1800);
+      });
+    }
+
+    const pinTimeBtn = document.getElementById("pin-time-btn");
+    if (pinTimeBtn) {
+      pinTimeBtn.addEventListener("click", () => {
+        const v = stageBox.querySelector("video");
+        const sec = Math.floor(v?.currentTime || 0);
+        const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+        const ss = String(sec % 60).padStart(2, "0");
+        const box = document.getElementById("rev-notes");
+        if (box) {
+          box.value = "[" + mm + ":" + ss + "] " + box.value;
+          box.focus();
+        }
+      });
+    }
+
+    if (LOCALIZED[0]?.vtt_url) loadVttCues(LOCALIZED[0].vtt_url);
 
     function switchLanguage(code) {
       const target = code === "orig" ? ORIG_SOURCE : LOCALIZED.find((l) => l.code === code);
@@ -995,6 +1112,7 @@ export function buildPremierePortalHtml(portal) {
         if (target.srt_url) { dlSrt.href = target.srt_url; dlSrt.style.display = "inline-flex"; }
         else { dlSrt.style.display = "none"; }
       }
+      loadVttCues(target.vtt_url || "");
     }
 
     document.querySelectorAll(".lang-btn").forEach((btn) => {

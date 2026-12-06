@@ -26,6 +26,7 @@ import { publishPremierePortalCore, verifyPremierePortalCore } from "./premiereP
 import { generateCtrAbPackCore } from "./thumbnailCtrLab.js";
 import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { extractViralClipsCore } from "./viralClipExtractor.js";
+import { probeLocalWhisper, transcribeWithLocalWhisper } from "./whisperTranscriber.js";
 
 const KV_IMPORTS = "creator_vault_imports_v71";
 const KV_BENCHMARKS = "creator_vault_benchmarks_v71";
@@ -800,67 +801,97 @@ export function extractCreatorCaptionsCore(
   db,
   mediaDir,
   id,
-  { transcript_text = "", noise_db = -32, min_silence_sec = 0.45 } = {}
+  {
+    transcript_text = "",
+    noise_db = -32,
+    min_silence_sec = 0.45,
+    use_whisper = true,
+    model_size = "tiny.en",
+    offline_only = false,
+  } = {}
 ) {
   const { item, list, absVideo } = findImportedItem(db, mediaDir, id);
-  const dbThreshold = Math.max(-55, Math.min(-15, Number(noise_db) || -32));
-  const minSil = Math.max(0.2, Math.min(2.0, Number(min_silence_sec) || 0.45));
 
-  const res = spawnSync(
-    "ffmpeg",
-    ["-i", absVideo, "-af", `silencedetect=noise=${dbThreshold}dB:d=${minSil}`, "-f", "null", "-"],
-    { encoding: "utf8", timeout: 45_000, windowsHide: true }
-  );
-  const log = `${res.stderr || ""}\n${res.stdout || ""}`;
-  const silences = [];
-  let curStart = null;
-  for (const line of log.split(/\r?\n/)) {
-    const mStart = line.match(/silence_start:\s*([0-9.]+)/);
-    if (mStart) curStart = Number(mStart[1]);
-    const mEnd = line.match(/silence_end:\s*([0-9.]+)/);
-    if (mEnd && curStart != null) {
-      silences.push({ start: curStart, end: Number(mEnd[1]) });
-      curStart = null;
-    }
-  }
-  if (curStart != null) {
-    silences.push({ start: curStart, end: item.duration_sec });
-  }
+  let cues = [];
+  let silenceBreaks = 0;
+  let engineUsed = "ffmpeg-silencedetect";
+  let fullTranscript = "";
+  let elapsedMs = 0;
 
-  // Invert silence intervals into real active speech/vocal phrases
-  const phrases = [];
-  let cursor = 0;
-  for (const s of silences) {
-    if (s.start - cursor >= 0.4) {
-      phrases.push({ start_sec: Number(cursor.toFixed(2)), end_sec: Number(s.start.toFixed(2)) });
-    }
-    cursor = Math.max(cursor, s.end);
-  }
-  if (item.duration_sec - cursor >= 0.4) {
-    phrases.push({ start_sec: Number(cursor.toFixed(2)), end_sec: Number(item.duration_sec.toFixed(2)) });
-  }
-  if (phrases.length === 0) {
-    // Continuous audio (music/singing) — partition into clean 4s lyric/phrase windows
-    const step = 4;
-    for (let t = 0; t < item.duration_sec; t += step) {
-      phrases.push({ start_sec: Number(t.toFixed(2)), end_sec: Number(Math.min(item.duration_sec, t + step).toFixed(2)) });
+  // 1. Prefer real local faster-whisper neural STT when live & available
+  if (!offline_only && use_whisper && !transcript_text && process.env.NODE_ENV !== "test") {
+    const w = transcribeWithLocalWhisper(absVideo, { model_size });
+    if (w.ok && Array.isArray(w.segments) && w.segments.length > 0) {
+      cues = w.segments.slice(0, 80);
+      engineUsed = w.engine || `faster-whisper:${model_size}`;
+      fullTranscript = String(w.full_text || "").trim();
+      elapsedMs = w.elapsed_ms || 0;
     }
   }
 
-  const customLines = String(transcript_text || "")
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+  // 2. Deterministic offline fallback via ffmpeg silencedetect
+  if (cues.length === 0) {
+    const t0 = Date.now();
+    const dbThreshold = Math.max(-55, Math.min(-15, Number(noise_db) || -32));
+    const minSil = Math.max(0.2, Math.min(2.0, Number(min_silence_sec) || 0.45));
 
-  const cues = phrases.slice(0, 40).map((p, idx) => ({
-    index: idx + 1,
-    start_sec: p.start_sec,
-    end_sec: p.end_sec,
-    duration_sec: Number((p.end_sec - p.start_sec).toFixed(2)),
-    text:
-      customLines[idx] ||
-      `[${item.category} · Phrase ${idx + 1}] ${item.title} (${p.start_sec.toFixed(1)}s–${p.end_sec.toFixed(1)}s)`,
-  }));
+    const res = spawnSync(
+      "ffmpeg",
+      ["-i", absVideo, "-af", `silencedetect=noise=${dbThreshold}dB:d=${minSil}`, "-f", "null", "-"],
+      { encoding: "utf8", timeout: 45_000, windowsHide: true }
+    );
+    const log = `${res.stderr || ""}\n${res.stdout || ""}`;
+    const silences = [];
+    let curStart = null;
+    for (const line of log.split(/\r?\n/)) {
+      const mStart = line.match(/silence_start:\s*([0-9.]+)/);
+      if (mStart) curStart = Number(mStart[1]);
+      const mEnd = line.match(/silence_end:\s*([0-9.]+)/);
+      if (mEnd && curStart != null) {
+        silences.push({ start: curStart, end: Number(mEnd[1]) });
+        curStart = null;
+      }
+    }
+    if (curStart != null) {
+      silences.push({ start: curStart, end: item.duration_sec });
+    }
+    silenceBreaks = silences.length;
+
+    const phrases = [];
+    let cursor = 0;
+    for (const s of silences) {
+      if (s.start - cursor >= 0.4) {
+        phrases.push({ start_sec: Number(cursor.toFixed(2)), end_sec: Number(s.start.toFixed(2)) });
+      }
+      cursor = Math.max(cursor, s.end);
+    }
+    if (item.duration_sec - cursor >= 0.4) {
+      phrases.push({ start_sec: Number(cursor.toFixed(2)), end_sec: Number(item.duration_sec.toFixed(2)) });
+    }
+    if (phrases.length === 0) {
+      const step = 4;
+      for (let t = 0; t < item.duration_sec; t += step) {
+        phrases.push({ start_sec: Number(t.toFixed(2)), end_sec: Number(Math.min(item.duration_sec, t + step).toFixed(2)) });
+      }
+    }
+
+    const customLines = String(transcript_text || "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    cues = phrases.slice(0, 40).map((p, idx) => ({
+      index: idx + 1,
+      start_sec: p.start_sec,
+      end_sec: p.end_sec,
+      duration_sec: Number((p.end_sec - p.start_sec).toFixed(2)),
+      text:
+        customLines[idx] ||
+        `[${item.category} · Phrase ${idx + 1}] ${item.title} (${p.start_sec.toFixed(1)}s–${p.end_sec.toFixed(1)}s)`,
+    }));
+    fullTranscript = customLines.length ? customLines.join(" ") : cues.map((c) => c.text).join(" ");
+    elapsedMs = Date.now() - t0;
+  }
 
   const vttLines = ["WEBVTT", ""];
   const srtLines = [];
@@ -876,14 +907,24 @@ export function extractCreatorCaptionsCore(
 
   const vttFile = `yt_${item.video_id}_phrases.vtt`;
   const srtFile = `yt_${item.video_id}_phrases.srt`;
+  const jsonFile = `yt_${item.video_id}_transcript.json`;
   fs.writeFileSync(path.join(mediaDir, vttFile), vttLines.join("\n"), "utf8");
   fs.writeFileSync(path.join(mediaDir, srtFile), srtLines.join("\n"), "utf8");
+  fs.writeFileSync(
+    path.join(mediaDir, jsonFile),
+    JSON.stringify({ video_id: item.video_id, title: item.title, engine: engineUsed, full_text: fullTranscript, segments: cues }, null, 2),
+    "utf8"
+  );
 
   const totalSpeech = Number(cues.reduce((a, c) => a + c.duration_sec, 0).toFixed(2));
   const updated = {
     ...item,
     vtt_url: `/api/media-files/${vttFile}`,
     srt_url: `/api/media-files/${srtFile}`,
+    transcript_json_url: `/api/media-files/${jsonFile}`,
+    transcript_engine: engineUsed,
+    transcript_text: fullTranscript.slice(0, 1200),
+    transcript_excerpt: fullTranscript.slice(0, 220),
     phrase_count: cues.length,
     total_speech_sec: totalSpeech,
   };
@@ -895,12 +936,16 @@ export function extractCreatorCaptionsCore(
 
   return {
     video_id: item.video_id,
+    engine: engineUsed,
+    elapsed_ms: elapsedMs,
     phrase_count: cues.length,
-    silence_breaks: silences.length,
+    silence_breaks: silenceBreaks,
     total_speech_sec: totalSpeech,
+    full_text: fullTranscript,
     vtt_url: updated.vtt_url,
     srt_url: updated.srt_url,
-    phrases: cues.slice(0, 12),
+    transcript_json_url: updated.transcript_json_url,
+    phrases: cues.slice(0, 16),
     item: updated,
   };
 }
@@ -941,8 +986,11 @@ export async function publishCreatorPremiereCore(
   }
 
   const langs = (Array.isArray(target_languages) && target_languages.length ? target_languages : ["es", "fr", "ja"]).slice(0, 4);
+  const allImports = readKvList(db, KV_IMPORTS);
+  const realWhisperScript = allImports.find((x) => x.transcript_engine?.startsWith("faster-whisper") && x.transcript_text)?.transcript_text || "";
   const cleanScript =
     String(script_text || "").trim() ||
+    (realWhisperScript ? realWhisperScript.slice(0, 320) : "") ||
     `Welcome to Eyeoverthink by Vaughn Scott. Real live coding, real vocals, and real apparel — mastered, translated, and cryptographically verified 100% locally with FRAYMUS.`;
 
   // 1. Multi-language Auto-Dubbing (ES / FR / JA + WebVTT)
@@ -1013,6 +1061,7 @@ export async function publishCreatorPremiereCore(
 
 export function getCreatorVaultContext(db, mediaDir) {
   const ytdlp = probeYtDlp();
+  const whisper = probeLocalWhisper();
   const imports = readKvList(db, KV_IMPORTS).filter((x) =>
     x.video_url ? fs.existsSync(path.join(mediaDir, path.basename(x.video_url))) : false
   );
@@ -1020,6 +1069,7 @@ export function getCreatorVaultContext(db, mediaDir) {
   const premieres = readKvList(db, KV_PREMIERES);
   return {
     yt_dlp: ytdlp,
+    whisper_stt: whisper,
     channel: EYEOVERTHINK_CHANNEL,
     imports,
     benchmarks,

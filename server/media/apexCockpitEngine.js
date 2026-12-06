@@ -48,7 +48,7 @@ export function buildOwnerPassport(db, origin = "http://127.0.0.1:3002") {
     agent_card_url: `${origin}/.well-known/agent-card.json`,
     intake_funnel_url: `${origin}/intake`,
     license: "Apache-2.0 · 100% Owner-Operated · Zero Cloud Lock-In",
-    version: "8.0.0",
+    version: "8.1.0",
     edition: "Grand Touring · Apex Cockpit",
     studio_count: 41,
   };

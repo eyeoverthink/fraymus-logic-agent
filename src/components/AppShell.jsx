@@ -162,7 +162,7 @@ export function AppShell({ children }) {
               </span>
               <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-mono text-muted-foreground bg-muted/80 px-2 py-0.5 rounded-md border border-border/60">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Grand Touring v8.0
+                Grand Touring v8.1
               </span>
             </div>
           </div>
@@ -256,7 +256,7 @@ function SidebarContent({ pathname, health, hud, onNavigate }) {
             <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/30">GT</span>
           </div>
           <div className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate">
-            Apex Cockpit v8.0
+            Apex Cockpit v8.1
           </div>
         </div>
       </div>

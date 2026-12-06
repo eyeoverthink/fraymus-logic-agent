@@ -190,6 +190,16 @@ export default function CreatorVaultImporterPanel() {
               >
                 yt-dlp: {ctx?.yt_dlp?.available ? ctx.yt_dlp.version : "Missing"}
               </Badge>
+              <Badge
+                variant="outline"
+                className={`text-[10px] font-mono whitespace-nowrap shrink-0 ${
+                  ctx?.whisper_stt?.available
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/35"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                Whisper STT: {ctx?.whisper_stt?.available ? `v${ctx.whisper_stt.version}` : "Fallback"}
+              </Badge>
               <Badge variant="outline" className="text-[10px] font-mono whitespace-nowrap shrink-0">
                 {imports.length} Ingested · {benchmarks.length} Benchmarks · {premieres.length} Premieres
               </Badge>
@@ -465,7 +475,7 @@ export default function CreatorVaultImporterPanel() {
                             disabled={Boolean(busy)}
                           >
                             {busy === `cap_${item.id}` ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Subtitles className="w-3 h-3 mr-1 text-sky-600" />}
-                            Extract .vtt/.srt
+                            {ctx?.whisper_stt?.available ? "Whisper Transcribe" : "Extract .vtt/.srt"}
                           </Button>
                           <a href={item.video_url} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-rose-600 hover:underline flex items-center gap-0.5">
                             <Play className="w-3 h-3" /> MP4
@@ -479,6 +489,14 @@ export default function CreatorVaultImporterPanel() {
                             </a>
                           )}
                         </div>
+                        {item.transcript_excerpt && (
+                          <div className="rounded bg-background/70 border border-border/60 px-2 py-1 text-[10px] text-muted-foreground italic line-clamp-2">
+                            <span className="font-mono not-italic text-emerald-600 dark:text-emerald-400 mr-1">
+                              [{item.transcript_engine || "STT"}]
+                            </span>
+                            &ldquo;{item.transcript_excerpt}&rdquo;
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
