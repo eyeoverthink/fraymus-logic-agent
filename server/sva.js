@@ -46,7 +46,11 @@ export function getOrCreateAgencyKeypair(db) {
   return kp;
 }
 
-export function screenAndSealText(text, { enabled = true } = {}) {
+export function createMembraneSession() {
+  return new SealSession();
+}
+
+export function screenAndSealText(text, { enabled = true, session: existingSession = null } = {}) {
   const raw = String(text || "");
   const injection = scanInjection(raw);
   const cleaned = stripHidden(raw);
@@ -54,7 +58,7 @@ export function screenAndSealText(text, { enabled = true } = {}) {
   if (!enabled) {
     return {
       sealedText: cleaned,
-      session: null,
+      session: existingSession || null,
       stats: {
         enabled: false,
         sealedCount: 0,
@@ -68,7 +72,7 @@ export function screenAndSealText(text, { enabled = true } = {}) {
   }
 
   const findings = detect(cleaned);
-  const session = new SealSession();
+  const session = existingSession || new SealSession();
   const sealedText = findings.length > 0 ? session.apply(cleaned, findings) : cleaned;
   const audit = findings.length > 0 ? session.audit(sealedText) : { clean: true, leaks: [] };
 

@@ -495,6 +495,7 @@ const STRING_SCRUB_PATTERNS = [
   { id: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/g },
   { id: "BEARER", regex: /\bBearer\s+[A-Za-z0-9._-]{16,}\b/gi },
   { id: "JWT", regex: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
+  { id: "URL_CRED", regex: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/gi },
 ];
 
 function scrubExtractedString(str) {
@@ -754,29 +755,67 @@ export function inspectArtifactCore({
 // =========================================================================
 // 6. JavaScript / Electron Application & Release Exposure Analyzer
 // =========================================================================
+function sanitizeExtractedUrl(rawUrl) {
+  let candidate = String(rawUrl || "").slice(0, 220);
+  let redacted = false;
+  try {
+    const u = new URL(candidate);
+    if (u.username || u.password) {
+      u.username = "";
+      u.password = "";
+      redacted = true;
+    }
+    if (u.search) {
+      for (const [k, v] of u.searchParams.entries()) {
+        const scrubbedVal = scrubExtractedString(v);
+        if (scrubbedVal.redacted || /(?:key|token|secret|auth|password|sig|jwt)/i.test(k)) {
+          u.searchParams.set(k, "[REDACTED]");
+          redacted = true;
+        }
+      }
+    }
+    candidate = u.toString();
+  } catch {
+    // Non-URL literal; fall through to regex secret scrub
+  }
+  const scrubbed = scrubExtractedString(candidate);
+  return { value: scrubbed.value, redacted: redacted || scrubbed.redacted };
+}
+
 function analyzeJsSourceText(source, relPath) {
   const imports = new Set();
   const ipcChannels = new Set();
   const urls = new Set();
   const apiOrigins = new Set();
   const exportsList = new Set();
+  let redactedTokens = 0;
+
+  const addScrubbed = (set, rawVal) => {
+    const s = scrubExtractedString(rawVal);
+    if (s.redacted) redactedTokens++;
+    set.add(s.value);
+  };
 
   const fromImportRe = /\bfrom\s+["'`]([^"'`\n]{1,180})["'`]/g;
-  for (const m of source.matchAll(fromImportRe)) imports.add(m[1]);
+  for (const m of source.matchAll(fromImportRe)) addScrubbed(imports, m[1]);
   const bareImportRe = /\bimport\s+["'`]([^"'`\n]{1,180})["'`]/g;
-  for (const m of source.matchAll(bareImportRe)) imports.add(m[1]);
+  for (const m of source.matchAll(bareImportRe)) addScrubbed(imports, m[1]);
   const callImportRe = /\b(?:require|import)\s*\(\s*["'`]([^"'`\n]{1,180})["'`]\s*\)/g;
-  for (const m of source.matchAll(callImportRe)) imports.add(m[1]);
+  for (const m of source.matchAll(callImportRe)) addScrubbed(imports, m[1]);
 
   const ipcRe = /(?:ipcRenderer|ipcMain|contextBridge)\.(?:invoke|send|sendSync|on|once|handle|handleOnce|exposeInMainWorld)\s*\(\s*["'`]([^"'`\n]{1,120})["'`]/g;
-  for (const m of source.matchAll(ipcRe)) ipcChannels.add(m[1]);
+  for (const m of source.matchAll(ipcRe)) addScrubbed(ipcChannels, m[1]);
 
-  const urlRe = /https?:\/\/[a-zA-Z0-9._-]+(?::\d+)?(?:\/[^\s"'`<>)]*)?/g;
+  const urlRe = /https?:\/\/[^\s"'`<>)]{1,220}/g;
   for (const m of source.matchAll(urlRe)) {
-    const u = m[0].slice(0, 200);
-    urls.add(u);
+    const sanitized = sanitizeExtractedUrl(m[0]);
+    if (sanitized.redacted) redactedTokens++;
+    urls.add(sanitized.value);
     try {
-      apiOrigins.add(new URL(u).origin);
+      const parsedOrigin = new URL(sanitized.value).origin;
+      const scrubbedOrigin = scrubExtractedString(parsedOrigin);
+      if (scrubbedOrigin.redacted) redactedTokens++;
+      apiOrigins.add(scrubbedOrigin.value);
     } catch {
       // ignore malformed URL candidate
     }
@@ -786,38 +825,49 @@ function analyzeJsSourceText(source, relPath) {
   for (const m of source.matchAll(exportRe)) exportsList.add(m[1]);
 
   const sourceMapMatch = source.match(/\/\/[#@]\s*sourceMappingURL=([^\s]+)/);
+  const scrubbedMap = sourceMapMatch ? sanitizeExtractedUrl(sourceMapMatch[1]) : null;
+  if (scrubbedMap?.redacted) redactedTokens++;
 
   return {
     path: relPath,
     bytes: Buffer.byteLength(source, "utf8"),
     lines: source.split(/\r?\n/).length,
+    redacted_tokens: redactedTokens,
     imports: [...imports].slice(0, 80),
     exports: [...exportsList].slice(0, 80),
     ipc_channels: [...ipcChannels].slice(0, 50),
     urls: [...urls].slice(0, 40),
     api_origins: [...apiOrigins].slice(0, 30),
-    source_map_ref: sourceMapMatch ? sourceMapMatch[1] : null,
+    source_map_ref: scrubbedMap ? scrubbedMap.value : null,
   };
 }
 
-function collectFilesRecursive(dirPath, baseDir, out = [], { extensions = null } = {}) {
-  if (out.length >= MAX_JS_FILES) return out;
-  const entries = fs.readdirSync(dirPath, { withFileTypes: true });
-  for (const ent of entries) {
-    if (out.length >= MAX_JS_FILES) break;
-    if (ent.name === "node_modules" || ent.name === ".git") continue;
-    const full = path.join(dirPath, ent.name);
-    if (ent.isSymbolicLink()) continue;
-    if (ent.isDirectory()) {
-      collectFilesRecursive(full, baseDir, out, { extensions });
-    } else if (ent.isFile()) {
-      const ext = path.extname(ent.name).toLowerCase();
-      if (!extensions || extensions.has(ext)) {
-        out.push({ fullPath: full, relPath: path.relative(baseDir, full).replace(/\\/g, "/") });
+function collectFilesRecursive(dirPath, baseDir, { extensions = null } = {}) {
+  const files = [];
+  let truncated = false;
+  const walk = (currDir) => {
+    const entries = fs.readdirSync(currDir, { withFileTypes: true });
+    for (const ent of entries) {
+      if (ent.name === "node_modules" || ent.name === ".git") continue;
+      const full = path.join(currDir, ent.name);
+      if (ent.isSymbolicLink()) continue;
+      if (ent.isDirectory()) {
+        walk(full);
+        if (truncated) return;
+      } else if (ent.isFile()) {
+        const ext = path.extname(ent.name).toLowerCase();
+        if (!extensions || extensions.has(ext)) {
+          if (files.length >= MAX_JS_FILES) {
+            truncated = true;
+            return;
+          }
+          files.push({ fullPath: full, relPath: path.relative(baseDir, full).replace(/\\/g, "/") });
+        }
       }
     }
-  }
-  return out;
+  };
+  walk(dirPath);
+  return { files, truncated };
 }
 
 export function analyzeJavascriptApplicationCore({
@@ -837,10 +887,12 @@ export function analyzeJavascriptApplicationCore({
   const sourceMaps = [];
   const hashAccum = crypto.createHash("sha256");
   let skippedLarge = 0;
+  let dirCapReached = false;
 
   if (target.isDirectory && target.fullPath) {
-    const files = collectFilesRecursive(target.fullPath, target.fullPath, [], { extensions: jsExts });
-    for (const f of files) {
+    const collected = collectFilesRecursive(target.fullPath, target.fullPath, { extensions: jsExts });
+    dirCapReached = collected.truncated;
+    for (const f of collected.files) {
       const stat = fs.statSync(f.fullPath);
       if (stat.size > MAX_JS_FILE_BYTES) {
         skippedLarge++;
@@ -904,7 +956,14 @@ export function analyzeJavascriptApplicationCore({
   const unknowns = [
     "Static source scan does not resolve computed require() specifiers, runtime eval(), or dynamically constructed URLs.",
   ];
-  const limitations = skippedLarge > 0 ? [`Skipped ${skippedLarge} file(s) exceeding ${MAX_JS_FILE_BYTES} bytes.`] : [];
+  const limitations = [];
+  if (skippedLarge > 0) {
+    limitations.push(`Skipped ${skippedLarge} file(s) exceeding ${MAX_JS_FILE_BYTES} bytes.`);
+  }
+  if (dirCapReached) {
+    limitations.push(`Directory scan exceeded the ${MAX_JS_FILES}-file cap; remaining modules were not analyzed.`);
+  }
+  const isPartial = skippedLarge > 0 || dirCapReached || Boolean(target.truncated);
 
   return buildEvidenceRecord({
     operation: "analyze_javascript_application",
@@ -914,7 +973,7 @@ export function analyzeJavascriptApplicationCore({
       size_bytes: target.totalSize,
       format: target.isDirectory ? "javascript-directory" : "javascript",
     },
-    coverage: { scope: target.isDirectory ? "container-entries" : "root", status: skippedLarge > 0 ? "partial" : "complete" },
+    coverage: { scope: target.isDirectory ? "container-entries" : "root", status: isPartial ? "partial" : "complete" },
     observations,
     derivations,
     inferences,
@@ -1022,11 +1081,11 @@ export function auditReleaseExposureCore({
   };
 
   if (target.isDirectory && target.fullPath) {
-    const files = collectFilesRecursive(target.fullPath, target.fullPath, [], {
+    const collected = collectFilesRecursive(target.fullPath, target.fullPath, {
       extensions: new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".json", ".html", ".env", ".yml", ".yaml", ".toml", ".md"]),
     });
-    if (files.length >= MAX_JS_FILES) dirCapReached = true;
-    for (const f of files) {
+    dirCapReached = collected.truncated;
+    for (const f of collected.files) {
       const stat = fs.statSync(f.fullPath);
       if (stat.size > MAX_JS_FILE_BYTES) {
         skippedLargeFiles++;

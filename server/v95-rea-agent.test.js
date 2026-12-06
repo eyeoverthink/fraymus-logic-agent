@@ -11,6 +11,7 @@ import { createAppServer } from "./index.js";
 import { invokeToolLoopLLM } from "./llm.js";
 import { fetchSafePinnedText } from "./media/webhookSecurity.js";
 import { createFraymusMcpHandler, TOOLS } from "./sva-mcp.mjs";
+import { getOrCreateAgencyKeypair } from "./sva.js";
 import { createTeamOrchestrator } from "./team/orchestrator.js";
 import {
   analyzeJavascriptApplicationCore,
@@ -18,9 +19,18 @@ import {
   compareArtifactsCore,
   inspectArtifactCore,
   inspectByteEntropyCore,
+  listReaEvidence,
+  saveReaEvidence,
 } from "./team/reaEngine.js";
 import { AutoReviewEngine } from "./team/review.js";
-import { decryptVaultSecret, encryptVaultSecret, writeWorkspaceFile } from "./team/workspace.js";
+import {
+  canonicalVaultKeyName,
+  decryptVaultSecret,
+  deriveVaultKey,
+  encryptVaultSecret,
+  resolveWorkspacePath,
+  writeWorkspaceFile,
+} from "./team/workspace.js";
 
 function buildSyntheticPe64() {
   const buf = Buffer.alloc(512, 0);
@@ -746,5 +756,159 @@ test("v9.5.1 Round 9 Red-Team Closures (Vault AAD/v9.4.1 compat, REA scrubbing/A
     } catch {
       /* ignore transient Windows WAL/handle lock during temp cleanup */
     }
+  }
+});
+
+test("v9.5.2 Round 10 Closures: REA parsed.urls scrubbing, 4-era Vault matrix, exact 250-file coverage, unified Membrane session & Windows path hygiene", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fraymus-r10-closures-"));
+  const wsDir = path.join(tmpDir, "ws");
+  const dbPath = path.join(tmpDir, "r10.db");
+  fs.mkdirSync(wsDir, { recursive: true });
+  const db = createDatabase(dbPath);
+  db.seedWorkspaceIfEmpty();
+  const prevAccess = process.env.FRAYMUS_ACCESS_KEY;
+
+  try {
+    // 1. [P0 #1] REA parsed.urls / imports / sourceMap scrubbing — never persist raw URL credentials to SQLite
+    const rawKey = "sk-proj-URLEMBEDDEDRAWSECRET1234567890ABCD";
+    const rawGh = "ghp_URLTOKEN1234567890abcdefghijklmnop";
+    writeWorkspaceFile(
+      wsDir,
+      "leak_urls.js",
+      [
+        `const u1 = "https://api.example.com/v1?key=${rawKey}";`,
+        `const u2 = "https://${rawGh}@github.com/org/private.git";`,
+        `const u3 = "https://admin:superpass@db.example.com/sync";`,
+      ].join("\n")
+    );
+    const inspected = saveReaEvidence(db, inspectArtifactCore({ workspaceDir: wsDir, workspacePath: "leak_urls.js" }));
+    const persisted = JSON.stringify(listReaEvidence(db, 10));
+    assert.ok(!persisted.includes(rawKey), "parsed.urls must NOT leak OpenAI key into SQLite");
+    assert.ok(!persisted.includes(rawGh), "parsed.urls must NOT leak GitHub token into SQLite");
+    assert.ok(!persisted.includes("superpass"), "parsed.urls must strip URL userinfo password");
+    assert.ok(inspected.normalized_result.parsed.redacted_tokens >= 3);
+
+    // 2. [P1 #2] 4-Era Vault Decryption Matrix under FRAYMUS_ACCESS_KEY enable/rotation
+    const kp = getOrCreateAgencyKeypair(db);
+    delete process.env.FRAYMUS_ACCESS_KEY;
+
+    // Era 1: v9.4.0 local row (empty FRAYMUS_ACCESS_KEY)
+    const keyV940Local = crypto.scryptSync(`|${kp.seedHex || kp.fxId}|fraymus-vault-v1`, "fraymus-sovereign-vault-salt", 32);
+    const iv1 = crypto.randomBytes(12);
+    const c1 = crypto.createCipheriv("aes-256-gcm", keyV940Local, iv1);
+    const enc1 = Buffer.concat([c1.update("secret-v940-local", "utf8"), c1.final()]);
+    const recV940 = { key_name: "ERA_940", encrypted_value: enc1.toString("base64"), iv_hex: iv1.toString("hex"), tag_hex: c1.getAuthTag().toString("hex"), salt_hex: "" };
+
+    // Era 2: v9.4.1 salted row (AAD = cleanKey)
+    const salt2 = crypto.randomBytes(16).toString("hex");
+    const c2 = crypto.createCipheriv("aes-256-gcm", deriveVaultKey(db, { saltHex: salt2 }), iv1);
+    c2.setAAD(Buffer.from(canonicalVaultKeyName("era-941"), "utf8"));
+    const enc2 = Buffer.concat([c2.update("secret-v941", "utf8"), c2.final()]);
+    const recV941 = { key_name: "ERA_941", encrypted_value: enc2.toString("base64"), iv_hex: iv1.toString("hex"), tag_hex: c2.getAuthTag().toString("hex"), salt_hex: salt2 };
+
+    // Era 3: v9.5.0 static-salt unsalted row (AAD = "vault:ERA_950")
+    const c3 = crypto.createCipheriv("aes-256-gcm", deriveVaultKey(db), iv1);
+    c3.setAAD(Buffer.from("vault:ERA_950", "utf8"));
+    const enc3 = Buffer.concat([c3.update("secret-v950", "utf8"), c3.final()]);
+    const recV950 = { key_name: "ERA_950", encrypted_value: enc3.toString("base64"), iv_hex: iv1.toString("hex"), tag_hex: c3.getAuthTag().toString("hex"), salt_hex: "" };
+
+    // Era 4: v9.5.1+ salted row (AAD = "vault:ERA_951")
+    const s4 = encryptVaultSecret(db, "secret-v951", "era-951");
+    const recV951 = { key_name: canonicalVaultKeyName("era-951"), ...s4 };
+
+    process.env.FRAYMUS_ACCESS_KEY = "rotated-lan-auth-key-952";
+    assert.equal(decryptVaultSecret(db, recV940), "secret-v940-local");
+    assert.equal(decryptVaultSecret(db, recV941), "secret-v941");
+    assert.equal(decryptVaultSecret(db, recV950), "secret-v950");
+    assert.equal(decryptVaultSecret(db, recV951), "secret-v951");
+
+    // 3. [P1 #3] Exact 250-file boundary vs 265-file overflow across src/ + dist/
+    fs.mkdirSync(path.join(wsDir, "bigapp", "src"), { recursive: true });
+    fs.mkdirSync(path.join(wsDir, "bigapp", "dist"), { recursive: true });
+    for (let i = 0; i < 200; i++) fs.writeFileSync(path.join(wsDir, "bigapp", "src", `m_${i}.js`), `export const a = ${i};\n`);
+    for (let i = 0; i < 65; i++) fs.writeFileSync(path.join(wsDir, "bigapp", "dist", `d_${i}.js`), `export const b = ${i};\n`);
+
+    const jsBig = analyzeJavascriptApplicationCore({ workspaceDir: wsDir, workspacePath: "bigapp" });
+    const expBig = auditReleaseExposureCore({ workspaceDir: wsDir, workspacePath: "bigapp" });
+    assert.equal(jsBig.coverage.status, "partial");
+    assert.ok(jsBig.limitations.some((l) => /250-file cap/i.test(l)));
+    assert.equal(expBig.coverage.status, "partial");
+
+    fs.mkdirSync(path.join(wsDir, "exact250"), { recursive: true });
+    for (let i = 0; i < 250; i++) fs.writeFileSync(path.join(wsDir, "exact250", `f_${i}.js`), `export const x = ${i};\n`);
+    const jsExact = analyzeJavascriptApplicationCore({ workspaceDir: wsDir, workspacePath: "exact250" });
+    const expExact = auditReleaseExposureCore({ workspaceDir: wsDir, workspacePath: "exact250" });
+    assert.equal(jsExact.coverage.status, "complete");
+    assert.equal(expExact.coverage.status, "complete");
+
+    // 4. [P1 #4] Unified Privacy Membrane session across systemPrompt, prompt & Round 2 tool output (zero collision, zero unrestored placeholders)
+    let turnCount = 0;
+    const mockOpenAi = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        const parsed = JSON.parse(body);
+        turnCount++;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        if (turnCount === 1) {
+          res.end(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    role: "assistant",
+                    content: null,
+                    tool_calls: [{ id: "tc1", type: "function", function: { name: "lookup", arguments: "{}" } }],
+                  },
+                },
+              ],
+            })
+          );
+        } else {
+          const sys = parsed.messages.find((m) => m.role === "system")?.content || "";
+          const usr = parsed.messages.find((m) => m.role === "user")?.content || "";
+          const tool = parsed.messages.find((m) => m.role === "tool")?.content || "";
+          // Assert raw emails never crossed the wire
+          assert.ok(!sys.includes("sys@corp.com") && !usr.includes("alice@user.com") && !tool.includes("bob@tool.com"));
+          res.end(
+            JSON.stringify({
+              choices: [{ message: { role: "assistant", content: `SYS=${sys} | USR=${usr} | TOOL=${tool}` } }],
+            })
+          );
+        }
+      });
+    });
+    await new Promise((r) => mockOpenAi.listen(0, "127.0.0.1", r));
+    const llmOut = await invokeToolLoopLLM({
+      config: {
+        isExternal: true,
+        provider: "openai",
+        baseUrl: `http://127.0.0.1:${mockOpenAi.address().port}`,
+        apiKey: "sk-test",
+        model: "gpt-test",
+      },
+      systemPrompt: "Owner is sys@corp.com",
+      prompt: "User is alice@user.com",
+      tools: [{ name: "lookup", description: "lookup", inputSchema: { type: "object", properties: {} } }],
+      executeTool: async () => ({ contact: "bob@tool.com" }),
+      maxToolRounds: 2,
+      membraneEnabled: true,
+    });
+    await new Promise((r) => mockOpenAi.close(r));
+    assert.ok(llmOut.final_text.includes("sys@corp.com"), "System email must restore accurately");
+    assert.ok(llmOut.final_text.includes("alice@user.com"), "Prompt email must restore accurately");
+    assert.ok(llmOut.final_text.includes("bob@tool.com"), "Tool email must restore accurately without colliding into alice@user.com");
+    assert.ok(!llmOut.final_text.includes("⟦"), "No unrestored sealed placeholders may remain in final_text");
+
+    // 5. [P2 #6] Windows trailing dots, trailing spaces in path segments & reserved device names rejected cleanly
+    assert.throws(() => resolveWorkspacePath(wsDir, "engineering/system-blueprint.md."), /trailing dots/i);
+    assert.throws(() => resolveWorkspacePath(wsDir, "engineering /system-blueprint.md"), /trailing dots/i);
+    assert.throws(() => resolveWorkspacePath(wsDir, "ops/CON.txt"), /reserved device/i);
+    assert.throws(() => resolveWorkspacePath(wsDir, "NUL"), /reserved device/i);
+  } finally {
+    if (prevAccess === undefined) delete process.env.FRAYMUS_ACCESS_KEY;
+    else process.env.FRAYMUS_ACCESS_KEY = prevAccess;
+    db.raw.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

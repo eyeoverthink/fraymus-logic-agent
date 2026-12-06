@@ -25,8 +25,13 @@ function normalizeRelWorkspacePath(rawPath) {
   if (!cleaned || cleaned === ".") {
     throw new Error("A valid relative file path inside /workspace is required.");
   }
-  if (cleaned.split("/").some((seg) => seg === ".." || seg === ".")) {
+  const segments = cleaned.split("/");
+  if (segments.some((seg) => seg === ".." || seg === ".")) {
     throw new Error("Path traversal segments are prohibited in /workspace.");
+  }
+  const WIN_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
+  if (segments.some((seg) => /[. ]$/.test(seg) || WIN_RESERVED_RE.test(seg))) {
+    throw new Error("Trailing dots, trailing spaces, and reserved device names are prohibited in /workspace.");
   }
   return cleaned;
 }
@@ -173,12 +178,15 @@ export function canonicalVaultKeyName(keyName) {
     .replace(/[^A-Z0-9_]/g, "_");
 }
 
-export function deriveVaultKey(db, { saltHex = "", legacyAccessKey = false } = {}) {
+export function deriveVaultKey(db, { saltHex = "", legacyAccessKey = false, legacyEmptyAccessKey = false } = {}) {
   const kp = getOrCreateAgencyKeypair(db);
   // Decoupled from HTTP auth key (FRAYMUS_ACCESS_KEY) rotation so enabling/rotating LAN auth never bricks Vault rows
   const master = String(process.env.FRAYMUS_VAULT_MASTER_KEY || "").trim() || kp.seedHex || kp.fxId;
   if (saltHex) {
     return crypto.scryptSync(`${master}|fraymus-vault-v2`, Buffer.from(String(saltHex), "hex"), 32);
+  }
+  if (legacyEmptyAccessKey) {
+    return crypto.scryptSync(`|${kp.seedHex || kp.fxId}|fraymus-vault-v1`, "fraymus-sovereign-vault-salt", 32);
   }
   const rootSecret = legacyAccessKey
     ? `${process.env.FRAYMUS_ACCESS_KEY || ""}|${kp.seedHex || kp.fxId}|fraymus-vault-v1`
@@ -267,10 +275,13 @@ export function decryptVaultSecret(db, rec, expectedKeyName = "") {
   try {
     return tryDecrypt(keyV2, "");
   } catch (errV2) {
-    try {
-      return tryDecrypt(deriveVaultKey(db, { legacyAccessKey: true }), "");
-    } catch {
-      throw errV2;
+    for (const legacyOpts of [{ legacyAccessKey: true }, { legacyEmptyAccessKey: true }]) {
+      try {
+        return tryDecrypt(deriveVaultKey(db, legacyOpts), "");
+      } catch {
+        // Try next legacy v9.4.0 key derivation
+      }
     }
+    throw errV2;
   }
 }

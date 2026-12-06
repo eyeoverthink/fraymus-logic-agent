@@ -5,10 +5,10 @@
 //   3. 4:5 Multi-View Product Reference Sheet (@Image1) + Dedicated Front Label Close-Up Authority (@Image2) + Shot-Scale Typography Guardrail
 //   4. Sovereign Ad Multiplier SKU-Swap Engine: SHA-256 asset dedupe, No-Global-Preset lock, exact-ms ffprobe trim (-an) + Master Audio re-mux + .zip
 
-import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { runFfmpegAsync } from "./asyncFfmpeg.js";
 import { generateComfyImage, probeComfyUI } from "./comfyClient.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
@@ -323,10 +323,9 @@ export function compileAdBlueprintCore(opts = {}) {
   };
 }
 
-function render4x5ProductSheetPng(outPath, { productName, primarySku, lookbookName }) {
+async function render4x5ProductSheetPng(outPath, { productName, primarySku, lookbookName }) {
   const fontOpt = resolveDrawtextFontOption();
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-f", "lavfi",
@@ -363,11 +362,11 @@ function render4x5ProductSheetPng(outPath, { productName, primarySku, lookbookNa
       "-frames:v", "1",
       outPath,
     ],
-    { stdio: "pipe", timeout: 20_000, windowsHide: true }
+    { timeoutMs: 25_000, label: "ad-product-sheet" }
   );
 }
 
-function renderLabelAuthorityPng(outPath, { productName, sku }) {
+async function renderLabelAuthorityPng(outPath, { productName, sku }) {
   const fontOpt = resolveDrawtextFontOption();
   const lines = sku.label_lines || [productName, sku.variant_name];
   const lineDrawtexts = lines.slice(0, 4).map((line, i) => {
@@ -376,8 +375,7 @@ function renderLabelAuthorityPng(outPath, { productName, sku }) {
     const color = i === 0 ? "white" : i === 1 ? sku.accent_hex : "#e2e8f0";
     return `drawtext=${fontOpt}text='${escapeDrawtext(line)}':x=(w-text_w)/2:y=${yPos}:fontsize=${fsSize}:fontcolor=${color}`;
   });
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-f", "lavfi",
@@ -395,7 +393,7 @@ function renderLabelAuthorityPng(outPath, { productName, sku }) {
       "-frames:v", "1",
       outPath,
     ],
-    { stdio: "pipe", timeout: 20_000, windowsHide: true }
+    { timeoutMs: 25_000, label: "ad-label-authority" }
   );
 }
 
@@ -450,14 +448,14 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
       });
       visualEngine = `rtx-comfyui:${sdxlCkpt}`;
     } catch {
-      render4x5ProductSheetPng(productSheetPath, {
+      await render4x5ProductSheetPng(productSheetPath, {
         productName: blueprint.product_name,
         primarySku: blueprint.skus[0],
         lookbookName: blueprint.lookbook_name,
       });
     }
   } else {
-    render4x5ProductSheetPng(productSheetPath, {
+    await render4x5ProductSheetPng(productSheetPath, {
       productName: blueprint.product_name,
       primarySku: blueprint.skus[0],
       lookbookName: blueprint.lookbook_name,
@@ -482,8 +480,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
   const masterAudioFile = `${packId}_master_ad_audio.mp3`;
   const masterAudioPath = path.join(mediaDir, masterAudioFile);
   if (offlineOnly) {
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       [
         "-y",
         "-f", "lavfi",
@@ -493,13 +490,12 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
         "-b:a", "192k",
         masterAudioPath,
       ],
-      { stdio: "pipe", timeout: 20_000, windowsHide: true }
+      { timeoutMs: 25_000, label: "ad-master-audio-offline" }
     );
   } else {
     const rawVoPath = path.join(mediaDir, `${packId}_raw_vo.mp3`);
     synthesizeNeuralVoiceover({ text: voText, voice: voiceId, outAudioPath: rawVoPath });
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       [
         "-y",
         "-i", rawVoPath,
@@ -508,7 +504,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
         "-b:a", "192k",
         masterAudioPath,
       ],
-      { stdio: "pipe", timeout: 25_000, windowsHide: true }
+      { timeoutMs: 30_000, label: "ad-master-audio-vo" }
     );
     try { fs.unlinkSync(rawVoPath); } catch { /* ignore */ }
   }
@@ -524,7 +520,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
     const sku = blueprint.skus[i];
     const labelFile = `${packId}_sku_${i + 1}_label_authority.png`;
     const labelPath = path.join(mediaDir, labelFile);
-    renderLabelAuthorityPng(labelPath, { productName: blueprint.product_name, sku });
+    await renderLabelAuthorityPng(labelPath, { productName: blueprint.product_name, sku });
 
     const silentVarPath = path.join(mediaDir, `${packId}_sku_${i + 1}_silent.mp4`);
     const finalVarFile = `${packId}_sku_${i + 1}_${sku.id}.mp4`;
@@ -539,8 +535,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
 
     // Step 3A: Render silent variant trimmed to exact master duration (-t <trimDurStr> -an)
     if (sourceVideoPath) {
-      execFileSync(
-        "ffmpeg",
+      await runFfmpegAsync(
         [
           "-y",
           "-i", sourceVideoPath,
@@ -561,7 +556,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
           "-pix_fmt", "yuv420p",
           silentVarPath,
         ],
-        { stdio: "pipe", timeout: 45_000, windowsHide: true }
+        { timeoutMs: 60_000, label: `ad-sku-source-${i + 1}` }
       );
     } else if (hasHeroBg) {
       // Real RTX Hero Commercial Scene with smooth push-in motion + subtle SKU accent lighting tint + crisp @Image2 Label Authority!
@@ -573,8 +568,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
           : i === 1
             ? "colorbalance=rs=0.07:rm=0.04:bs=-0.03"
             : "colorbalance=bs=0.07:bm=0.04:rs=-0.02";
-      execFileSync(
-        "ffmpeg",
+      await runFfmpegAsync(
         [
           "-y",
           "-loop", "1", "-t", trimDurStr, "-i", heroBgPath,
@@ -597,11 +591,10 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
           "-pix_fmt", "yuv420p",
           silentVarPath,
         ],
-        { stdio: "pipe", timeout: 60_000, windowsHide: true }
+        { timeoutMs: 75_000, label: `ad-sku-hero-${i + 1}` }
       );
     } else {
-      execFileSync(
-        "ffmpeg",
+      await runFfmpegAsync(
         [
           "-y",
           "-f", "lavfi",
@@ -624,13 +617,12 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
           "-pix_fmt", "yuv420p",
           silentVarPath,
         ],
-        { stdio: "pipe", timeout: 45_000, windowsHide: true }
+        { timeoutMs: 60_000, label: `ad-sku-grid-${i + 1}` }
       );
     }
 
     // Step 3B: Re-mux silent exact-duration variant with locked Master Audio track
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       [
         "-y",
         "-i", silentVarPath,
@@ -644,7 +636,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
         "-movflags", "+faststart",
         finalVarPath,
       ],
-      { stdio: "pipe", timeout: 30_000, windowsHide: true }
+      { timeoutMs: 45_000, label: `ad-sku-remux-${i + 1}` }
     );
     try { fs.unlinkSync(silentVarPath); } catch { /* ignore */ }
 

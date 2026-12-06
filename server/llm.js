@@ -1,4 +1,4 @@
-import { MEMBRANE_NOTE, restoreSealedValue, screenAndSealText } from "./sva.js";
+import { createMembraneSession, MEMBRANE_NOTE, restoreSealedValue, screenAndSealText } from "./sva.js";
 import { runFreeFirstImageCascade } from "./media/imageCascade.js";
 import { estimateCachePrefixMetrics } from "./media/promptCacheDoctor.js";
 
@@ -396,8 +396,17 @@ export async function invokeToolLoopLLM({
   mockTurnHandler = null,
 } = {}) {
   const maxRounds = Math.min(3, Math.max(1, Number(maxToolRounds) || 3));
-  const sealedPromptPack = screenAndSealText(String(prompt || ""), { enabled: membraneEnabled });
-  const sealedSystemPack = screenAndSealText(String(systemPrompt || "").trim(), { enabled: membraneEnabled });
+  // Single unified Privacy Membrane session across systemPrompt, prompt, and all Round 2+ tool outputs
+  // prevents cross-session token collisions (e.g. two separate ⟦EMAIL_1⟧ entries) and unrestored tokens.
+  const sharedMembraneSession = membraneEnabled ? createMembraneSession() : null;
+  const sealedSystemPack = screenAndSealText(String(systemPrompt || "").trim(), {
+    enabled: membraneEnabled,
+    session: sharedMembraneSession,
+  });
+  const sealedPromptPack = screenAndSealText(String(prompt || ""), {
+    enabled: membraneEnabled,
+    session: sharedMembraneSession,
+  });
   if (
     membraneEnabled &&
     config?.isExternal &&
@@ -629,7 +638,16 @@ export async function invokeToolLoopLLM({
     const sealOutboundToolPayload = (payloadObj) => {
       const rawJson = JSON.stringify(payloadObj);
       if (!membraneEnabled || !config?.isExternal || mockTurnHandler) return rawJson;
-      return screenAndSealText(rawJson, { enabled: true }).sealedText;
+      const sealed = screenAndSealText(rawJson, { enabled: true, session: sharedMembraneSession });
+      if (!sealed.stats.auditClean) {
+        return JSON.stringify({
+          ok: false,
+          blocked: true,
+          error: "privacy_membrane_blocked_tool_egress",
+          leaks: sealed.stats.leaks.length,
+        });
+      }
+      return sealed.sealedText;
     };
 
     for (let i = 0; i < calls.length; i++) {
@@ -732,7 +750,7 @@ export async function invokeToolLoopLLM({
 
   return {
     ok: true,
-    final_text: restoreSealedValue(finalText, sealedPromptPack.session),
+    final_text: restoreSealedValue(finalText, sharedMembraneSession),
     rounds_used: roundsUsed,
     max_rounds_cap: maxRounds,
     max_rounds_reached: maxRoundsReached,

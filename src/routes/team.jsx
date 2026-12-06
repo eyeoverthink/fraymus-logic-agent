@@ -154,12 +154,34 @@ export default function TeamOsPage() {
   }, [selectedFilePath]);
 
   // Unified real-time EventSource SSE subscription using ephemeral single-use ticket (never exposes master key in URL)
+  // On error/disconnect, closes the dead EventSource and fetches a fresh single-use ticket with capped exponential backoff.
   useEffect(() => {
     let es = null;
+    let reconnectTimer = null;
+    let retryDelayMs = 1000;
     let disposed = false;
     let connectedBefore = false;
 
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimer) return;
+      const delay = retryDelayMs;
+      retryDelayMs = Math.min(15_000, retryDelayMs * 2);
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!disposed) void connect();
+      }, delay);
+    };
+
     const connect = async () => {
+      if (disposed) return;
+      if (es) {
+        try {
+          es.close();
+        } catch {
+          // ignore
+        }
+        es = null;
+      }
       let url = "/api/team/events";
       try {
         const res = await api.createTeamSseTicket();
@@ -169,8 +191,21 @@ export default function TeamOsPage() {
         }
       } catch {
         if (disposed) return;
+        scheduleReconnect();
+        return;
       }
       es = new EventSource(url);
+      es.onerror = () => {
+        if (es) {
+          try {
+            es.close();
+          } catch {
+            // ignore
+          }
+          es = null;
+        }
+        scheduleReconnect();
+      };
       es.onmessage = (ev) => {
       let data;
       try {
@@ -179,6 +214,7 @@ export default function TeamOsPage() {
         return;
       }
       if (data.type === "connected") {
+        retryDelayMs = 1000;
         if (connectedBefore) {
           void loadBootstrap();
           const cur = activeIdRef.current;
@@ -280,6 +316,10 @@ export default function TeamOsPage() {
 
     return () => {
       disposed = true;
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
       if (es) es.close();
     };
   }, [loadBootstrap]);
