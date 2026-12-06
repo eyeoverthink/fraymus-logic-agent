@@ -715,7 +715,7 @@ export function createTeamOrchestrator({
           const existing = db.getAgentRoutine(String(args.id || ""));
           if (!existing) throw new Error(`Routine ${args.id} not found.`);
           if (existing.agent_id !== agentId) {
-            throw new Error(`Permission denied: routine ${args.id} belongs to another teammate.`);
+            throw new Error(`Forbidden: routine ${args.id} belongs to another teammate.`);
           }
           const updated = db.updateAgentRoutine(existing.id, { enabled: act === "resume" });
           broadcast({ type: "routinesChanged", routines: getBootstrapState().routines });
@@ -724,7 +724,7 @@ export function createTeamOrchestrator({
           const existing = db.getAgentRoutine(String(args.id || ""));
           if (!existing) throw new Error(`Routine ${args.id} not found.`);
           if (existing.agent_id !== agentId) {
-            throw new Error(`Permission denied: routine ${args.id} belongs to another teammate.`);
+            throw new Error(`Forbidden: routine ${args.id} belongs to another teammate.`);
           }
           db.deleteAgentRoutine(existing.id);
           broadcast({ type: "routinesChanged", routines: getBootstrapState().routines });

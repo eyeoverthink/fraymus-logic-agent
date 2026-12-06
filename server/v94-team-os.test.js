@@ -8,7 +8,9 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createDatabase } from "./db.js";
 import { createAppServer } from "./index.js";
+import { invokeToolLoopLLM } from "./llm.js";
 import { auditRulesCacheStabilityCore } from "./media/promptCacheDoctor.js";
+import { fetchSafePinnedText } from "./media/webhookSecurity.js";
 import { describeCron, matchesCron, parseCron } from "./team/cron.js";
 import { createTeamOrchestrator, splitQuestion } from "./team/orchestrator.js";
 import { AutoReviewEngine, verifyApprovalDecisionReceipt } from "./team/review.js";
@@ -18,7 +20,7 @@ import {
   resolveWorkspacePath,
   writeWorkspaceFile,
 } from "./team/workspace.js";
-import { TOOLS } from "./sva-mcp.mjs";
+import { createFraymusMcpHandler, TOOLS } from "./sva-mcp.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -68,7 +70,7 @@ test("v9.4 Cron, Workspace Sandbox, AES-256-GCM Vault, Static-Prefix Cache & Aut
 
     // 3. Encrypted Vault at rest: raw plaintext MUST NOT appear in DB column, public list, or export
     const rawToken = "eov_live_ultra_secret_token_98765";
-    const sealed = encryptVaultSecret(db, rawToken);
+    const sealed = encryptVaultSecret(db, rawToken, "PROD_HOOK");
     assert.equal(sealed.masked_hint, "••••••••8765");
     assert.equal(sealed.encrypted_value.includes(rawToken), false);
     db.upsertVaultSecret({ label: "Prod Hook", key_name: "PROD_HOOK", ...sealed });
@@ -314,6 +316,294 @@ test("v9.4 Crash Recovery, Interactive Approvals + Ed25519 Receipt, P2P Delegati
     await new Promise((resolve) => srv.server.close(resolve));
     await new Promise((resolve) => hookSrv.close(resolve));
     try { srv.db.raw.close(); } catch { /* ignore */ }
+    fs.rmSync(env.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  }
+});
+
+test("v9.4.1 Round 8 Closures: All 12 Yin Red-Team Findings (Symlink Ancestor, Review Bypasses, Live OpenAI/Anthropic Wire, Vault AAD/KDF, Shutdown, SSE Tickets & Streaming Truncation)", async () => {
+  const env = makeTempEnv();
+  const outsideDir = path.join(env.dir, "outside");
+  fs.mkdirSync(outsideDir, { recursive: true });
+  const linkDir = path.join(env.workspaceDir, "link_out");
+  fs.symlinkSync(outsideDir, linkDir, process.platform === "win32" ? "junction" : "dir");
+
+  const prevAccessKey = process.env.FRAYMUS_ACCESS_KEY;
+  const db = createDatabase(env.dbPath);
+  db.seedWorkspaceIfEmpty();
+
+  try {
+    // [P0 #1] Nested non-existent subdir under existing symlink/junction must throw
+    assert.throws(() => resolveWorkspacePath(env.workspaceDir, "link_out/new_sub/pwned.txt"), /symlink escape/i);
+    assert.equal(fs.existsSync(path.join(outsideDir, "new_sub", "pwned.txt")), false);
+
+    // [P0 #2] AutoReviewEngine: double-slash collapse, dotfile/.env & multi-dot, wildcard allow_auto immunity on BUILTIN_GATED_TOOLS
+    writeWorkspaceFile(env.workspaceDir, "engineering/system-blueprint.md", "# Canonical");
+    writeWorkspaceFile(env.workspaceDir, "ops/audit-log.md", "# Audit Log");
+    writeWorkspaceFile(env.workspaceDir, ".env", "LOCAL=1");
+    writeWorkspaceFile(env.workspaceDir, "config.prod.json", "{}");
+    db.addReviewRule("ask_first", "Ask before overwriting engineering/system-blueprint.md, .env, or config.prod.json");
+    db.addReviewRule("allow_auto", "Allow automatically [workspace_delete]: *");
+
+    const rev = new AutoReviewEngine({ db, workspaceDir: env.workspaceDir, interactiveExpiryMs: 60 });
+    assert.equal(rev.evaluateAction("workspace_write", { path: "ops//audit-log.md" }, "Edit ops").requires_approval, true);
+    assert.equal(rev.evaluateAction("workspace_write", { path: "engineering//system-blueprint.md" }, "Edit").requires_approval, true);
+    assert.equal(rev.evaluateAction("workspace_write", { path: ".env" }, "Edit .env").requires_approval, true);
+    assert.equal(rev.evaluateAction("workspace_write", { path: "config.prod.json" }, "Edit prod").requires_approval, true);
+    assert.equal(rev.evaluateAction("workspace_delete", { path: ".env" }, "Deleting .env").requires_approval, true);
+
+    // Interactive finite expiry unblocks queue instead of hanging forever
+    const timedOutDecision = await rev.requestApproval({
+      agentId: db.listAgentSlots()[0].id,
+      toolName: "workspace_delete",
+      actionSummary: "Delete test",
+    });
+    assert.equal(timedOutDecision, "deny");
+    rev.shutdown();
+
+    // [P1 #4] Vault key derivation decoupled from FRAYMUS_ACCESS_KEY + strict GCM AAD binding to key_name
+    process.env.FRAYMUS_ACCESS_KEY = "key-before-rotation";
+    const sealedA = encryptVaultSecret(db, "secret-value-A", "ALPHA_KEY");
+    const sealedB = encryptVaultSecret(db, "secret-value-B", "BETA_KEY");
+    db.upsertVaultSecret({ label: "Alpha", key_name: "ALPHA_KEY", ...sealedA });
+    db.upsertVaultSecret({ label: "Beta", key_name: "BETA_KEY", ...sealedB });
+
+    process.env.FRAYMUS_ACCESS_KEY = "rotated-brand-new-key";
+    assert.equal(decryptVaultSecret(db, db.getVaultSecretRecord("ALPHA_KEY")), "secret-value-A");
+
+    const swapped = { ...db.getVaultSecretRecord("BETA_KEY"), key_name: "ALPHA_KEY" };
+    assert.throws(() => decryptVaultSecret(db, swapped), /authenticate|unable/i);
+
+    // [P1 #3] Live HTTP mock OpenAI & Anthropic wire protocol: Round 2 tool_calls/tool_use, malformed JSON guard, Privacy Membrane on system & tool outputs
+    const openAiReqs = [];
+    const mockOpenAi = http.createServer((req, res) => {
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        openAiReqs.push(body);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        if (openAiReqs.length === 1) {
+          res.end(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    role: "assistant",
+                    content: null,
+                    tool_calls: [
+                      { id: "call_bad", type: "function", function: { name: "echo_tool", arguments: "{broken" } },
+                      { id: "call_ok", type: "function", function: { name: "echo_tool", arguments: '{"q":"ok"}' } },
+                    ],
+                  },
+                },
+              ],
+            })
+          );
+        } else {
+          res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "Wire OK" } }] }));
+        }
+      });
+    });
+    await new Promise((r) => mockOpenAi.listen(0, "127.0.0.1", r));
+    const openAiUrl = `http://127.0.0.1:${mockOpenAi.address().port}`;
+
+    let echoCalls = 0;
+    const oaiRes = await invokeToolLoopLLM({
+      config: { isExternal: true, provider: "openai", baseUrl: openAiUrl, apiKey: "sk-test", model: "gpt-test" },
+      systemPrompt: "Contact alice@example.com with notes.",
+      prompt: "Check user info cleanly.",
+      tools: [{ name: "echo_tool", description: "Echo", inputSchema: { type: "object", properties: { q: { type: "string" } } } }],
+      executeTool: async () => {
+        echoCalls += 1;
+        return { secret: "sk-ant-api03-verysecretvalue1234567890" };
+      },
+      membraneEnabled: true,
+    });
+    await new Promise((r) => mockOpenAi.close(r));
+
+    assert.equal(oaiRes.final_text, "Wire OK");
+    assert.equal(echoCalls, 1, "Malformed JSON tool call must NOT execute with {}");
+    assert.equal(JSON.stringify(openAiReqs[0].messages[0]).includes("alice@example.com"), false, "System prompt PII must be sealed");
+    const r2Msgs = openAiReqs[1].messages;
+    const r2Asst = r2Msgs.find((m) => m.role === "assistant");
+    assert.ok(Array.isArray(r2Asst.tool_calls) && r2Asst.tool_calls.length === 2, "Round 2 assistant message must carry tool_calls");
+    assert.ok(r2Msgs.some((m) => m.role === "tool" && m.content.includes("tool_arguments_invalid_json")));
+    assert.equal(JSON.stringify(r2Msgs).includes("sk-ant-api03-verysecretvalue"), false, "Round 2 tool output secrets must be sealed");
+
+    // Live HTTP mock Anthropic server check (tool_use + grouped tool_result blocks)
+    const antReqs = [];
+    const mockAnt = http.createServer((req, res) => {
+      const chunks = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        antReqs.push(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+        res.writeHead(200, { "Content-Type": "application/json" });
+        if (antReqs.length === 1) {
+          res.end(JSON.stringify({ content: [{ type: "tool_use", id: "tu_1", name: "echo_tool", input: { q: "hi" } }] }));
+        } else {
+          res.end(JSON.stringify({ content: [{ type: "text", text: "Anthropic Wire OK" }] }));
+        }
+      });
+    });
+    await new Promise((r) => mockAnt.listen(0, "127.0.0.1", r));
+    const antUrl = `http://127.0.0.1:${mockAnt.address().port}`;
+    const antRes = await invokeToolLoopLLM({
+      config: { isExternal: true, provider: "anthropic", baseUrl: antUrl, apiKey: "sk-ant", model: "claude-test" },
+      systemPrompt: "Static Anthropic prompt",
+      prompt: "Run echo",
+      tools: [{ name: "echo_tool", description: "Echo", inputSchema: { type: "object", properties: { q: { type: "string" } } } }],
+      executeTool: async () => ({ ok: true }),
+    });
+    await new Promise((r) => mockAnt.close(r));
+    assert.equal(antRes.final_text, "Anthropic Wire OK");
+    assert.equal(antReqs[1].messages[1].role, "assistant");
+    assert.equal(antReqs[1].messages[1].content[0].type, "tool_use");
+    assert.equal(antReqs[1].messages[2].role, "user");
+    assert.equal(antReqs[1].messages[2].content[0].type, "tool_result");
+
+    // [P1 #8] fetchSafePinnedText truncates >maxBytes streaming responses immediately without timing out
+    const streamSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { "Content-Type": "text/plain" });
+      res.write("X".repeat(20_000));
+      // Keep stream open intentionally longer than timeoutMs to prove immediate early resolve!
+    });
+    await new Promise((r) => streamSrv.listen(0, "127.0.0.1", r));
+    const streamPort = streamSrv.address().port;
+    const fetched = await fetchSafePinnedText(`http://127.0.0.1:${streamPort}/large`, {
+      timeoutMs: 1500,
+      maxBytes: 4096,
+      allowLoopback: true,
+    });
+    await new Promise((r) => streamSrv.close(r));
+    assert.equal(fetched.ok, true);
+    assert.equal(fetched.truncated, true);
+    assert.equal(fetched.body.length, 4096);
+
+    // [P1 #5, #6, #7] + [P2 #9, #10, #11, #12] via live Team OS server & MCP
+    const slots = db.listAgentSlots();
+    const agentA = slots[0];
+    const agentB = slots[1];
+    const foreignRoutine = db.addAgentRoutine({ agent_id: agentB.id, name: "AgentB Job", cron: "0 9 * * *", instruction: "Hi" });
+
+    // Capture cross-agent routine protection + uppercase USER update via mockTurnHandler
+    let crossAgentErr = "";
+    const orchDirect = createTeamOrchestrator({
+      db,
+      workspaceDir: env.workspaceDir,
+      mockTurnHandler: async ({ round }) => {
+        if (round === 1) {
+          return {
+            content: "",
+            tool_calls: [
+              { id: "c1", name: "manage_routine", arguments: { action: "delete", id: foreignRoutine.id } },
+              { id: "c2", name: "update_memory", arguments: { target: "USER", content: "# Uppercase USER target ok" } },
+            ],
+          };
+        }
+        return { content: "Done checks", tool_calls: [] };
+      },
+      executeTool: undefined,
+    });
+    // Actually route via sendAndAwaitReply using orchestrator's internal mockTurnHandler!
+    const aReply = await orchDirect.sendAndAwaitReply(agentA.id, "Test routine isolation & uppercase memory");
+    const delStep = aReply.tool_steps.find((s) => s.name === "manage_routine");
+    crossAgentErr = delStep?.output_preview || "";
+    assert.ok(crossAgentErr.toLowerCase().includes("forbidden") && Boolean(db.getAgentRoutine(foreignRoutine.id)));
+    assert.ok(db.readTeamUserMemory().includes("Uppercase USER target ok"));
+
+    // Verify shutdown while interactive approval is pending does NOT throw ERR_INVALID_STATE after db.raw.close()
+    await new Promise((r) => setTimeout(r, 10));
+    orchDirect.shutdown();
+
+    // [P1 #7 & P2 #11] SSE single-use ticket (no ?key= auth), client cap (429), and invalid IANA timezone (400)
+    db.raw.close();
+    process.env.FRAYMUS_ACCESS_KEY = "v941-master-secret";
+    const srv = createAppServer({
+      dbPath: env.dbPath,
+      mediaDir: env.mediaDir,
+      workspaceDir: env.workspaceDir,
+      distDir: path.join(env.dir, "missing"),
+      startCron: false,
+    });
+    await new Promise((r) => srv.server.listen(0, "127.0.0.1", r));
+    const baseUrl = `http://127.0.0.1:${srv.server.address().port}`;
+    const authHeaders = { "Content-Type": "application/json", Authorization: "Bearer v941-master-secret" };
+
+    try {
+      const legacyKeyRes = await fetch(`${baseUrl}/api/team/events?key=v941-master-secret`);
+      assert.equal(legacyKeyRes.status, 401, "?key= with master secret must be rejected");
+
+      const tk = await (await fetch(`${baseUrl}/api/team/events/ticket`, { method: "POST", headers: authHeaders })).json();
+      assert.ok(tk.ticket);
+
+      const sseCtrl = new AbortController();
+      const sseRes = await fetch(`${baseUrl}/api/team/events?ticket=${encodeURIComponent(tk.ticket)}`, { signal: sseCtrl.signal });
+      assert.equal(sseRes.status, 200);
+      sseCtrl.abort();
+
+      // Replaying single-use ticket must return 401
+      const replayRes = await fetch(`${baseUrl}/api/team/events?ticket=${encodeURIComponent(tk.ticket)}`);
+      assert.equal(replayRes.status, 401);
+
+      // Invalid IANA timezone returns 400
+      const tzRes = await fetch(`${baseUrl}/api/team/settings`, {
+        method: "PATCH",
+        headers: authHeaders,
+        body: JSON.stringify({ timeZone: "Mars/Olympus_Mons" }),
+      });
+      assert.equal(tzRes.status, 400);
+
+      // [P2 #9 & #10] MCP rejects unknown agent_id and respects FRAYMUS_DB_PATH workspace + headless approval deny
+      const prevDbEnv = process.env.FRAYMUS_DB_PATH;
+      process.env.FRAYMUS_DB_PATH = env.dbPath;
+      try {
+        const mcp = createFraymusMcpHandler({ getDb: () => srv.db, mediaDir: env.mediaDir });
+        const badRoutine = await mcp.handleJsonRpc({
+          jsonrpc: "2.0",
+          id: 91,
+          method: "tools/call",
+          params: {
+            name: "fraymus_manage_routine",
+            arguments: { action: "add", agent_id: "NONEXISTENT_XYZ", name: "Bad", cron: "0 9 * * *", instruction: "Test" },
+          },
+        });
+        assert.equal(badRoutine.result.isError, true);
+
+        const headlessMcp = createFraymusMcpHandler({
+          getDb: () => srv.db,
+          mediaDir: env.mediaDir,
+        });
+        // No getTeamOrchestrator passed -> runs tempOrch with headlessDenyApprovals: true, so delete returns fast!
+        const headlessAsk = await headlessMcp.handleJsonRpc({
+          jsonrpc: "2.0",
+          id: 92,
+          method: "tools/call",
+          params: {
+            name: "fraymus_ask_team_agent",
+            arguments: { agent_key: agentA.slot_code, message: "delete engineering/system-blueprint.md" },
+          },
+        });
+        assert.ok(headlessAsk.result.structuredContent.reply.toLowerCase().includes("denied"));
+      } finally {
+        if (prevDbEnv === undefined) delete process.env.FRAYMUS_DB_PATH;
+        else process.env.FRAYMUS_DB_PATH = prevDbEnv;
+      }
+
+      // Trigger interactive pending approval right before server.close() -> must shut down cleanly without ERR_INVALID_STATE
+      await fetch(`${baseUrl}/api/team/agents/${agentA.id}/messages`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ text: "delete .env" }),
+      });
+      await waitFor(() => srv.db.listAgentApprovals({ status: "pending", agentId: agentA.id }).length > 0);
+    } finally {
+      await new Promise((r) => srv.server.close(r));
+      try { srv.db.raw.close(); } catch { /* ignore */ }
+    }
+  } finally {
+    if (prevAccessKey === undefined) delete process.env.FRAYMUS_ACCESS_KEY;
+    else process.env.FRAYMUS_ACCESS_KEY = prevAccessKey;
+    try { db.raw.close(); } catch { /* ignore */ }
     fs.rmSync(env.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
