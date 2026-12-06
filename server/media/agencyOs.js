@@ -198,8 +198,12 @@ export function triagePremiereRevisionCore(
     triaged_at: new Date().toISOString(),
   };
 
-  const history = readSettingList(db, "premiere_revisions_v9");
-  writeSettingList(db, "premiere_revisions_v9", [record, ...history], 50);
+  if (db?.insertPremiereRevisionTable) {
+    db.insertPremiereRevisionTable(record);
+  } else {
+    const history = readSettingList(db, "premiere_revisions_v9");
+    writeSettingList(db, "premiere_revisions_v9", [record, ...history], 50);
+  }
 
   if (db?.createBusEvent) {
     db.createBusEvent({

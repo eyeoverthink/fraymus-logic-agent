@@ -51,8 +51,8 @@ export function buildOwnerPassport(db, origin = "http://127.0.0.1:3002") {
     intake_funnel_url: `${origin}/intake`,
     showcase_url: `${origin}/showcase`,
     license: "Apache-2.0 · 100% Owner-Operated · Zero Cloud Lock-In",
-    version: "9.0.1",
-    edition: "Sovereign Agency OS · v9.0.1",
+    version: "9.1.0",
+    edition: "Sovereign Agency OS · v9.1.0 (Async FFmpeg & Normalized SQLite)",
     studio_count: 41,
   };
 }

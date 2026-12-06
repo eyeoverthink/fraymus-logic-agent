@@ -55,6 +55,7 @@ export * from "./creatorVaultImporter.js";
 export * from "./apexCockpitEngine.js";
 export * from "./whisperTranscriber.js";
 export * from "./agencyOs.js";
+export * from "./asyncFfmpeg.js";
 export * from "./showCartridges.js";
 
 /**

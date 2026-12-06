@@ -7,10 +7,10 @@
 //   - Mixes localized voiceover + sidechain-ducked broadcast music bed (-14.0 LUFS EBU R128) onto any vault MP4
 //   - Bundles all dubbed MP4s + .srt files + translated scripts + Ed25519 manifest into a 1-Click Global Release .zip!
 
-import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { getPreferredVideoEncodeArgs, runFfmpegAsync } from "./asyncFfmpeg.js";
 import {
   buildCircularAlphaPipAssets,
   buildSpeechActivityExpression,
@@ -316,23 +316,18 @@ export async function dubVideoMultiLanguageCore(
   let tempSlatePath = "";
   if (!srcPath) {
     tempSlatePath = path.join(mediaDir, `${runId}_slate.mp4`);
-    execFileSync(
-      "ffmpeg",
+    const slateEnc = await getPreferredVideoEncodeArgs({ preset: "veryfast", crf: 22 });
+    await runFfmpegAsync(
       [
         "-y",
         "-f",
         "lavfi",
         "-i",
         "color=c=#0b1224:s=1280x720:r=30:d=4",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-pix_fmt",
-        "yuv420p",
+        ...slateEnc.args,
         tempSlatePath,
       ],
-      { stdio: "pipe", timeout: 15_000 }
+      { timeoutMs: 15_000, label: "dub-slate" }
     );
     srcPath = tempSlatePath;
   }
@@ -421,8 +416,7 @@ export async function dubVideoMultiLanguageCore(
       let voiceEngine = "offline-dub-tone";
 
       if (offline_only || process.env.NODE_ENV === "test") {
-        execFileSync(
-          "ffmpeg",
+        await runFfmpegAsync(
           [
             "-y",
             "-f",
@@ -435,7 +429,7 @@ export async function dubVideoMultiLanguageCore(
             "128k",
             voPath,
           ],
-          { stdio: "pipe", timeout: 15_000 }
+          { timeoutMs: 15_000, label: `dub-vo-${lang.code}` }
         );
         voDur = 3.2;
         const words = tr.text.split(/\s+/).filter(Boolean);
@@ -592,8 +586,8 @@ export async function dubVideoMultiLanguageCore(
       }
       const vFilter = vFilterParts.join(";");
 
-      execFileSync(
-        "ffmpeg",
+      const dubEnc = await getPreferredVideoEncodeArgs({ preset: "fast", crf: 19 });
+      await runFfmpegAsync(
         [
           ...ffArgs,
           "-filter_complex",
@@ -604,14 +598,7 @@ export async function dubVideoMultiLanguageCore(
           "[aout]",
           "-t",
           targetDur.toFixed(2),
-          "-c:v",
-          "libx264",
-          "-preset",
-          "fast",
-          "-crf",
-          "19",
-          "-pix_fmt",
-          "yuv420p",
+          ...dubEnc.args,
           "-c:a",
           "aac",
           "-b:a",
@@ -620,7 +607,7 @@ export async function dubVideoMultiLanguageCore(
           "+faststart",
           dubMp4Path,
         ],
-        { stdio: "pipe", timeout: 90_000 }
+        { timeoutMs: 90_000, label: `dub-master-${lang.code}` }
       );
 
       if (assPath && fs.existsSync(assPath)) {

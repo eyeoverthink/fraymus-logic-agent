@@ -5,10 +5,10 @@
 //   - Master Finish Grades: Clean Broadcast, De-AI Optical Depth + Theatrical LUT, TV Broadcast FINISH
 //   - Outputs 720p / 1080p @ 30fps, -14 LUFS EBU R128 Master MP4 + TIMELINE_EDL.json + GlyphSmith Ed25519 + Master .zip!
 
-import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { getPreferredVideoEncodeArgs, runFfmpegAsync } from "./asyncFfmpeg.js";
 import { buildCircularAlphaPipAssets, generateTwinNeuralLoopCore, listDigitalTwins } from "./avatarEngine.js";
 import { jamFraymusBand } from "./fraymusBand.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
@@ -164,9 +164,9 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
         ? `,afade=t=in:st=0:d=${fadeSec.toFixed(2)},afade=t=out:st=${Math.max(0, clipDur - fadeSec).toFixed(2)}:d=${fadeSec.toFixed(2)}`
         : "";
 
+    const enc = await getPreferredVideoEncodeArgs({ preset: "veryfast", crf: 20 });
     if (audioPresent) {
-      execFileSync(
-        "ffmpeg",
+      await runFfmpegAsync(
         [
           "-y",
           "-ss", inSec.toFixed(2),
@@ -174,18 +174,15 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
           "-i", srcPath,
           "-vf", `scale=${outW}:${outH}:force_original_aspect_ratio=decrease,pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2:color=#05070e,fps=30,setsar=1${dipVf},format=yuv420p`,
           "-af", `aresample=48000,aformat=channel_layouts=stereo,apad=whole_dur=${clipDur.toFixed(2)},atrim=0:${clipDur.toFixed(2)}${dipAf}`,
-          "-c:v", "libx264",
-          "-preset", "veryfast",
-          "-pix_fmt", "yuv420p",
+          ...enc.args,
           "-c:a", "aac",
           "-b:a", "192k",
           normPath,
         ],
-        { stdio: "pipe", timeout: 60_000, windowsHide: true }
+        { timeoutMs: 60_000, label: "nle-normalize-clip" }
       );
     } else {
-      execFileSync(
-        "ffmpeg",
+      await runFfmpegAsync(
         [
           "-y",
           "-ss", inSec.toFixed(2),
@@ -197,15 +194,13 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
           "-map", "0:v:0",
           "-map", "1:a:0",
           "-vf", `scale=${outW}:${outH}:force_original_aspect_ratio=decrease,pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2:color=#05070e,fps=30,setsar=1${dipVf},format=yuv420p`,
-          "-c:v", "libx264",
-          "-preset", "veryfast",
-          "-pix_fmt", "yuv420p",
+          ...enc.args,
           "-c:a", "aac",
           "-b:a", "192k",
           "-shortest",
           normPath,
         ],
-        { stdio: "pipe", timeout: 60_000, windowsHide: true }
+        { timeoutMs: 60_000, label: "nle-normalize-silent-clip" }
       );
     }
 
@@ -246,18 +241,17 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
       prevA = nextA;
       offset += normPaths[i].dur - fadeSec;
     }
+    const xfadeEnc = await getPreferredVideoEncodeArgs({ preset: "veryfast", crf: 20 });
     args.push(
       "-filter_complex", `${vParts.join(";")};${aParts.join(";")}`,
       "-map", "[vout]",
       "-map", "[aout]",
-      "-c:v", "libx264",
-      "-preset", "veryfast",
-      "-pix_fmt", "yuv420p",
+      ...xfadeEnc.args,
       "-c:a", "aac",
       "-b:a", "192k",
       stitchedPath
     );
-    execFileSync("ffmpeg", args, { stdio: "pipe", timeout: 90_000, windowsHide: true });
+    await runFfmpegAsync(args, { timeoutMs: 90_000, label: "nle-xfade-stitch" });
   } else {
     const listPath = path.join(mediaDir, `${renderId}_concat.txt`);
     fs.writeFileSync(
@@ -265,10 +259,9 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
       normPaths.map((n) => `file '${path.resolve(n.path).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"),
       "utf8"
     );
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       ["-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", stitchedPath],
-      { stdio: "pipe", timeout: 60_000, windowsHide: true }
+      { timeoutMs: 60_000, label: "nle-concat-copy" }
     );
     try { fs.unlinkSync(listPath); } catch { /* ignore */ }
   }
@@ -282,10 +275,9 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
 
   // 3. Extract V1 Audio + Optional A2 Sidechain Music Bed -> -14 LUFS Master Audio
   const v1AudioPath = path.join(mediaDir, `${renderId}_v1_audio.wav`);
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     ["-y", "-i", stitchedPath, "-vn", "-ac", "2", "-ar", "48000", v1AudioPath],
-    { stdio: "pipe", timeout: 30_000, windowsHide: true }
+    { timeoutMs: 30_000, label: "nle-extract-audio" }
   );
 
   const masterAudioPath = path.join(mediaDir, `${renderId}_master_14lufs.mp3`);
@@ -303,8 +295,7 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
       musicTrackPath = jam.wav_path;
     }
     // Deadlock-free sidechaincompress: pass v1AudioPath as TWO separate -i inputs!
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       [
         "-y",
         "-i", v1AudioPath,
@@ -321,13 +312,12 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
         "-b:a", "192k",
         masterAudioPath,
       ],
-      { stdio: "pipe", timeout: 45_000, windowsHide: true }
+      { timeoutMs: 45_000, label: "nle-sidechain-master" }
     );
   } else {
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       ["-y", "-i", v1AudioPath, "-af", "loudnorm=I=-14:TP=-1.5:LRA=9", "-c:a", "libmp3lame", "-b:a", "192k", masterAudioPath],
-      { stdio: "pipe", timeout: 30_000, windowsHide: true }
+      { timeoutMs: 30_000, label: "nle-loudnorm-master" }
     );
   }
   try { fs.unlinkSync(v1AudioPath); } catch { /* ignore */ }
@@ -372,8 +362,8 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
     const tLoops = Math.min(25, Math.ceil(totalDur / tDur));
     const px = outW - pipSize - 28;
     const py = outH - pipSize - 28;
-    execFileSync(
-      "ffmpeg",
+    const finalEnc = await getPreferredVideoEncodeArgs({ preset: "fast", crf: 19 });
+    await runFfmpegAsync(
       [
         "-y",
         "-i", stitchedPath,
@@ -391,23 +381,21 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
         "-map", "[vout]",
         "-map", "4:a",
         "-t", totalDur.toFixed(2),
-        "-c:v", "libx264",
-        "-preset", "fast",
-        "-pix_fmt", "yuv420p",
+        ...finalEnc.args,
         "-c:a", "aac",
         "-b:a", "192k",
         "-movflags", "+faststart",
         masterVideoPath,
       ],
-      { stdio: "pipe", timeout: 90_000, windowsHide: true }
+      { timeoutMs: 90_000, label: "nle-pip-master" }
     );
     usedTwinPip = true;
   } else {
+    const finalEnc = finish.vf ? await getPreferredVideoEncodeArgs({ preset: "fast", crf: 19 }) : null;
     const vArgs = finish.vf
-      ? ["-vf", `${finish.vf},format=yuv420p`, "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p"]
+      ? ["-vf", `${finish.vf},format=yuv420p`, ...finalEnc.args]
       : ["-c:v", "copy"];
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       [
         "-y",
         "-i", stitchedPath,
@@ -421,7 +409,7 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
         "-movflags", "+faststart",
         masterVideoPath,
       ],
-      { stdio: "pipe", timeout: 90_000, windowsHide: true }
+      { timeoutMs: 90_000, label: "nle-final-mux" }
     );
   }
   try { fs.unlinkSync(stitchedPath); } catch { /* ignore */ }

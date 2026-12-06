@@ -238,11 +238,11 @@ export async function runAutonomousFilmAgentCore(
       // Offline test fallback MP4 so Stage 5 Social Multi-Pack always executes end-to-end
       const fbFile = `${runId}_3d_fallback.mp4`;
       const fbPath = path.join(mediaDir, fbFile);
-      const { execFileSync } = await import("node:child_process");
-      execFileSync(
-        "ffmpeg",
-        ["-y", "-f", "lavfi", "-i", "color=c=#0f172a:s=1280x720:r=24:d=2.5", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", fbPath],
-        { stdio: "pipe", timeout: 25_000 }
+      const { getPreferredVideoEncodeArgs, runFfmpegAsync } = await import("./asyncFfmpeg.js");
+      const fbEnc = await getPreferredVideoEncodeArgs({ preset: "ultrafast", crf: 23 });
+      await runFfmpegAsync(
+        ["-y", "-f", "lavfi", "-i", "color=c=#0f172a:s=1280x720:r=24:d=2.5", ...fbEnc.args, fbPath],
+        { timeoutMs: 25_000, label: "autonomous-3d-fallback" }
       );
       masterVideoUrl = `/api/media-files/${fbFile}`;
     }

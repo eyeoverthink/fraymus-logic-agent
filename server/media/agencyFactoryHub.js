@@ -451,13 +451,35 @@ function executeBuiltinTool(tool, input = {}) {
     return { changed: redacted !== text, redacted_text: redacted };
   }
   if (tool === "verify_ed25519" || tool === "verify_receipt") {
-    const digest = crypto.createHash("sha256").update(JSON.stringify(args)).digest("hex");
-    return { verified_digest: digest, license_id: manifest.license_id, fx_id: manifest.fx_id || "" };
+    const payloadStr = typeof args.payload === "string" ? args.payload : JSON.stringify(args);
+    const digest = crypto.createHash("sha256").update(payloadStr, "utf8").digest("hex");
+    let signature_valid = null;
+    if (typeof args.signature_hex === "string" && args.signature_hex.trim()) {
+      const pubHex = String(args.public_key_hex || manifest.public_key_hex || "").trim();
+      if (pubHex && /^[0-9a-f]{64}$/i.test(pubHex)) {
+        try {
+          const spki = Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(pubHex, "hex")]);
+          const pubKey = crypto.createPublicKey({ key: spki, format: "der", type: "spki" });
+          signature_valid = crypto.verify(null, Buffer.from(payloadStr, "utf8"), pubKey, Buffer.from(args.signature_hex.trim(), "hex"));
+        } catch {
+          signature_valid = false;
+        }
+      } else {
+        signature_valid = false;
+      }
+    }
+    return {
+      verified_digest: digest,
+      signature_valid,
+      mode: signature_valid === null ? "sha256_digest_only" : "ed25519_verified",
+      license_id: manifest.license_id,
+      fx_id: manifest.fx_id || "",
+    };
   }
   throw new Error(\`No handler bound for allowed tool "\${tool}"\`);
 }
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", "http://127.0.0.1");
     if (!isAuthorized(req)) return json(res, 401, { error: "Unauthorized" });
@@ -521,6 +543,14 @@ http.createServer(async (req, res) => {
     return json(res, status, { error: err?.message || "Internal workspace error" });
   }
 }).listen(Number(process.env.PORT || 8080), "127.0.0.1", () => console.log("OwnStack Workspace live"));
+
+function shutdownWorkspace() {
+  try { server.close(); } catch { /* ignore */ }
+  try { db.close(); } catch { /* ignore */ }
+  process.exit(0);
+}
+process.on("SIGTERM", shutdownWorkspace);
+process.on("SIGINT", shutdownWorkspace);
 `;
 
   const envExample = `PORT=8080\nAGENT_ACCESS_KEY=\nLLM_PROVIDER=local\nOLLAMA_HOST=http://127.0.0.1:11434\nOPENAI_API_KEY=\n`;
@@ -554,7 +584,7 @@ http.createServer(async (req, res) => {
     { name: "index.js", data: runtimeJs },
     { name: ".env.example", data: envExample },
     { name: "README.md", data: readmeMd },
-    { name: "ecs/app.manifest.json", data: JSON.stringify({ ...ecsManifest, fx_id: glyph.fx_id }, null, 2) },
+    { name: "ecs/app.manifest.json", data: JSON.stringify({ ...ecsManifest, fx_id: glyph.fx_id, public_key_hex: glyph.public_key_hex || "" }, null, 2) },
     ...agents.map((a) => ({ name: `agents/${a.id}.md`, data: a.manifest_md })),
   ]);
   fs.writeFileSync(path.join(mediaDir, zipFile), zipBuf);

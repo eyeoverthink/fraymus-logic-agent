@@ -17,6 +17,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { getPreferredVideoEncodeArgs, runFfmpegAsync } from "./asyncFfmpeg.js";
 import { saveDigitalTwin } from "./avatarEngine.js";
 import { generateStencilMerchPackCore, renderRetroRecipeVideoCore } from "./creativeForgeExpansion.js";
 import { dubVideoMultiLanguageCore } from "./globalDubbingStudio.js";
@@ -243,7 +244,7 @@ function synthesizeDryRunCreatorVideo(outPath, title = "Eyeoverthink Dry-Run Cli
   );
 }
 
-export function ingestCreatorVideoCore(
+export async function ingestCreatorVideoCore(
   db,
   mediaDir,
   {
@@ -343,23 +344,21 @@ export function ingestCreatorVideoCore(
       throw err;
     }
 
-    // Normalize cleanly to H.264/AAC MP4 (and enforce clipCapSec if fallback downloaded full video)
+    // Normalize cleanly to H.264/AAC MP4 (non-blocking async FFmpeg pool + NVENC/libx264)
     const trimArgs = clipCapSec > 0 ? ["-t", String(clipCapSec)] : [];
-    execFileSync(
-      "ffmpeg",
+    const normEnc = await getPreferredVideoEncodeArgs({ preset: "veryfast", crf: 20 });
+    await runFfmpegAsync(
       [
         "-y",
         "-i", downloaded,
         ...trimArgs,
-        "-c:v", "libx264",
-        "-preset", "veryfast",
-        "-pix_fmt", "yuv420p",
+        ...normEnc.args,
         "-c:a", "aac",
         "-b:a", "192k",
         "-movflags", "+faststart",
         mp4Path,
       ],
-      { stdio: "pipe", timeout: 120_000, windowsHide: true }
+      { timeoutMs: 120_000, label: `creator-ingest-${vid}` }
     );
     for (const p of fs.readdirSync(mediaDir).filter((f) => f.startsWith(`yt_${vid}_dl.`))) {
       try { fs.unlinkSync(path.join(mediaDir, p)); } catch { /* ignore */ }
@@ -382,11 +381,10 @@ export function ingestCreatorVideoCore(
     // ignore
   }
 
-  // Derivative 1: Clean <=12s Spoken/Vocal Reference Audio (.mp3 + .wav)
+  // Derivative 1: Clean <=12s Spoken/Vocal Reference Audio (.mp3 + .wav) via non-blocking async FFmpeg
   const audioStart = Math.min(Math.max(0, durationSec * 0.2), Math.max(0, durationSec - 12));
   const audioDur = Math.min(12, Math.max(3, durationSec - audioStart));
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-ss", audioStart.toFixed(2),
@@ -398,10 +396,9 @@ export function ingestCreatorVideoCore(
       "-b:a", "192k",
       voiceMp3Path,
     ],
-    { stdio: "pipe", timeout: 30_000, windowsHide: true }
+    { timeoutMs: 30_000, label: `creator-voice-mp3-${vid}` }
   );
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-ss", audioStart.toFixed(2),
@@ -412,13 +409,12 @@ export function ingestCreatorVideoCore(
       "-ac", "2",
       voiceWavPath,
     ],
-    { stdio: "pipe", timeout: 30_000, windowsHide: true }
+    { timeoutMs: 30_000, label: `creator-voice-wav-${vid}` }
   );
 
   // Derivative 2: Crisp Mid-Video Hero Frame / Portrait PNG
   const frameAt = Math.min(Math.max(1, durationSec * 0.35), Math.max(0.5, durationSec - 0.5));
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-ss", frameAt.toFixed(2),
@@ -427,7 +423,7 @@ export function ingestCreatorVideoCore(
       "-q:v", "2",
       framePath,
     ],
-    { stdio: "pipe", timeout: 20_000, windowsHide: true }
+    { timeoutMs: 20_000, label: `creator-frame-${vid}` }
   );
 
   const glyph = stampProvenanceGlyph(db, {
@@ -466,11 +462,11 @@ export function ingestCreatorVideoCore(
   return { imported: item, imports: [item, ...existing] };
 }
 
-export function ingestStarterPackCore(db, mediaDir, { dry_run = false } = {}) {
+export async function ingestStarterPackCore(db, mediaDir, { dry_run = false } = {}) {
   const starter = EYEOVERTHINK_CHANNEL.videos.filter((v) => v.starter_pack);
   const results = [];
   for (const v of starter) {
-    const r = ingestCreatorVideoCore(db, mediaDir, {
+    const r = await ingestCreatorVideoCore(db, mediaDir, {
       video_id: v.video_id,
       title: v.title,
       category: v.category,

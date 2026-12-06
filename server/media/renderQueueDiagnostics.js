@@ -119,6 +119,14 @@ export const GUIDED_STARTERS = [
 ];
 
 export function listRenderQueueJobs(db) {
+  if (db?.listRenderQueueJobsTable) {
+    let rows = db.listRenderQueueJobsTable();
+    if (rows.length === 0 && db.migrateLegacyStudioBlobs) {
+      db.migrateLegacyStudioBlobs();
+      rows = db.listRenderQueueJobsTable();
+    }
+    return rows;
+  }
   const settings = db?.getSettings?.() || {};
   const raw = settings.render_queue_jobs_v66;
   if (!raw) return [];
@@ -132,8 +140,13 @@ export function listRenderQueueJobs(db) {
 }
 
 function saveRenderQueueJobs(db, jobs) {
+  const sliced = (Array.isArray(jobs) ? jobs : []).slice(0, 100);
+  if (db?.replaceRenderQueueJobsTable) {
+    db.replaceRenderQueueJobsTable(sliced);
+    return;
+  }
   if (db?.setSettings) {
-    db.setSettings({ render_queue_jobs_v66: JSON.stringify(jobs.slice(0, 40)) });
+    db.setSettings({ render_queue_jobs_v66: JSON.stringify(sliced.slice(0, 40)) });
   }
 }
 

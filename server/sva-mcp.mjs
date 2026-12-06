@@ -536,7 +536,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.0.1",
+        version: "9.1.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -663,7 +663,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.0.1" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.1.0" },
         },
       };
     }
@@ -717,19 +717,23 @@ if (isMain) {
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
   let lineQueue = Promise.resolve();
   rl.on("line", (line) => {
-    lineQueue = lineQueue.then(async () => {
-      const trimmed = line.trim();
-      if (!trimmed) return;
-      let req;
-      try {
-        req = JSON.parse(trimmed);
-      } catch {
-        return;
-      }
-      const reply = await mcp.handleJsonRpc(req);
-      if (reply) {
-        process.stdout.write(`${JSON.stringify(reply)}\n`);
-      }
-    });
+    lineQueue = lineQueue
+      .then(async () => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        let req;
+        try {
+          req = JSON.parse(trimmed);
+        } catch {
+          return;
+        }
+        const reply = await mcp.handleJsonRpc(req);
+        if (reply) {
+          process.stdout.write(`${JSON.stringify(reply)}\n`);
+        }
+      })
+      .catch((err) => {
+        process.stderr.write(`[fraymus-mcp] unhandled line error: ${err?.message || err}\n`);
+      });
   });
 }

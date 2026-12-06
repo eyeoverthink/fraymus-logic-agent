@@ -260,6 +260,49 @@ export function createDatabase(dbPath) {
 
     CREATE INDEX IF NOT EXISTS idx_studio_projects_updated
       ON studio_projects (updated_date DESC);
+
+    -- FRAYMUS v9.1.0: Normalized indexed tables replacing high-churn app_settings JSON blobs
+    CREATE TABLE IF NOT EXISTS premiere_portals (
+      id TEXT PRIMARY KEY,
+      slug TEXT UNIQUE NOT NULL,
+      title TEXT DEFAULT '',
+      client_name TEXT DEFAULT '',
+      client_status TEXT DEFAULT 'awaiting_client_signoff',
+      engagement_id TEXT DEFAULT '',
+      published_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_premiere_portals_published
+      ON premiere_portals (published_at DESC);
+
+    CREATE TABLE IF NOT EXISTS render_queue_jobs (
+      id TEXT PRIMARY KEY,
+      title TEXT DEFAULT '',
+      job_type TEXT DEFAULT '',
+      status TEXT NOT NULL,
+      priority INTEGER DEFAULT 2,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_render_queue_status_prio
+      ON render_queue_jobs (status, priority ASC, created_at ASC);
+
+    CREATE TABLE IF NOT EXISTS premiere_revisions (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL,
+      verdict TEXT NOT NULL,
+      reviewer_name TEXT DEFAULT '',
+      synced_engagement_id TEXT DEFAULT '',
+      triaged_at TEXT NOT NULL,
+      payload_json TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_premiere_revisions_slug
+      ON premiere_revisions (slug, triaged_at DESC);
   `);
 
   // Safe migrations for existing SQLite databases created prior to SVA-Gate integration
@@ -1114,6 +1157,224 @@ export function createDatabase(dbPath) {
       return repo.getSettings();
     },
 
+    // --------------------------------------------------------- Normalized v9.1.0 Studio Tables
+    listPremierePortalsTable({ limit = 200 } = {}) {
+      const rows = db
+        .prepare("SELECT payload_json FROM premiere_portals ORDER BY published_at DESC LIMIT ?")
+        .all(limit);
+      return rows
+        .map((r) => {
+          try {
+            return JSON.parse(r.payload_json);
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
+    },
+
+    getPremierePortalTable(idOrSlug) {
+      const clean = String(idOrSlug || "").trim();
+      if (!clean) return null;
+      const row = db
+        .prepare("SELECT payload_json FROM premiere_portals WHERE slug = ? OR id = ? LIMIT 1")
+        .get(clean, clean);
+      if (!row) return null;
+      try {
+        return JSON.parse(row.payload_json);
+      } catch {
+        return null;
+      }
+    },
+
+    upsertPremierePortalTable(portal) {
+      if (!portal || !portal.slug) return portal;
+      const id = String(portal.id || newId("prem"));
+      const ts = nowIso();
+      const publishedAt = String(portal.published_at || ts);
+      const normalized = { ...portal, id, published_at: publishedAt };
+      db.prepare(`
+        INSERT INTO premiere_portals (id, slug, title, client_name, client_status, engagement_id, published_at, payload_json, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(slug) DO UPDATE SET
+          title = excluded.title,
+          client_name = excluded.client_name,
+          client_status = excluded.client_status,
+          engagement_id = excluded.engagement_id,
+          published_at = excluded.published_at,
+          payload_json = excluded.payload_json,
+          updated_at = excluded.updated_at
+      `).run(
+        id,
+        String(portal.slug),
+        String(portal.title || ""),
+        String(portal.client_name || ""),
+        String(portal.client_status || "awaiting_client_signoff"),
+        String(portal.engagement_id || ""),
+        publishedAt,
+        JSON.stringify(normalized),
+        ts
+      );
+      return normalized;
+    },
+
+    deletePremierePortalTable(idOrSlug) {
+      const clean = String(idOrSlug || "").trim();
+      const info = db.prepare("DELETE FROM premiere_portals WHERE slug = ? OR id = ?").run(clean, clean);
+      return Number(info.changes || 0) > 0;
+    },
+
+    listRenderQueueJobsTable({ limit = 200 } = {}) {
+      const rows = db
+        .prepare("SELECT payload_json FROM render_queue_jobs ORDER BY rowid ASC LIMIT ?")
+        .all(limit);
+      return rows
+        .map((r) => {
+          try {
+            return JSON.parse(r.payload_json);
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
+    },
+
+    upsertRenderQueueJobTable(job) {
+      if (!job || !job.id) return job;
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO render_queue_jobs (id, title, job_type, status, priority, created_at, updated_at, payload_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          title = excluded.title,
+          job_type = excluded.job_type,
+          status = excluded.status,
+          priority = excluded.priority,
+          updated_at = excluded.updated_at,
+          payload_json = excluded.payload_json
+      `).run(
+        String(job.id),
+        String(job.title || ""),
+        String(job.job_type || ""),
+        String(job.status || "queued"),
+        Number(job.priority ?? 2),
+        String(job.created_at || ts),
+        String(job.updated_at || ts),
+        JSON.stringify(job)
+      );
+      return job;
+    },
+
+    replaceRenderQueueJobsTable(jobs = []) {
+      const list = Array.isArray(jobs) ? jobs.slice(0, 200) : [];
+      repo.withTransaction(() => {
+        db.prepare("DELETE FROM render_queue_jobs").run();
+        for (const job of list) {
+          if (job && job.id) repo.upsertRenderQueueJobTable(job);
+        }
+      });
+      return list;
+    },
+
+    listPremiereRevisionsTable({ slug, limit = 100 } = {}) {
+      const rows = slug
+        ? db
+            .prepare("SELECT payload_json FROM premiere_revisions WHERE slug = ? ORDER BY triaged_at DESC LIMIT ?")
+            .all(String(slug), limit)
+        : db
+            .prepare("SELECT payload_json FROM premiere_revisions ORDER BY triaged_at DESC LIMIT ?")
+            .all(limit);
+      return rows
+        .map((r) => {
+          try {
+            return JSON.parse(r.payload_json);
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
+    },
+
+    insertPremiereRevisionTable(rev) {
+      if (!rev) return rev;
+      const id = String(rev.id || newId("rev"));
+      const ts = String(rev.triaged_at || nowIso());
+      const normalized = { ...rev, id, triaged_at: ts };
+      db.prepare(`
+        INSERT OR REPLACE INTO premiere_revisions (id, slug, verdict, reviewer_name, synced_engagement_id, triaged_at, payload_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        String(rev.slug || ""),
+        String(rev.verdict || "revision_requested"),
+        String(rev.reviewer_name || ""),
+        String(rev.synced_engagement_id || ""),
+        ts,
+        JSON.stringify(normalized)
+      );
+      return normalized;
+    },
+
+    migrateLegacyStudioBlobs() {
+      const parseBlob = (raw) => {
+        if (!raw) return [];
+        if (Array.isArray(raw)) return raw;
+        if (typeof raw === "string") {
+          try {
+            const p = JSON.parse(raw);
+            return Array.isArray(p) ? p : [];
+          } catch {
+            return [];
+          }
+        }
+        return [];
+      };
+      const migrated = { premiere_portals: 0, render_queue_jobs: 0, premiere_revisions: 0 };
+      const premCount = db.prepare("SELECT COUNT(*) as c FROM premiere_portals").get().c;
+      if (premCount === 0) {
+        const legacy = parseBlob(repo.getSetting("premiere_portals_json", null));
+        if (legacy.length > 0) {
+          repo.withTransaction(() => {
+            for (const p of legacy) {
+              if (p && p.slug) {
+                repo.upsertPremierePortalTable(p);
+                migrated.premiere_portals += 1;
+              }
+            }
+          });
+        }
+      }
+      const rqCount = db.prepare("SELECT COUNT(*) as c FROM render_queue_jobs").get().c;
+      if (rqCount === 0) {
+        const legacy = parseBlob(repo.getSetting("render_queue_jobs_v66", null));
+        if (legacy.length > 0) {
+          repo.withTransaction(() => {
+            for (const j of legacy) {
+              if (j && j.id) {
+                repo.upsertRenderQueueJobTable(j);
+                migrated.render_queue_jobs += 1;
+              }
+            }
+          });
+        }
+      }
+      const revCount = db.prepare("SELECT COUNT(*) as c FROM premiere_revisions").get().c;
+      if (revCount === 0) {
+        const legacy = parseBlob(repo.getSetting("premiere_revisions_v9", null));
+        if (legacy.length > 0) {
+          repo.withTransaction(() => {
+            for (const r of legacy) {
+              if (r && r.slug) {
+                repo.insertPremiereRevisionTable(r);
+                migrated.premiere_revisions += 1;
+              }
+            }
+          });
+        }
+      }
+      return migrated;
+    },
+
     // --------------------------------------------------------- Seed & Export
     seedWorkspaceIfEmpty() {
       let seeded = false;
@@ -1310,7 +1571,7 @@ export function createDatabase(dbPath) {
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "9.0.1",
+        version: "9.1.0",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),
@@ -1327,6 +1588,13 @@ export function createDatabase(dbPath) {
       };
     },
   };
+
+  // Idempotent one-time migration of legacy app_settings JSON blobs into normalized v9.1.0 SQLite tables
+  try {
+    repo.migrateLegacyStudioBlobs();
+  } catch {
+    /* ignore migration errors on fresh/ephemeral DBs */
+  }
 
   return repo;
 }

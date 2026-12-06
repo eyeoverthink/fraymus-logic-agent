@@ -115,10 +115,19 @@ export function isPrivateOrReservedIp(ip) {
       const embeddedV4 = (((h[6] << 16) >>> 0) | h[7]) >>> 0;
       return isPrivateOrReservedIpv4Int(embeddedV4);
     }
+    // Deprecated IPv4-compatible ::0.0.0.0/96 (e.g. ::169.254.169.254, ::127.0.0.1)
+    if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
+      const embeddedV4 = (((h[6] << 16) >>> 0) | h[7]) >>> 0;
+      return isPrivateOrReservedIpv4Int(embeddedV4);
+    }
     // IPv4-translated ::ffff:0:0:0/96
     if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0xffff && h[5] === 0) {
       const embeddedV4 = (((h[6] << 16) >>> 0) | h[7]) >>> 0;
       return isPrivateOrReservedIpv4Int(embeddedV4);
+    }
+    // Deprecated 6to4 prefix 2002::/16 (embeds arbitrary IPv4 in h[1..2], e.g. 2002:a9fe:a9fe::1)
+    if (h[0] === 0x2002) {
+      return true;
     }
     // RFC 6052 NAT64 well-known 64:ff9b::/96 (blocks NAT64-wrapped private IPv4 targets)
     if (h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) {
@@ -209,15 +218,17 @@ export async function postSafePinnedJsonWebhook(
   }
 
   const u = new URL(ssrf.url);
-  const pinnedIp = ssrf.pinned_ip;
-  const family = net.isIP(pinnedIp) || 4;
+  const bareHost = u.hostname.replace(/^\[|\]$/g, "");
+  const verifiedIps = Array.isArray(ssrf.resolved_ips) && ssrf.resolved_ips.length ? ssrf.resolved_ips : [ssrf.pinned_ip];
+  const verifiedEntries = verifiedIps.map((addr) => ({ address: addr, family: net.isIP(addr) || 4 }));
+  const pinnedEntry = verifiedEntries[0];
   const transport = u.protocol === "https:" ? https : http;
   const payload = String(body || "");
 
   return new Promise((resolve, reject) => {
     const req = transport.request(
       {
-        hostname: u.hostname,
+        hostname: bareHost,
         port: u.port || (u.protocol === "https:" ? 443 : 80),
         path: `${u.pathname}${u.search}`,
         method: "POST",
@@ -225,9 +236,16 @@ export async function postSafePinnedJsonWebhook(
           ...headers,
           "Content-Length": Buffer.byteLength(payload, "utf8"),
         },
-        // Pin DNS resolution to the pre-verified IP to eliminate TOCTOU DNS-rebinding windows
-        lookup: (_hostname, _opts, cb) => cb(null, pinnedIp, family),
-        servername: net.isIP(u.hostname) ? undefined : u.hostname,
+        // Pin DNS resolution strictly to pre-verified safe IPs (dual-stack Happy Eyeballs + Node 20/22+ `{ all: true }`!)
+        lookup: (_hostname, opts, cb) => {
+          const callback = typeof opts === "function" ? opts : cb;
+          if (opts && typeof opts === "object" && opts.all) {
+            callback(null, verifiedEntries);
+            return;
+          }
+          callback(null, pinnedEntry.address, pinnedEntry.family);
+        },
+        servername: net.isIP(bareHost) ? undefined : bareHost,
         timeout: timeoutMs,
       },
       (res) => {

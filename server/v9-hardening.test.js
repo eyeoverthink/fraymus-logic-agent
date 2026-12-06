@@ -245,9 +245,16 @@ test("v9 Hardening [S2 + R3-#2]: OwnStack Cold-Boot (No JS Injection/CWD ENOENT)
     });
     assert.equal(bigRes.status, 413);
   } finally {
-    try { childProc?.kill("SIGTERM"); } catch { /* ignore */ }
+    if (childProc && childProc.exitCode === null) {
+      const waitExit = new Promise((resolve) => {
+        childProc.once("exit", resolve);
+        setTimeout(resolve, 1500);
+      });
+      try { childProc.kill("SIGTERM"); } catch { /* ignore */ }
+      await waitExit;
+    }
     try { db.raw.close(); } catch { /* ignore */ }
-    fs.rmSync(env.dir, { recursive: true, force: true });
+    fs.rmSync(env.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 80 });
   }
 });
 
@@ -417,7 +424,7 @@ test("v9 MCP & A2A [R3-#1, #4, #6]: Schema Validation (-32602 / isError), Exact 
   assert.equal(stdioOut[0], "{");
   const lines = stdioOut.trim().split(/\r?\n/).map((l) => JSON.parse(l));
   assert.equal(lines[0].result.protocolVersion, "2025-11-25");
-  assert.equal(lines[0].result.serverInfo.version, "9.0.1");
+  assert.equal(lines[0].result.serverInfo.version, "9.1.0");
   assert.equal(lines[1].result.tools.length, 16);
   assert.equal(lines[2].result.structuredContent.sealed_count, 1);
   assert.equal(lines[3].error.code, -32602);

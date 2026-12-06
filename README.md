@@ -1,17 +1,17 @@
-# FRAYMUS Logic Agent (`v9.0.1` — Sovereign Agency OS · Hardened Studio & 16-Tool MCP/A2A)
+# FRAYMUS Logic Agent (`v9.1.0` — Sovereign Agency OS · Async FFmpeg Pool, Normalized SQLite & 16-Tool MCP/A2A)
 
-[![Release: v9.0.1](https://img.shields.io/badge/release-v9.0.1%20Hardened-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v9.1.0](https://img.shields.io/badge/release-v9.1.0%20Async%20Engine-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: RTX ComfyUI · Blender 5.3 · Whisper · Ollama · FFmpeg](https://img.shields.io/badge/local%20stack-RTX%20ComfyUI%20%C2%B7%20Blender%205.3%20%C2%B7%20Whisper%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#3-system-architecture)
-[![Yin/Yang Audit Loop](https://img.shields.io/badge/Yin%2FYang%20Protocol-Round%204%20Open-ef4444.svg)](YIN_YANG_PROTOCOL.md)
+[![Yin/Yang Audit Loop](https://img.shields.io/badge/Yin%2FYang%20Protocol-Round%206%20Open-ef4444.svg)](YIN_YANG_PROTOCOL.md)
 [![Visual Proofs: 89 Live Verified](https://img.shields.io/badge/live%20proofs-89%20screenshots-f59e0b.svg)](#5-flagship-live-visual-proofs)
 
-> **What's New in `v9.0.1` (Round 3 Yin/Yang Security & Interop Closure atop `v9.0.0`):**
-> - **P0 Allowlist & OwnStack Closures (`server/index.js`, `agencyFactoryHub.js`):** Replaced `JSON.stringify(p).includes(needle)` on `/api/media-files/*` with exact publisher-owned basename extraction (`collectPublicMediaBasenames`), and eliminated cold-boot JS injection, CWD `ENOENT`, unbounded JSON OOM, and hollow tool echoes in exported OwnStack `.zip` workspaces.
-> - **Canonical 8-Hextet IPv6 / NAT64 + Pinned-IP SSRF (`webhookSecurity.js`):** Expanded all IPv6 inputs into 8 canonical hextets (blocking NAT64 `64:ff9b::/96`, `64:ff9b:1::/48`, and expanded `0:0:0:0:0:ffff:...`) and pinned resolved IPs directly on outbound sockets (`postSafePinnedJsonWebhook`).
-> - **MCP Schema Validation, Agent Execution & Interop (`sva-mcp.mjs`, `engine.js`, `agencyOs.js`):** Strict `inputSchema` (`-32602`) + MCP `isError: true`, active Stage 2.5 Specialist Counsel + 0-LLM `fast_path_crystallized` short-circuit, live NLE `handoffAsset` wiring in all 3 target panels, exact engagement triage binding, SQLite-persisted A2A tasks, OTIO trim offset preservation, and FCPXML 1.10 `<media-rep>` + audio lane export.
+> **What's New in `v9.1.0` (Async FFmpeg Pool, Normalized SQLite Tables, Dual-Mode Premiere Tokens & Round 5 Closures):**
+> - **Non-Blocking Async FFmpeg Worker Pool (`server/media/asyncFfmpeg.js`):** Bounded semaphore (`concurrency = 2`), startup-probed `h264_nvenc` with transparent CPU `libx264` fallback, and active child process cleanup on server shutdown — migrated across the 5 heaviest render hotspots (`nleTimelineStitcher`, `viralClipExtractor`, `globalDubbingStudio`, `autonomousFilmAgent`, `creatorVaultImporter`).
+> - **3 Normalized Indexed SQLite Tables (`server/db.js`):** Migrated `premiere_portals`, `render_queue_jobs`, and `premiere_revisions` out of `app_settings` JSON blobs with an idempotent zero-data-loss legacy migrator + dual-mode HMAC `?token=` Premiere client sign-off capability.
+> - **Round 5 Security & Cross-OS CI Closures:** Fixed Node 22+ `lookup({ all: true })` dual-stack IP pinning + IPv6 bracket TLS SNI + `6to4`/`::/96` SSRF in `webhookSecurity.js`, enforced `100%` LOO verification + `SVA-JEV/1` & `factualDrift` parity on Stage-0 `fast_path_crystallized`, wired real Ed25519 `crypto.verify()` + graceful `SIGTERM` shutdown in OwnStack, hardened `addPublicBasename` against external URLs, added `lineQueue.catch()` in `sva-mcp.mjs`, and enabled `[ubuntu-latest, windows-latest]` CI matrix (`27/27` tests).
 
 **FRAYMUS** is a local-first, single-operator sovereign AI workstation, logic-chain execution engine, multi-studio media/3D/merch production factory, cryptographic governance lab, and client-delivery portal built on **zero-framework Node.js 22.5+ (`node:http`, `node:sqlite`, `node:crypto`)** and **React 19 + Vite 6**.
 
@@ -21,20 +21,18 @@ It is designed so one creator or independent studio can ideate, reason, audit, s
 
 ---
 
-## Verified Repository Snapshot (`v8.3.1`)
+## Verified Repository Snapshot (`v9.1.0`)
 
 | Metric | Verified Ground Truth | Source Location |
 | :--- | :--- | :--- |
-| **Version / License** | `8.3.1` · `Apache-2.0` · ESM (`"type": "module"`) | [`package.json`](package.json) |
-| **Source Code Footprint** | **195 source files** · **~72,178 LOC** (`66` server files / `39,213` LOC; `129` frontend files / `32,965` LOC) | [`server/`](server/) · [`src/`](src/) |
-| **HTTP / SSE API Surface** | **254 route handlers** in zero-framework `node:http` router (`2,656` LOC) | [`server/index.js`](server/index.js) |
-| **Database Engine** | **13 SQLite WAL tables** via built-in `node:sqlite` (`DatabaseSync`, `1,198` LOC) | [`server/db.js`](server/db.js) |
-| **Backend Media & AI Engines** | **50 runtime engines** (`49` `.js` modules + `1` `whisper_runner.py` FFmpeg-PCM STT runner) | [`server/media/`](server/media/) |
-| **Frontend SPA Surface** | **11 top-level routes** + **39 modular media panels** powering **41 Media Studio tabs** across **5 Garage Bays** | [`src/routes/`](src/routes/) · [`src/components/media/`](src/components/media/) |
-| **Public Zero-Login Portals** | **4 public portals** (`/showcase`, `/premiere/:slug`, `/intake`, `/phone-cam`) + **2 Open Agentic Web endpoints** | [`server/media/apexCockpitEngine.js`](server/media/apexCockpitEngine.js) · [`server/media/premierePortal.js`](server/media/premierePortal.js) |
-| **Standalone Stdio MCP Server** | **6 SVA v2.1 security & epistemic tools** (JSON-RPC 2.0 over stdio, zero extra deps) | [`server/sva-mcp.mjs`](server/sva-mcp.mjs) |
-| **Seeded Agent Fleet** | **29 specialist agents** (`24` Chandra domain roles + `MD-01..MD-05` Media Studio directors) | [`server/db.js`](server/db.js) |
-| **Automated Test Suite** | **20 offline deterministic tests** across **4 test files** (`e2e.test.js`, `engine.test.js`, `media.test.js`, `security_phase0.test.js`) | `npm test` |
+| **Version / License** | `9.1.0` · `Apache-2.0` · ESM (`"type": "module"`) | [`package.json`](package.json) |
+| **Database Engine** | **16 SQLite WAL tables** (`13` core + `premiere_portals`, `render_queue_jobs`, `premiere_revisions`) via built-in `node:sqlite` | [`server/db.js`](server/db.js) |
+| **Async Media & AI Engines** | **54 runtime engines** (including `asyncFfmpeg.js`, `agencyOs.js`, `showCartridges.js`, `webhookSecurity.js`, `whisper_runner.py`) | [`server/media/`](server/media/) |
+| **Frontend SPA Surface** | **11 top-level routes** + **36 lazy-split studio chunks** powering **41 Media Studio tabs** across **5 Garage Bays** (`689 kB` main chunk) | [`src/routes/`](src/routes/) · [`vite.config.js`](vite.config.js) |
+| **Public Zero-Login Portals** | **4 public portals** (`/showcase`, `/premiere/:slug` + dual-mode `?token=`, `/intake`, `/phone-cam`) + **2 Open Agentic Web endpoints** | [`server/media/apexCockpitEngine.js`](server/media/apexCockpitEngine.js) · [`server/media/premierePortal.js`](server/media/premierePortal.js) |
+| **MCP (`2025-11-25`) & A2A** | **16 schema-validated tools** over both stdio (`node server/sva-mcp.mjs`) & Streamable HTTP (`POST /mcp`) + persistent `POST /a2a` | [`server/sva-mcp.mjs`](server/sva-mcp.mjs) |
+| **Seeded Agent Fleet** | **29 specialist agents** (`24` Chandra roles + `MD-01..MD-05` Media Studio directors; Stage-0 + Stage 2.5 Specialist Counsel active) | [`server/db.js`](server/db.js) · [`server/chain/engine.js`](server/chain/engine.js) |
+| **Automated Test Suite** | **27 offline deterministic tests** across **6 test files** (`e2e`, `engine`, `media`, `security_phase0`, `v9-hardening`, `v91-engine`) on Ubuntu + Windows CI | `npm test` |
 | **Live Visual Verification** | **89 verified browser screenshots** documenting `v1.0.0` → `v8.3.0` | [`docs/screenshots/`](docs/screenshots/) |
 
 ---

@@ -10,6 +10,7 @@ import { getOrCreateAgencyKeypair } from "../sva.js";
 import { listAutonomousFilmRuns, updateAutonomousFilmRun } from "./autonomousFilmAgent.js";
 import { stampProvenanceGlyph, verifyProvenanceGlyph } from "./glyphsmith.js";
 import { triagePremiereRevisionCore } from "./agencyOs.js";
+import { getOrCreatePrivateWebhookSecret, safeSecretEqual } from "./webhookSecurity.js";
 
 // ========================================================================= Pure-Node.js PKZIP Builder (Zero Deps)
 const CRC32_TABLE = (() => {
@@ -196,8 +197,33 @@ function updateSavedDubRun(db, dubId, patch) {
   }
 }
 
-// ========================================================================= Persistence (SQLite kv settings)
+// ========================================================================= Dual-Mode Signed Client Capability Token (v9.1.0)
+export function signPremiereClientToken(db, slug) {
+  const secret = getOrCreatePrivateWebhookSecret(db);
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`premiere-client:${String(slug || "").trim()}`, "utf8")
+    .digest("hex")
+    .slice(0, 32);
+}
+
+export function verifyPremiereClientToken(db, slug, suppliedToken) {
+  const token = String(suppliedToken || "").trim();
+  if (!token || !slug) return false;
+  const expected = signPremiereClientToken(db, slug);
+  return safeSecretEqual(token, expected);
+}
+
+// ========================================================================= Persistence (Normalized v9.1.0 SQLite Table + Legacy Fallback)
 export function listPremierePortals(db) {
+  if (db?.listPremierePortalsTable) {
+    let rows = db.listPremierePortalsTable();
+    if (rows.length === 0 && db.migrateLegacyStudioBlobs) {
+      db.migrateLegacyStudioBlobs();
+      rows = db.listPremierePortalsTable();
+    }
+    return rows;
+  }
   const settings = db?.getSettings?.() || {};
   try {
     const parsed = JSON.parse(settings.premiere_portals_json || "[]");
@@ -208,6 +234,9 @@ export function listPremierePortals(db) {
 }
 
 function savePremierePortal(db, portal) {
+  if (db?.upsertPremierePortalTable) {
+    return db.upsertPremierePortalTable(portal);
+  }
   const existing = listPremierePortals(db);
   const next = [portal, ...existing.filter((p) => p.slug !== portal.slug && p.id !== portal.id)].slice(0, 32);
   if (db?.setSettings) {
@@ -218,10 +247,22 @@ function savePremierePortal(db, portal) {
 
 export function getPremierePortalBySlug(db, slug) {
   const clean = String(slug || "").trim();
+  if (db?.getPremierePortalTable) {
+    let hit = db.getPremierePortalTable(clean);
+    if (!hit && db.migrateLegacyStudioBlobs) {
+      db.migrateLegacyStudioBlobs();
+      hit = db.getPremierePortalTable(clean);
+    }
+    return hit;
+  }
   return listPremierePortals(db).find((p) => p.slug === clean || p.id === clean) || null;
 }
 
 export function deletePremierePortal(db, idOrSlug) {
+  if (db?.deletePremierePortalTable) {
+    const deleted = db.deletePremierePortalTable(idOrSlug);
+    return { deleted, items: listPremierePortals(db) };
+  }
   const existing = listPremierePortals(db);
   const next = existing.filter((p) => p.slug !== idOrSlug && p.id !== idOrSlug);
   if (db?.setSettings) {
@@ -480,6 +521,7 @@ export function publishPremierePortalCore(
     }
   }
 
+  const clientToken = signPremiereClientToken(db, slug);
   const portal = {
     id: premiereId,
     slug,
@@ -492,6 +534,8 @@ export function publishPremierePortalCore(
     client_name: manifestPayload.client_name,
     director_notes: String(notes || "").trim(),
     premiere_url: `/premiere/${slug}`,
+    signed_client_url: `/premiere/${slug}?token=${clientToken}`,
+    client_token: clientToken,
     release_zip_url: zipUrl,
     release_zip_bytes: zipBuf.length,
     manifest_url: `/api/media-files/${manifestFilename}`,
@@ -622,7 +666,7 @@ export function verifyPremierePortalCore(db, mediaDir, slug) {
 export function recordPremiereFeedbackCore(
   db,
   slug,
-  { reviewer_name = "Client Reviewer", verdict = "approved_for_launch", notes = "" } = {}
+  { reviewer_name = "Client Reviewer", verdict = "approved_for_launch", notes = "", client_token = "" } = {}
 ) {
   const portal = getPremierePortalBySlug(db, slug);
   if (!portal) {
@@ -631,11 +675,13 @@ export function recordPremiereFeedbackCore(
     throw err;
   }
   const cleanVerdict = verdict === "revision_requested" ? "revision_requested" : "approved_for_launch";
+  const verifiedClient = verifyPremiereClientToken(db, portal.slug, client_token);
   const entry = {
     id: `fb_${crypto.randomBytes(3).toString("hex")}`,
     reviewer_name: String(reviewer_name || "Client Reviewer").trim().slice(0, 80),
     verdict: cleanVerdict,
     notes: String(notes || "").trim().slice(0, 800),
+    verified_client: verifiedClient,
     created_at: new Date().toISOString(),
   };
 
@@ -653,16 +699,16 @@ export function recordPremiereFeedbackCore(
       chain_run_id: "",
       source_system: "premiere_portal",
       severity: cleanVerdict === "approved_for_launch" ? "success" : "warning",
-      payload_summary: `${entry.reviewer_name} marked "${portal.title}" as ${cleanVerdict}${entry.notes ? `: "${entry.notes.slice(0, 120)}"` : ""}.`,
+      payload_summary: `${entry.reviewer_name}${verifiedClient ? " (verified token)" : ""} marked "${portal.title}" as ${cleanVerdict}${entry.notes ? `: "${entry.notes.slice(0, 120)}"` : ""}.`,
     });
   }
 
   const revisionTriage = triagePremiereRevisionCore(db, slug, entry, {
     portal: updated,
-    trustedOperator: false,
+    trustedOperator: verifiedClient,
   });
 
-  return { portal: updated, feedback: entry, bus_event: busEvent, revision_triage: revisionTriage };
+  return { portal: updated, feedback: entry, verified_client: verifiedClient, bus_event: busEvent, revision_triage: revisionTriage };
 }
 
 // ========================================================================= Standalone Cinema Screening Room HTML (/premiere/:slug)
@@ -1238,13 +1284,15 @@ export function buildPremierePortalHtml(portal) {
       btn.disabled = true;
       btn.textContent = "Submitting...";
       try {
+        const clientToken = new URLSearchParams(window.location.search).get("token") || "";
         const res = await fetch("/api/media/premieres/" + encodeURIComponent(SLUG) + "/feedback", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             reviewer_name: document.getElementById("rev-name").value,
             verdict: document.getElementById("rev-verdict").value,
-            notes: document.getElementById("rev-notes").value
+            notes: document.getElementById("rev-notes").value,
+            client_token: clientToken
           })
         });
         const data = await res.json();

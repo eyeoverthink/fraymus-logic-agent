@@ -553,18 +553,29 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
   // 0b. Proactive Memory & Never-Drop Conflict Recall (OpenAI Dots-style constraint check)
   const recalledContext = recallRelevantContext(db, { prompt: safePrompt, domain: mode, limit: 6 });
 
-  // 0c. Zero-LLM Stage-0 Skill Crystallizer Router Check (injects bound inputs or short-circuits on fast_path_crystallized)
+  // 0c. Zero-LLM Stage-0 Skill Crystallizer Router Check (fail-safe try/catch; short-circuits only on 100% LOO-verified skills)
   let stage0Crystallized = null;
   const crystallizedList = typeof db.listCrystallizedSkills === "function" ? db.listCrystallizedSkills() : [];
   for (const csk of crystallizedList) {
-    const routed = routeWithCrystallizedSkill(csk, safePrompt);
+    let routed = null;
+    try {
+      routed = routeWithCrystallizedSkill(csk, safePrompt);
+    } catch {
+      continue;
+    }
     if (routed?.matched) {
+      const looTotal = Number(csk.loo_total || 0);
+      const looPassed = Number(csk.loo_passed || 0);
+      const looVerified = looTotal > 0 && looPassed === looTotal;
       stage0Crystallized = {
         skill_id: csk.id,
         skill_name: csk.name,
         extracted_input: routed.input,
         latency_ms: routed.latency_ms,
-        short_circuited: Boolean(data.fast_path_crystallized),
+        loo_passed: looPassed,
+        loo_total: looTotal,
+        loo_verified: looVerified,
+        short_circuited: Boolean(data.fast_path_crystallized && looVerified),
       };
       if (typeof db.recordCrystallizedSkillStat === "function") {
         db.recordCrystallizedSkillStat(csk.id, true);
@@ -573,8 +584,8 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
     }
   }
 
-  // Optional 0-LLM Stage-0 short-circuit execution
-  if (stage0Crystallized && data.fast_path_crystallized === true) {
+  // Optional 0-LLM Stage-0 short-circuit execution (requires 100% LOO verification + runs full SVA-JEV/1 & drift checks)
+  if (stage0Crystallized && stage0Crystallized.loo_verified && data.fast_path_crystallized === true) {
     const titleFast = `Stage-0 Crystallized: ${stage0Crystallized.skill_name}`;
     const boundJson = JSON.stringify(stage0Crystallized.extracted_input, null, 2);
     const fastArtifact = `# ${titleFast}\n\nRouted deterministically with **0 LLM calls** via \`${stage0Crystallized.skill_name}\`:\n\n\`\`\`json\n${boundJson}\n\`\`\``;
@@ -632,6 +643,12 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
         never_drop: false,
       },
     ]);
+    const fastJevCompliance = evaluateSvaJevCompliance({
+      author: stage0Crystallized.skill_name,
+      votes: fastVotes,
+      jevStatus: "approved",
+    });
+    const fastFactualDrift = scanArtifactFactualDrift(fastLedger, fastArtifact);
     const mintedFast = mintRunSvaReceipt(db, {
       run: createdFast,
       stages: fastStages,
@@ -648,8 +665,11 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
       entryCount: mintedFast.receipt.entries?.length || 0,
       membrane: membraneStats,
       stage0_crystallized: stage0Crystallized,
+      fast_path: true,
       specialists_recruited: [],
       specialist_memos: [],
+      jevCompliance: fastJevCompliance,
+      factualDrift: fastFactualDrift,
     };
     const finalizedFast = db.updateChainRun(createdFast.id, {
       receipt_json: JSON.stringify(mintedFast.receipt),

@@ -142,6 +142,7 @@ import {
   getAgencyFactoryContext,
   getApexCockpitSummaryCore,
   getAudioMasteringContext,
+  getAsyncFfmpegStats,
   getAutonomousFilmContext,
   getBackupSyncContext,
   getCartoonSkillBibleContext,
@@ -251,6 +252,7 @@ import {
   setRenderQueuePausedCore,
   SHAPED_MASK_PRESETS,
   SHEET_STYLE_PRESETS,
+  shutdownActiveFfmpegChildren,
   stampProvenanceGlyph,
   stylizeFaceToDigitalTwin,
   subscribeAutonomousFilmEvents,
@@ -377,8 +379,19 @@ function checkFeedbackRateLimit(ip) {
 function addPublicBasename(set, rawUrlOrName) {
   const s = String(rawUrlOrName || "").trim();
   if (!s) return;
-  const noQuery = s.split("?")[0].split("#")[0];
-  const base = path.posix.basename(noQuery.replace(/\\/g, "/"));
+  // Reject external URLs (http://, https://, file://, etc.) so external paths never collide with local data/media/ files
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(s)) return;
+  const noQuery = s.split("?")[0].split("#")[0].replace(/\\/g, "/");
+  let base = "";
+  if (noQuery.startsWith("/api/media-files/")) {
+    const rest = noQuery.slice("/api/media-files/".length);
+    if (!rest || rest.includes("/") || rest.includes("..")) return;
+    base = rest;
+  } else if (!noQuery.includes("/") && !noQuery.includes("..")) {
+    base = noQuery;
+  } else {
+    return;
+  }
   if (base && !base.includes("..")) set.add(base);
 }
 
@@ -803,10 +816,11 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "9.0.1",
+          version: "9.1.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           mcp_tools: 16,
+          async_ffmpeg: getAsyncFfmpegStats(),
           membrane_enabled: saved.membrane_enabled !== false,
           provider: provider.provider,
           model: provider.model,
@@ -992,7 +1006,8 @@ export function createAppServer({
         }
         const slug = decodeURIComponent(premiereFeedbackPublic[1]);
         const body = await readJsonBody(req, 16_000);
-        const out = recordPremiereFeedbackCore(db, slug, body || {});
+        const clientToken = String(urlObj.searchParams.get("token") || body?.client_token || "").trim();
+        const out = recordPremiereFeedbackCore(db, slug, { ...(body || {}), client_token: clientToken });
         if (process.env.FRAYMUS_ALLOW_PUBLIC_WORKFLOW_TRIGGERS === "1" && out?.bus_event) {
           dispatchEventWorkflows(db, [out.bus_event], 0, out.bus_event.payload_summary).catch(() => {});
         }
@@ -2450,11 +2465,11 @@ export function createAppServer({
         }
         if (method === "POST" && pathname === "/api/media/creator-vault/ingest") {
           const body = await readJsonBody(req);
-          return sendJson(res, 201, ingestCreatorVideoCore(db, mediaDir, body || {}));
+          return sendJson(res, 201, await ingestCreatorVideoCore(db, mediaDir, body || {}));
         }
         if (method === "POST" && pathname === "/api/media/creator-vault/ingest-starter") {
           const body = await readJsonBody(req);
-          return sendJson(res, 201, ingestStarterPackCore(db, mediaDir, body || {}));
+          return sendJson(res, 201, await ingestStarterPackCore(db, mediaDir, body || {}));
         }
         if (method === "POST" && pathname === "/api/media/creator-vault/benchmark") {
           const body = await readJsonBody(req);
@@ -3065,6 +3080,10 @@ export function createAppServer({
     }
   });
 
+  server.on("close", () => {
+    shutdownActiveFfmpegChildren();
+  });
+
   return { server, db };
 }
 
@@ -3072,7 +3091,15 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const port = Number(process.env.PORT || process.env.API_PORT || 3001);
   const host = process.env.HOST || "127.0.0.1";
-  const { server } = createAppServer();
+  const { server, db } = createAppServer();
+  const gracefulShutdown = () => {
+    shutdownActiveFfmpegChildren();
+    try { server.close(); } catch { /* ignore */ }
+    try { db?.raw?.close?.(); } catch { /* ignore */ }
+    process.exit(0);
+  };
+  process.on("SIGTERM", gracefulShutdown);
+  process.on("SIGINT", gracefulShutdown);
   server.listen(port, host, () => {
     console.log(`[FRAYMUS] Standalone server running at http://${host}:${port}`);
   });

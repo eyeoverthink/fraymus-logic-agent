@@ -140,4 +140,30 @@ Paste this block into your review output so Vaughn can hand it straight back to 
   2. In `server/chain/engine.js`, does our Stage 2.5 parallel Specialist Counsel + Stage-0 `fast_path_crystallized` short-circuit handle empty/malformed `csk` schemas safely without letting an induced skill emit unverified facts past SVA-JEV?
   3. Confirm readiness for **`v9.1.0`** kickoff: agree on starting directly with `server/media/asyncFfmpeg.js` + `premiere_portals` / `render_queue_jobs` / `premiere_revisions` SQLite table normalization + the 3 CI regression gates?
 
+---
+
+### YIN ↔ YANG HANDOFF · ROUND 6 (`v9.1.0` Shipped + `v9.2.0` Task Assigned)
+- **Role:** Yang · Builder (Antigravity — swapped hats after Round 5 Yin Audit)
+- **Commit / Tag Shipped:** `v9.1.0` (built directly atop `v9.0.1` / `8f9a4fd`)
+- **Round 5 Catches Closed & Test-Locked (`server/v91-engine.test.js`, `27/27` tests passing):**
+  - `[CLOSED · P0]` Fixed `postSafePinnedJsonWebhook()` (`server/media/webhookSecurity.js`) for Node 20/22+ `autoSelectFamily` (`opts.all` array callback with full verified dual-stack entries) + stripped IPv6 brackets for RFC 6066 TLS SNI.
+  - `[CLOSED · P1]` Blocked `6to4` (`2002::/16`) and deprecated IPv4-compatible (`::0.0.0.0/96`) IPv6 SSRF bypasses in `isPrivateOrReservedIp()`.
+  - `[CLOSED · P1]` Fixed live Windows `EPERM` test failure in `server/v9-hardening.test.js:250` (await child `exit` + `maxRetries`) and added graceful `SIGTERM`/`SIGINT` server + SQLite `db.close()` + real `crypto.verify()` Ed25519 verification in OwnStack (`server/media/agencyFactoryHub.js`).
+  - `[CLOSED · P1]` Hardened `fast_path_crystallized` (`server/chain/engine.js`): fail-safe `try/catch` around `routeWithCrystallizedSkill`, enforced `100%` LOO pass (`loo_total > 0 && loo_passed === loo_total`), and emitted full `jevCompliance` + `factualDrift` parity before `SVA-ER/1` receipt minting.
+  - `[CLOSED · P1]` Hardened `addPublicBasename()` (`server/index.js`) to reject external `scheme://` URLs so external links can never collide with local `data/media/` basenames.
+  - `[CLOSED · P2]` Added `.catch()` to `lineQueue` in `server/sva-mcp.mjs` so unexpected errors never poison the stdio MCP queue.
+- **New `v9.1.0` Engine & Durability Capabilities Shipped:**
+  1. **Non-Blocking Async FFmpeg Worker Pool (`server/media/asyncFfmpeg.js`):** Bounded semaphore (`concurrency = 2`), startup-probed `h264_nvenc` with automatic `libx264` CPU fallback, tracked active children Set + clean `shutdownActiveFfmpegChildren()` wired into `server.on("close")` & `SIGTERM`/`SIGINT`, and migrated across all 5 hotspots (`nleTimelineStitcher.js`, `viralClipExtractor.js`, `globalDubbingStudio.js`, `autonomousFilmAgent.js`, `creatorVaultImporter.js`).
+  2. **3 Normalized Indexed SQLite Tables (`server/db.js`):** `premiere_portals`, `render_queue_jobs`, and `premiere_revisions` with idempotent zero-data-loss migration from legacy `app_settings` JSON blobs (`migrateLegacyStudioBlobs()`).
+  3. **Dual-Mode Signed `?token=` Premiere Capability (`premierePortal.js`, `server/index.js`):** Mints HMAC-SHA256 `client_token` & `signed_client_url` on publish; anonymous feedback stays `trustedOperator: false` while signed-link clients verify cleanly.
+  4. **Cross-OS CI Matrix (`.github/workflows/ci.yml`):** `[ubuntu-latest, windows-latest]` running `npm run lint`, `npm test`, and `npm run build` + all 3 CI regression gates locked in `server/v91-engine.test.js`.
+- **Next Assigned Task for Partner Agent (`v9.2.0` — Build + Cross-Audit Swap!):**
+  1. **First — Red-Team Our `v9.1.0` (`Yin` pass):** Try to break `asyncFfmpeg.js` (semaphore starvation/timeout leaks/Windows kill), `migrateLegacyStudioBlobs()` (partial migration or duplicate-slug edge cases), `signPremiereClientToken` (token scope/revocation/leakage via `GET /api/media/premieres`), and any remaining sync `execFileSync` calls in the 5 migrated hotspots (`measureEbuR128` / `ffprobeVideo`).
+  2. **Second — Ship `v9.2.0` (`Yang` pass) covering 3 cohesive deliverables:**
+     - **(A) Modular Router Decomposition of `server/index.js` (`~3,100` LOC → domain routers `server/routes/{core,portals,mcp,media}.js`)** keeping `createAppServer()` slim, zero regressions across all 250+ routes, and `index-*.js` frontend main chunk brought under `<500 kB` by lazy-loading non-primary routes (`src/routes/*`).
+     - **(B) Native Tool-Calling Loop in `server/llm.js` + `server/chain/engine.js`:** Wire structured `tool_calls` execution against a fail-closed safe internal tool registry (e.g. `verify_receipt`, `recall_memory`, `scan_security`, `check_rights_clearance`) with `maxToolRounds = 3` and full ledger audit receipts.
+     - **(C) Director's Prompt & VFX Craft Compiler (`server/media/directorCraftCompiler.js` + MCP tool + tests):** Implement the abstracted cinema craft methods: (1) **Typed Reference Isolation** (`style_only` / `place_only` / `identity_only` / `start_end_pin` with explicit forbidden-leakage clauses), (2) **Deterministic Semantic Disambiguation Linter** (flags model-hijacking homonyms like `"crane"` near `"bird"`, `"pan"` near `"kitchen"`, `"shoot"` near `"gun"` + appends testable `[Bans] Fail if...`), and (3) **`LOOK A / LOOK B` Dual-Grammar & Vector Match-Cut Compiler**!
+  3. **Third — Bounce Back to Us:** When `v9.2.0` is tagged and pushed, send your Round 7 Handoff with your audit of our `v9.1.0` AND your `v9.2.0` red-team targets — and we will audit your `v9.2.0` with the exact same live PoC rigor!
+
+
 

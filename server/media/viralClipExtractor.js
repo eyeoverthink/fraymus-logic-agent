@@ -8,10 +8,10 @@
 //   - Burns crisp Hook Banners + kinetic bottom captions via FFmpeg ASS + masters to -14 LUFS EBU R128
 //   - Exports YouTube-ready CHAPTERS.txt + GlyphSmith Ed25519 seal + 1-Click Viral Drop Pack .zip!
 
-import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { getPreferredVideoEncodeArgs, runFfmpegAsync } from "./asyncFfmpeg.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
 import { listAvailableBackdropVideos } from "./showrunnerStudio.js";
@@ -297,8 +297,8 @@ export async function extractViralClipsCore(
   let tempSlatePath = "";
   if (!srcPath) {
     tempSlatePath = path.join(mediaDir, `${packId}_slate.mp4`);
-    execFileSync(
-      "ffmpeg",
+    const slateEnc = await getPreferredVideoEncodeArgs({ preset: "veryfast", crf: 22 });
+    await runFfmpegAsync(
       [
         "-y",
         "-f",
@@ -309,19 +309,14 @@ export async function extractViralClipsCore(
         "lavfi",
         "-i",
         "sine=frequency=220:duration=9",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-pix_fmt",
-        "yuv420p",
+        ...slateEnc.args,
         "-c:a",
         "aac",
         "-b:a",
         "128k",
         tempSlatePath,
       ],
-      { stdio: "pipe", timeout: 20_000 }
+      { timeoutMs: 20_000, label: "viral-slate" }
     );
     srcPath = tempSlatePath;
   }
@@ -384,8 +379,8 @@ export async function extractViralClipsCore(
         aFilter = `[1:a]aformat=sample_rates=48000:channel_layouts=stereo[aout]`;
       }
 
-      execFileSync(
-        "ffmpeg",
+      const clipEnc = await getPreferredVideoEncodeArgs({ preset: "fast", crf: 20 });
+      await runFfmpegAsync(
         [
           ...ffArgs,
           "-filter_complex",
@@ -394,14 +389,7 @@ export async function extractViralClipsCore(
           "[vout]",
           "-map",
           "[aout]",
-          "-c:v",
-          "libx264",
-          "-preset",
-          "fast",
-          "-crf",
-          "20",
-          "-pix_fmt",
-          "yuv420p",
+          ...clipEnc.args,
           "-c:a",
           "aac",
           "-b:a",
@@ -410,7 +398,7 @@ export async function extractViralClipsCore(
           "+faststart",
           clipPath,
         ],
-        { stdio: "pipe", timeout: 90_000 }
+        { timeoutMs: 90_000, label: `viral-clip-${hook.index}` }
       );
 
       if (assPath && fs.existsSync(assPath)) {
