@@ -39,9 +39,64 @@ function probeAudioDuration(audioPath) {
   const out = execFileSync(
     "ffprobe",
     ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", audioPath],
-    { encoding: "utf8" }
+    { encoding: "utf8", windowsHide: true }
   ).trim();
   return Number(out) || 0;
+}
+
+function cadencePlan(text) {
+  const words = String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const safeWords = words.length > 0 ? words : ["speech"];
+  const durationSec = Math.max(0.8, Number((safeWords.length * 0.18).toFixed(3)));
+  const step = durationSec / safeWords.length;
+  const timings = safeWords.map((word, i) => ({
+    word,
+    start: Number((i * step).toFixed(3)),
+    end: Number(((i + 1) * step).toFixed(3)),
+  }));
+  return { durationSec, timings };
+}
+
+function encodeCadenceWav(durationSec, sampleRate = 16000) {
+  const frames = Math.max(1, Math.floor(durationSec * sampleRate));
+  const dataBytes = frames * 2;
+  const buf = Buffer.alloc(44 + dataBytes);
+  buf.write("RIFF", 0);
+  buf.writeUInt32LE(36 + dataBytes, 4);
+  buf.write("WAVE", 8);
+  buf.write("fmt ", 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write("data", 36);
+  buf.writeUInt32LE(dataBytes, 40);
+  for (let i = 0; i < frames; i++) {
+    const t = i / sampleRate;
+    const syllable = t % 0.18 < 0.11 ? 1 : 0.04;
+    const sample = Math.sin(2 * Math.PI * 180 * t) * 0.55 + Math.sin(2 * Math.PI * 540 * t) * 0.2;
+    const pcm = Math.max(-32767, Math.min(32767, Math.round(sample * syllable * 12000)));
+    buf.writeInt16LE(pcm, 44 + i * 2);
+  }
+  return buf;
+}
+
+function writeCadenceResult(outAudioPath, timingsPath, engine, voice, durationSec, timings) {
+  fs.writeFileSync(timingsPath, JSON.stringify(timings, null, 2), "utf8");
+  return {
+    engine,
+    voice,
+    audioPath: outAudioPath,
+    timingsPath,
+    timings,
+    durationSec,
+  };
 }
 
 /**
@@ -62,6 +117,7 @@ export function synthesizeNeuralVoiceover({
     execFileSync("python", ["-c", PYTHON_TTS_SCRIPT, text, voice, rate, outAudioPath, timingsPath], {
       stdio: "pipe",
       timeout: 45_000,
+      windowsHide: true,
     });
     if (fs.existsSync(outAudioPath) && fs.statSync(outAudioPath).size > 2000) {
       const timings = fs.existsSync(timingsPath) ? JSON.parse(fs.readFileSync(timingsPath, "utf8")) : [];
@@ -76,42 +132,99 @@ export function synthesizeNeuralVoiceover({
       };
     }
   } catch {
-    // Fall back to offline Windows SAPI below
+    // edge-tts is optional. Fall through to SAPI, then a local cadence bed.
   }
 
   // Offline fallback: Windows System.Speech WAV -> MP3 (env-var passed; immune to smart-quote / PS injection)
-  const wavPath = `${outAudioPath}.wav`;
-  const ps = [
-    "Add-Type -AssemblyName System.Speech",
-    "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
-    "$s.Rate = 1",
-    "$s.SetOutputToWaveFile($env:FRAYMUS_TTS_WAV)",
-    "$s.Speak($env:FRAYMUS_TTS_TEXT)",
-    "$s.Dispose()",
-  ].join("; ");
-  execFileSync("powershell", ["-NoProfile", "-Command", ps], {
-    stdio: "pipe",
-    timeout: 30_000,
-    env: { ...process.env, FRAYMUS_TTS_WAV: wavPath, FRAYMUS_TTS_TEXT: String(text || "") },
-  });
-  execFileSync("ffmpeg", ["-y", "-i", wavPath, "-c:a", "libmp3lame", "-b:a", "192k", outAudioPath], { stdio: "pipe" });
-  const durationSec = probeAudioDuration(outAudioPath);
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const step = words.length > 0 ? durationSec / words.length : 0;
-  const timings = words.map((w, i) => ({
-    word: w,
-    start: Number((i * step).toFixed(3)),
-    end: Number(((i + 1) * step).toFixed(3)),
-  }));
-  fs.writeFileSync(timingsPath, JSON.stringify(timings, null, 2), "utf8");
-  return {
-    engine: "windows-sapi-offline",
-    voice: "Microsoft SAPI",
-    audioPath: outAudioPath,
+  try {
+    const wavPath = `${outAudioPath}.wav`;
+    const ps = [
+      "Add-Type -AssemblyName System.Speech",
+      "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+      "$s.Rate = 1",
+      "$s.SetOutputToWaveFile($env:FRAYMUS_TTS_WAV)",
+      "$s.Speak($env:FRAYMUS_TTS_TEXT)",
+      "$s.Dispose()",
+    ].join("; ");
+    execFileSync("powershell", ["-NoProfile", "-Command", ps], {
+      stdio: "pipe",
+      timeout: 30_000,
+      windowsHide: true,
+      env: { ...process.env, FRAYMUS_TTS_WAV: wavPath, FRAYMUS_TTS_TEXT: String(text || "") },
+    });
+    execFileSync(
+      "ffmpeg",
+      ["-y", "-i", wavPath, "-c:a", "libmp3lame", "-b:a", "192k", outAudioPath],
+      { stdio: "pipe", windowsHide: true }
+    );
+    const durationSec = probeAudioDuration(outAudioPath);
+    if (!(durationSec > 0.5)) {
+      throw new Error("Windows SAPI voiceover produced no usable duration");
+    }
+    const words = String(text || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    const step = words.length > 0 ? durationSec / words.length : 0;
+    const timings = words.map((w, i) => ({
+      word: w,
+      start: Number((i * step).toFixed(3)),
+      end: Number(((i + 1) * step).toFixed(3)),
+    }));
+    return writeCadenceResult(outAudioPath, timingsPath, "windows-sapi-offline", "Microsoft SAPI", durationSec, timings);
+  } catch {
+    // powershell / ffmpeg missing (typical on Linux CI, and on Windows until ffmpeg is installed)
+  }
+
+  const plan = cadencePlan(text);
+  try {
+    execFileSync(
+      "ffmpeg",
+      [
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        `sine=frequency=210:duration=${plan.durationSec}`,
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "128k",
+        outAudioPath,
+      ],
+      { stdio: "pipe", timeout: 20_000, windowsHide: true }
+    );
+    let durationSec = plan.durationSec;
+    try {
+      const probed = probeAudioDuration(outAudioPath);
+      if (probed > 0) durationSec = probed;
+    } catch {
+      // Keep the planned duration when ffprobe cannot read the file.
+    }
+    return writeCadenceResult(
+      outAudioPath,
+      timingsPath,
+      "ffmpeg-cadence-offline",
+      "offline-cadence",
+      durationSec,
+      plan.timings
+    );
+  } catch {
+    // No ffmpeg binary. Write a self-contained WAV cadence bed instead of failing the request.
+  }
+
+  fs.writeFileSync(outAudioPath, encodeCadenceWav(plan.durationSec));
+  return writeCadenceResult(
+    outAudioPath,
     timingsPath,
-    timings,
-    durationSec,
-  };
+    "procedural-cadence",
+    "offline-cadence",
+    plan.durationSec,
+    plan.timings
+  );
 }
 
 function fmtAssTime(sec) {

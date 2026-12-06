@@ -20,6 +20,22 @@ jobs:
           node-version: "22.x"
           cache: "npm"
       - run: npm ci
+      - name: Install FFmpeg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install ffmpeg -y --no-progress
+          if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) { exit $LASTEXITCODE }
+          $chocoRoot = if ($env:ChocolateyInstall) { $env:ChocolateyInstall } else { "C:\ProgramData\chocolatey" }
+          $ffmpeg = Get-ChildItem -Path $chocoRoot -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\chocolateyinstall\\' } |
+            Select-Object -First 1
+          if (-not $ffmpeg) { throw "ffmpeg.exe was not found under $chocoRoot" }
+          $ffprobe = Join-Path $ffmpeg.DirectoryName "ffprobe.exe"
+          if (-not (Test-Path $ffprobe)) { throw "ffprobe.exe missing next to $($ffmpeg.FullName)" }
+          Add-Content -Path $env:GITHUB_PATH -Value $ffmpeg.DirectoryName -Encoding utf8NoBOM
+          & $ffmpeg.FullName -version
+          & $ffprobe -version
       - run: npm run lint
       - run: npm test
       - run: npm run build

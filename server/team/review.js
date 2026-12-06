@@ -295,6 +295,9 @@ export class AutoReviewEngine {
     return new Promise((resolve) => {
       let timer;
       if (expiresAt) {
+        // Stay referenced. An unref'd timer does not keep the event loop alive, so on
+        // Windows (and under node:test) the expiry never runs and the awaited promise
+        // is cancelled with "event loop has already resolved".
         timer = setTimeout(() => {
           const item = this.pending.get(card.id);
           if (!item) return;
@@ -304,7 +307,6 @@ export class AutoReviewEngine {
           if (onCardExpired) onCardExpired(item.card);
           resolve("deny");
         }, ttlMs);
-        if (typeof timer.unref === "function") timer.unref();
       }
 
       this.pending.set(card.id, { card, resolve, timer });
