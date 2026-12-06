@@ -1,16 +1,16 @@
-// FRAYMUS v6.0.0 — Sovereign 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine
+// FRAYMUS v6.1.0 — Sovereign 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine
 // Abstracted 100% locally ($0.00 cloud cost) from Dan Kieft's AI Cartoon Show pipeline (ZRUpbbZF0_A + cartoon-show-site.vercel.app):
 //   1. 5-Skill Portable Show Bible Pack (SKILL.md + references/visual-style.md strictly separating STYLE vs FINISH, zero source show names)
-//      -> cartoon-master-style, cartoon-character-sheet, cartoon-location-plate, cartoon-prop-sheet, cartoon-animation-prompt
 //   2. Outfit-Only Turnaround Sheet Editor (locks @image1 head shape, height in head-heights, layout & scale — changes ONLY wardrobe)
-//   3. Empty Location Plates with Open Acting Area, Horizon Spec & Architectural 2.0m Doorway Scale Anchoring
+//   3. Empty Location Plate + Real RTX Animagine XL 4.0 Character-Populated Scene Shots (Wide Two-Shot, Human Close-Up, Mouthless Robot Close-Up)
 //   4. Voice-Timed Hard-Cut Episode Compiler (auto-timestamps 0.0s, 2.7s... directly from ffprobe'd edge-tts durations + Mouthless Robot Lock)
-//   5. Deterministic Broadcast FINISH FFmpeg Post-Processor (softness + low-luma grain + lifted blacks) + 3s Tail Continuity + Next-Part Frame + .zip
+//   5. True Multi-Shot Hard-Cut Episode MP4 with Broadcast FINISH Post-Processor (softness + low-luma grain + lifted blacks) + 3s Tail + .zip
 
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { generateComfyImage, probeComfyUI } from "./comfyClient.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
 import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
@@ -22,6 +22,8 @@ export const SHOW_BIBLE_PRESETS = [
     name: "Prime-Time Adult 2D Sitcom (Broadcast Cel)",
     accent_hex: "#f59e0b",
     bg_hex: "#d9d6d0",
+    art_style_tags:
+      "western adult animated sitcom, 2D flat cel TV animation, bold clean monoline black outlines, flat midtone colors, no gradients, deadpan cartoon comedy, classic TV broadcast frame",
     style_block:
       "Grounded adult sitcom cartoon, flat 2D TV animation. Monoline near-black outlines of even medium weight with rounded ends and slight hand-drawn wobble, every shape fully closed; thinner interior lines only at bends, folds and seams. Simple rounded shapes: large simple head mass, soft sack body, smooth tube limbs with no anatomy detail. Eyes of living characters are large pure-white circles set close together touching at the bridge, outlined in black, with small solid black dot pupils, no iris and no highlight; attitude comes from a flat upper lid line. Robot visors are flat dark shapes showing simple solid light-colored eye shapes, never white eyes or pupils. Hands have three rounded fingers and a thumb, no nails. Flat single-color fills in clear midtones, no gradients, no modeling, no shine; faces are never shaded; very dark garments use deep charcoal so outlines stay visible.",
     finish_block:
@@ -32,6 +34,8 @@ export const SHOW_BIBLE_PRESETS = [
     name: "Retro Saturday-Morning Sci-Fi Ink",
     accent_hex: "#38bdf8",
     bg_hex: "#cfd6df",
+    art_style_tags:
+      "retro 2D animated sci-fi cartoon series, crisp black ink outlines, bold cel-shaded silhouettes, teal and amber palette, classic animation still frame",
     style_block:
       "Classic 2D Saturday-morning sci-fi animation with crisp tapering ink outlines, bold geometric silhouettes, clean cel-block shadow step (maximum one hard shadow shape per limb), expressive angular brows, simplified four-fingered hands, rich teal-slate and warm ochre flat fills, matte painted architectural backgrounds separated in lower saturation behind clean foreground figures.",
     finish_block:
@@ -42,6 +46,8 @@ export const SHOW_BIBLE_PRESETS = [
     name: "Midnight Indie Sitcom Line-Art",
     accent_hex: "#a855f7",
     bg_hex: "#d5d1dc",
+    art_style_tags:
+      "indie adult animated sitcom cartoon, clean monoline charcoal outlines, muted warm pastel flat fills, deadpan comedy animation frame",
     style_block:
       "Deadpan indie adult animated comedy, slightly imperfect monoline charcoal ink outlines, minimalist oval eyes with heavy relaxed lids, muted pastel and dusty terracotta midtone fills, zero glossy highlights, clean architectural perspective lines for apartment interiors, props drawn at consistent real-world scale.",
     finish_block:
@@ -60,6 +66,8 @@ export const DEFAULT_CARTOON_CAST = [
     mouthless_lock: false,
     outfit: "Faded olive chore overshirt over heather tee, charcoal trousers, simple dark sneakers",
     asymmetry_notes: "Small wrist watch on his own left wrist; clean short moustache; hands empty in neutral pose.",
+    visual_prompt:
+      "tall cartoon man with short brown hair, neat short moustache, deadpan half-lidded white cartoon eyes with small black pupils, wearing faded olive chore overshirt over grey t-shirt and charcoal pants",
   },
   {
     name: "Bruiser",
@@ -71,6 +79,8 @@ export const DEFAULT_CARTOON_CAST = [
     mouthless_lock: true,
     outfit: "Matte steel-blue cylindrical chassis with brushed dark-grey joints and flat visor",
     asymmetry_notes: "Stenciled '07' and straight antenna on his own RIGHT; winged gear emblem and gooseneck antenna on his own LEFT.",
+    visual_prompt:
+      "short 90cm cute retro cartoon robot with matte steel-blue cylindrical body, dome helmet head, mouthless flat dark visor with two simple glowing cyan eye rectangles, stenciled 07 badge, two small antennae",
   },
 ];
 
@@ -137,14 +147,21 @@ export function parseEpisodeDialogueLines(script = "", cast = DEFAULT_CARTOON_CA
       (speakerName.toLowerCase().includes("bot") || speakerName.toLowerCase().includes("bruiser")
         ? cast[1] || cast[0]
         : cast[0]);
+    const isFirst = parsed.length === 0;
+    const isRobot = Boolean(matched?.robot_dsp);
     parsed.push({
       beat_index: parsed.length + 1,
       speaker: matched?.name || speakerName,
-      audio_ref: matched?.robot_dsp ? "@audio2" : "@audio1",
+      audio_ref: isRobot ? "@audio2" : "@audio1",
       voice: matched?.voice || "en-US-AndrewMultilingualNeural",
-      robot_dsp: Boolean(matched?.robot_dsp),
+      robot_dsp: isRobot,
       mouthless_lock: Boolean(matched?.mouthless_lock),
-      camera_shot: parsed.length === 0 ? "Wide Attic Establishing (@image2)" : parsed.length % 2 === 1 ? "Close-Up Reaction (@image1)" : "Medium Two-Shot",
+      shot_key: isFirst ? "wide" : isRobot ? "robot_cu" : "human_cu",
+      camera_shot: isFirst
+        ? "Wide Two-Shot (Cast in Set)"
+        : isRobot
+          ? `${matched?.name || "Robot"} Close-Up (Frozen Visor)`
+          : `${matched?.name || "Lead"} Close-Up Reaction`,
       text: lineText,
     });
   }
@@ -164,7 +181,6 @@ export function compileCartoonShowBibleCore(opts = {}) {
   const finishBlock = String(opts.custom_finish_block || preset.finish_block).trim();
   const dialogueBeats = parseEpisodeDialogueLines(opts.script_text || DEFAULT_EPISODE_SCRIPT, cast);
 
-  // Build the 5 Portable Skill Files (verbatim SKILL.md + references/visual-style.md architecture)
   const visualStyleMd = `# Visual Style Bible — ${showTitle}\n\n## STYLE (Drawing Treatment — Copy Verbatim)\n${styleBlock}\n\n## FINISH (Broadcast Picture Finish — Copy Verbatim)\n${finishBlock}\n`;
 
   const skills = [
@@ -236,7 +252,7 @@ export function compileCartoonShowBibleCore(opts = {}) {
   };
 }
 
-function renderEmptyLocationPlatePng(outPath, { showTitle, locationName, doorwayHeightM, cast, accentHex }) {
+function renderFallbackEmptyPlatePng(outPath, { showTitle, locationName, doorwayHeightM, cast, accentHex }) {
   const fontOpt = resolveDrawtextFontOption();
   execFileSync(
     "ffmpeg",
@@ -246,28 +262,68 @@ function renderEmptyLocationPlatePng(outPath, { showTitle, locationName, doorway
       "-i", "color=c=#d9d6d0:s=1280x720:d=0.1",
       "-vf",
       [
-        // Wall + floor plane separation (Horizon Line at y=380)
         `drawbox=x=0:y=0:w=1280:h=380:color=#c8c3b8@1:t=fill`,
         `drawbox=x=0:y=380:w=1280:h=340:color=#a89f91@1:t=fill`,
-        // Architectural 2.0m Open Adult Doorway Scale Anchor (left wall)
         `drawbox=x=110:y=110:w=170:h=290:color=#27272a@1:t=fill`,
         `drawbox=x=118:y=118:w=154:h=274:color=#3f3f46@1:t=fill`,
-        // Horizon Guide Line + Head-Height Guide Lines
         `drawbox=x=0:y=380:w=1280:h=2:color=${accentHex}@0.85:t=fill`,
-        `drawbox=x=460:y=440:w=740:h=210:color=#18181b@0.12:t=fill`,
-        // Top & Bottom clean spec bars
-        `drawbox=x=0:y=0:w=1280:h=62:color=#18181b@0.92:t=fill`,
-        `drawbox=x=0:y=660:w=1280:h=60:color=#18181b@0.92:t=fill`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`${showTitle.toUpperCase()} · EMPTY LOCATION PLATE & ARCHITECTURAL SCALE ANCHOR`)}':x=32:y=18:fontsize=21:fontcolor=white`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`ZERO CHARACTERS · ZERO TEXT · ${locationName}`)}':x=900:y=22:fontsize=14:fontcolor=${accentHex}`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`${doorwayHeightM.toFixed(1)}m ADULT DOORWAY`)}':x=122:y=90:fontsize=15:fontcolor=#18181b`,
-        `drawtext=${fontOpt}text='HORIZON LINE (STANDING CHEST EYE-LEVEL)':x=310:y=356:fontsize=14:fontcolor=#18181b`,
-        `drawtext=${fontOpt}text='OPEN ACTING AREA (FRONT FLOOR PLANE — EMPTY)':x=585:y=536:fontsize=18:fontcolor=#18181b`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`CAST SCALE LOCK: ${cast[0]?.name || "Dan"} (${cast[0]?.height_m || 1.9}m / 5 Heads) vs ${cast[1]?.name || "Bruiser"} (${cast[1]?.height_m || 0.9}m / 3 Heads · Under Half Door)`)}':x=32:y=680:fontsize=15:fontcolor=#e4e4e7`,
+        `drawbox=x=0:y=0:w=1280:h=58:color=#18181b@0.92:t=fill`,
+        `drawbox=x=0:y=662:w=1280:h=58:color=#18181b@0.92:t=fill`,
+        `drawtext=${fontOpt}text='${escapeDrawtext(`${showTitle.toUpperCase()} · EMPTY LOCATION PLATE (${doorwayHeightM.toFixed(1)}m DOORWAY)`)}':x=32:y=18:fontsize=20:fontcolor=white`,
+        `drawtext=${fontOpt}text='${escapeDrawtext(`${locationName} · ${cast[0]?.name || "Dan"} & ${cast[1]?.name || "Bruiser"} Scale Locked`)}':x=32:y=680:fontsize=15:fontcolor=#e4e4e7`,
       ].join(","),
       "-frames:v", "1",
       outPath,
     ],
+    { stdio: "pipe", timeout: 20_000, windowsHide: true }
+  );
+}
+
+function renderFallbackCharacterShotPng(outPath, { shotKey, locationName, cast, accentHex }) {
+  const fontOpt = resolveDrawtextFontOption();
+  const dan = cast[0] || DEFAULT_CARTOON_CAST[0];
+  const bot = cast[1] || DEFAULT_CARTOON_CAST[1];
+  const boxes = [
+    `drawbox=x=0:y=0:w=1280:h=410:color=#cbbda6@1:t=fill`,
+    `drawbox=x=0:y=410:w=1280:h=310:color=#8c7a64@1:t=fill`,
+    // Attic doorway
+    `drawbox=x=92:y=120:w=150:h=290:color=#3b352e@1:t=fill`,
+  ];
+  if (shotKey === "wide" || shotKey === "human_cu") {
+    const cx = shotKey === "human_cu" ? 560 : 410;
+    const headY = shotKey === "human_cu" ? 130 : 190;
+    // Stylized Dan cartoon silhouette (head, eyes, moustache, olive overshirt)
+    boxes.push(
+      `drawbox=x=${cx - 10}:y=${headY + 125}:w=170:h=250:color=#4d5d42@1:t=fill`,
+      `drawbox=x=${cx + 15}:y=${headY}:w=120:h=130:color=#f2c9a0@1:t=fill`,
+      `drawbox=x=${cx + 15}:y=${headY - 20}:w=120:h=36:color=#4a3525@1:t=fill`,
+      `drawbox=x=${cx + 38}:y=${headY + 42}:w=30:h=26:color=white@1:t=fill`,
+      `drawbox=x=${cx + 76}:y=${headY + 42}:w=30:h=26:color=white@1:t=fill`,
+      `drawbox=x=${cx + 50}:y=${headY + 52}:w=8:h=8:color=black@1:t=fill`,
+      `drawbox=x=${cx + 88}:y=${headY + 52}:w=8:h=8:color=black@1:t=fill`,
+      `drawbox=x=${cx + 46}:y=${headY + 86}:w=56:h=12:color=#4a3525@1:t=fill`
+    );
+  }
+  if (shotKey === "wide" || shotKey === "robot_cu") {
+    const rx = shotKey === "robot_cu" ? 540 : 760;
+    const ry = shotKey === "robot_cu" ? 185 : 290;
+    // Stylized Bruiser robot silhouette (steel-blue dome, frozen cyan visor, antennae, 07)
+    boxes.push(
+      `drawbox=x=${rx + 56}:y=${ry - 42}:w=8:h=46:color=#334155@1:t=fill`,
+      `drawbox=x=${rx + 126}:y=${ry - 34}:w=8:h=38:color=#334155@1:t=fill`,
+      `drawbox=x=${rx}:y=${ry}:w=190:h=115:color=#4b6b8a@1:t=fill`,
+      `drawbox=x=${rx + 26}:y=${ry + 32}:w=138:h=48:color=#0f172a@1:t=fill`,
+      `drawbox=x=${rx + 46}:y=${ry + 46}:w=34:h=18:color=#22d3ee@1:t=fill`,
+      `drawbox=x=${rx + 110}:y=${ry + 46}:w=34:h=18:color=#22d3ee@1:t=fill`,
+      `drawbox=x=${rx + 10}:y=${ry + 120}:w=170:h=170:color=#3b556e@1:t=fill`
+    );
+  }
+  boxes.push(
+    `drawtext=${fontOpt}text='${escapeDrawtext(`${shotKey === "wide" ? `${dan.name} + ${bot.name} TWO-SHOT` : shotKey === "robot_cu" ? `${bot.name} FROZEN VISOR CLOSE-UP` : `${dan.name} CLOSE-UP`} · ${locationName}`)}':x=36:y=22:fontsize=18:fontcolor=${accentHex}`
+  );
+  execFileSync(
+    "ffmpeg",
+    ["-y", "-f", "lavfi", "-i", "color=c=#d9d6d0:s=1280x720:d=0.1", "-vf", boxes.join(","), "-frames:v", "1", outPath],
     { stdio: "pipe", timeout: 20_000, windowsHide: true }
   );
 }
@@ -279,6 +335,8 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
   const preset = SHOW_BIBLE_PRESETS.find((p) => p.id === bible.preset_id) || SHOW_BIBLE_PRESETS[0];
   const offlineOnly = Boolean(opts.offline_only);
   const fontOpt = resolveDrawtextFontOption();
+  const dan = bible.cast[0] || DEFAULT_CARTOON_CAST[0];
+  const bot = bible.cast[1] || DEFAULT_CARTOON_CAST[1];
 
   // 1. Synthesize each dialogue line with locked per-character voice + Robot Speaker Bandpass DSP,
   //    then probe EXACT duration via ffprobe to auto-calculate timestamped hard-cut beats!
@@ -356,15 +414,115 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
   }
   const lufsInfo = measureEbuR128(masterAudioPath);
 
-  // 2. Compile exact Voice-Timed Multi-Shot Animation Prompt using real measured timestamps!
+  // 2. Render Empty Location Plate + 3 Real Character-Populated 2D Cartoon Scene Shots
+  //    Uses local RTX ComfyUI SDXL 1.0 (far stronger natural-language comprehension for Western 2D adult sitcoms!)
+  const comfy = offlineOnly ? { online: false } : await probeComfyUI();
+  const useRtx = Boolean(comfy.online && comfy.hasSdxl && opts.use_rtx_art !== false);
+  const cartoonCkpt =
+    comfy.checkpoints?.find((c) => /sd_xl_base/i.test(c)) ||
+    comfy.checkpoints?.find((c) => /animagine/i.test(c)) ||
+    "";
+
+  const negPrompt =
+    "photorealistic, 3D render, CGI, glossy shading, multiple robots, grid of windows, split screen, comic panels, text, watermark, logo, signature, speech bubble, deformed hands, blurry";
+
+  const plateFile = `${runId}_empty_location_plate.png`;
+  const platePath = path.join(mediaDir, plateFile);
+  const wideFile = `${runId}_shot_wide_cast.png`;
+  const widePath = path.join(mediaDir, wideFile);
+  const humanFile = `${runId}_shot_human_cu.png`;
+  const humanPath = path.join(mediaDir, humanFile);
+  const robotFile = `${runId}_shot_robot_cu.png`;
+  const robotPath = path.join(mediaDir, robotFile);
+
+  let visualEngine = "offline-stylized-cel";
+  if (useRtx) {
+    try {
+      const baseSeed = Math.floor(Math.random() * 1_000_000_000);
+      // 2A. Empty Location Plate (zero characters!)
+      await generateComfyImage({
+        prompt: `2D adult cartoon TV sitcom background art, completely empty wooden attic storage room with an open wooden doorway on the left wall, stacked cardboard boxes, warm flat cel painted colors, clean black ink outlines, zero people, zero characters`,
+        negativePrompt: `person, man, woman, robot, character, figure, ${negPrompt}`,
+        width: 1024,
+        height: 576,
+        steps: 22,
+        cfg: 7.0,
+        seed: baseSeed,
+        checkpoint: cartoonCkpt,
+        outPath: platePath,
+      });
+      // 2B. Wide Two-Shot (Dan + Bruiser standing together in the attic)
+      await generateComfyImage({
+        prompt: `2D adult animated sitcom TV screenshot, wide two-shot inside a wooden attic room: a tall cartoon man with short brown hair, neat moustache, olive shirt and charcoal pants standing on the left talking to one single short cute blue retro robot with a round dome helmet, glowing cyan visor eyes and small antennae standing on the right, open cardboard box on wooden floor, bold black cartoon outlines, flat cel colors`,
+        negativePrompt: negPrompt,
+        width: 1024,
+        height: 576,
+        steps: 22,
+        cfg: 7.5,
+        seed: baseSeed + 1,
+        checkpoint: cartoonCkpt,
+        outPath: widePath,
+      });
+      // 2C. Human Lead Close-Up (Dan reacting)
+      await generateComfyImage({
+        prompt: `2D adult animated sitcom TV screenshot, medium close-up portrait of one tall cartoon man with short brown hair, neat dark moustache, expressive wide cartoon eyes and deadpan exasperated expression wearing an olive overshirt inside a wooden attic with cardboard boxes behind him, bold black ink outlines, flat cel colors`,
+        negativePrompt: `robot, ${negPrompt}`,
+        width: 1024,
+        height: 576,
+        steps: 22,
+        cfg: 7.5,
+        seed: baseSeed + 2,
+        checkpoint: cartoonCkpt,
+        outPath: humanPath,
+      });
+      // 2D. Mouthless Robot Close-Up (Single Bruiser robot with frozen cyan visor)
+      await generateComfyImage({
+        prompt: `2D adult animated sitcom TV screenshot, centered medium close-up portrait of one single short cute retro cartoon robot character with a matte steel-blue cylindrical body, round dome head, antennae, and a smooth mouthless dark screen visor showing two simple glowing cyan eye squares, standing alone in a warm wooden attic with cardboard boxes behind him, bold black cartoon outlines, flat cel colors`,
+        negativePrompt: `human, man, mouth, teeth, lips, three robots, multiple characters, monitors, ${negPrompt}`,
+        width: 1024,
+        height: 576,
+        steps: 22,
+        cfg: 7.5,
+        seed: baseSeed + 3,
+        checkpoint: cartoonCkpt,
+        outPath: robotPath,
+      });
+      visualEngine = `rtx-comfyui:${cartoonCkpt}`;
+    } catch {
+      // Graceful deterministic fallback if ComfyUI busy/unreachable
+      renderFallbackEmptyPlatePng(platePath, {
+        showTitle: bible.show_title,
+        locationName: bible.location_name,
+        doorwayHeightM: bible.doorway_height_m,
+        cast: bible.cast,
+        accentHex: preset.accent_hex,
+      });
+      renderFallbackCharacterShotPng(widePath, { shotKey: "wide", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+      renderFallbackCharacterShotPng(humanPath, { shotKey: "human_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+      renderFallbackCharacterShotPng(robotPath, { shotKey: "robot_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+    }
+  } else {
+    renderFallbackEmptyPlatePng(platePath, {
+      showTitle: bible.show_title,
+      locationName: bible.location_name,
+      doorwayHeightM: bible.doorway_height_m,
+      cast: bible.cast,
+      accentHex: preset.accent_hex,
+    });
+    renderFallbackCharacterShotPng(widePath, { shotKey: "wide", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+    renderFallbackCharacterShotPng(humanPath, { shotKey: "human_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+    renderFallbackCharacterShotPng(robotPath, { shotKey: "robot_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+  }
+
+  // 3. Compile exact Voice-Timed Multi-Shot Animation Prompt using real measured timestamps!
   const robotCast = bible.cast.find((c) => c.mouthless_lock);
   const voiceTimedPrompt = [
     `Flat 2D TV cartoon clip, master style (${bible.show_title} — ${bible.location_name}).`,
     ``,
     `REFERENCES:`,
-    `@image1 = Scene start frame anchored to ${bible.doorway_height_m.toFixed(1)}m doorway.`,
+    `@image1 = Wide Cast Start Frame (${dan.name} & ${bot.name} anchored to ${bible.doorway_height_m.toFixed(1)}m doorway).`,
     `@image2 = Empty Location Plate (${bible.location_name}) for spatial poses & scale.`,
-    `@image3 / @image4 = Locked character turnaround sheets (${bible.cast.map((c) => c.name).join(" & ")}).`,
+    `@image3 / @image4 = Character Close-Up Locks (${dan.name} & ${bot.name}).`,
     `@audio1 / @audio2 = Canonical locked voice reference samples (same files across every episode).`,
     ``,
     `CAMERA:`,
@@ -393,62 +551,81 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
     `Maintain exact doorway scale, outfit folds, and asymmetric character marks. No music, no glossy 3D shading, no face shading, no mouth or helmet motion on mouthless robots while speaking.`,
   ].join("\n");
 
-  // 3. Render Empty Location Plate PNG
-  const plateFile = `${runId}_empty_location_plate.png`;
-  const platePath = path.join(mediaDir, plateFile);
-  renderEmptyLocationPlatePng(platePath, {
-    showTitle: bible.show_title,
-    locationName: bible.location_name,
-    doorwayHeightM: bible.doorway_height_m,
-    cast: bible.cast,
-    accentHex: preset.accent_hex,
-  });
+  // 4. Assemble True Multi-Shot Hard-Cut Episode Video (each beat cuts to its matching Character Shot!)
+  //    with subtle sitcom camera punch-in + bold readable captions + Deterministic Broadcast FINISH Post-Processor!
+  const shotMap = { wide: widePath, human_cu: humanPath, robot_cu: robotPath };
+  const segPaths = [];
+  for (const b of timedBeats) {
+    const segPath = path.join(mediaDir, `${runId}_seg_${String(b.beat_index).padStart(2, "0")}.mp4`);
+    const imgSrc = shotMap[b.shot_key] || widePath;
+    const frames = Math.max(30, Math.round(b.duration_sec * 30));
+    const header = escapeDrawtext(
+      `${b.speaker.toUpperCase()}  ·  ${b.camera_shot}${b.mouthless_lock ? "  ·  FROZEN VISOR LOCK" : ""}`
+    );
+    const caption = escapeDrawtext(b.text.slice(0, 74));
+    // Subtle organic sitcom zoom (1.0 -> 1.04) on human shots, locked dead-still on mouthless robot shots!
+    const motionFilter = b.mouthless_lock
+      ? `scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30`
+      : `scale=1408:792:force_original_aspect_ratio=increase,crop=1408:792,zoompan=z='min(1.04,1+0.0005*on)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1280x720:fps=30`;
 
-  // 4. Render Episode Master MP4 with Deterministic Broadcast FINISH Post-Processor
-  //    (gblur=sigma=0.35 intentional TV softness + noise=alls=4 low-luma grain + lifted blacks eq=brightness=0.02:contrast=0.96)
+    execFileSync(
+      "ffmpeg",
+      [
+        "-y",
+        "-loop", "1", "-t", b.duration_sec.toFixed(2), "-i", imgSrc,
+        "-vf",
+        `${motionFilter},` +
+        `drawbox=x=0:y=0:w=1280:h=46:color=#0b0d14@0.78:t=fill,` +
+        `drawbox=x=0:y=44:w=1280:h=3:color=${b.robot_dsp ? "#38bdf8" : preset.accent_hex}@1:t=fill,` +
+        `drawbox=x=32:y=624:w=1216:h=72:color=#0b0d14@0.86:t=fill,` +
+        `drawtext=${fontOpt}text='${header}':x=28:y=13:fontsize=17:fontcolor=${b.robot_dsp ? "#38bdf8" : preset.accent_hex},` +
+        `drawtext=${fontOpt}text='${escapeDrawtext(`${b.start_sec.toFixed(1)}s-${b.end_sec.toFixed(1)}s`)}':x=1150:y=14:fontsize=15:fontcolor=#cbd5e1,` +
+        `drawtext=${fontOpt}text='${caption}':x=(w-text_w)/2:y=646:fontsize=25:fontcolor=white,` +
+        // Deterministic Broadcast FINISH Post-Processor (softness + low-luma grain + lifted blacks)
+        `gblur=sigma=0.35,noise=alls=4:allf=t,eq=brightness=0.02:contrast=0.96,format=yuv420p`,
+        "-t", b.duration_sec.toFixed(2),
+        "-an",
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-pix_fmt", "yuv420p",
+        segPath,
+      ],
+      { stdio: "pipe", timeout: 45_000, windowsHide: true }
+    );
+    segPaths.push(segPath);
+  }
+
   const episodeFile = `${runId}_episode_broadcast_finish.mp4`;
   const episodePath = path.join(mediaDir, episodeFile);
-  const beatDrawtexts = timedBeats
-    .map((b) => {
-      const header = escapeDrawtext(
-        `[${b.start_sec.toFixed(1)}s-${b.end_sec.toFixed(1)}s] ${b.speaker.toUpperCase()} (${b.audio_ref}) · ${b.camera_shot}${b.mouthless_lock ? " · FROZEN VISOR LOCK" : ""}`
-      );
-      const caption = escapeDrawtext(b.text.slice(0, 74));
-      return (
-        `drawtext=${fontOpt}text='${header}':x=42:y=76:fontsize=19:fontcolor=${b.robot_dsp ? "#38bdf8" : preset.accent_hex}:enable='between(t,${b.start_sec},${b.end_sec})',` +
-        `drawtext=${fontOpt}text='${caption}':x=42:y=600:fontsize=24:fontcolor=white:enable='between(t,${b.start_sec},${b.end_sec})'`
-      );
-    })
-    .join(",");
-
+  const segListPath = path.join(mediaDir, `${runId}_seg_concat.txt`);
+  fs.writeFileSync(
+    segListPath,
+    segPaths.map((p) => `file '${path.resolve(p).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"),
+    "utf8"
+  );
   execFileSync(
     "ffmpeg",
     [
       "-y",
-      "-loop", "1", "-t", totalDur.toFixed(2), "-i", platePath,
+      "-f", "concat", "-safe", "0", "-i", segListPath,
       "-i", masterAudioPath,
-      "-filter_complex",
-      `[0:v]scale=1280:720,fps=30,` +
-      `drawbox=x=24:y=66:w=1232:h=44:color=#121216@0.86:t=fill,` +
-      `drawbox=x=24:y=582:w=1232:h=64:color=#121216@0.9:t=fill,` +
-      `${beatDrawtexts},` +
-      // Deterministic Broadcast FINISH Post-Processor (softness + low-luma grain + lifted blacks)
-      `gblur=sigma=0.35,noise=alls=4:allf=t,eq=brightness=0.02:contrast=0.96,format=yuv420p[vout]`,
-      "-map", "[vout]",
-      "-map", "1:a",
-      "-t", totalDur.toFixed(2),
-      "-c:v", "libx264",
-      "-preset", "veryfast",
-      "-pix_fmt", "yuv420p",
+      "-map", "0:v:0",
+      "-map", "1:a:0",
+      "-c:v", "copy",
       "-c:a", "aac",
       "-b:a", "192k",
+      "-shortest",
       "-movflags", "+faststart",
       episodePath,
     ],
-    { stdio: "pipe", timeout: 60_000, windowsHide: true }
+    { stdio: "pipe", timeout: 45_000, windowsHide: true }
   );
+  try { fs.unlinkSync(segListPath); } catch { /* ignore */ }
+  for (const sp of segPaths) {
+    try { fs.unlinkSync(sp); } catch { /* ignore */ }
+  }
 
-  // 5. Extract 3-Second Tail Continuity Clip (-sseof -3) + Next-Part Close-Up Start Frame PNG
+  // 5. Extract 3-Second Tail Continuity Clip (-sseof -3) + Next-Part Start Frame PNG (now showing real character art!)
   const tail3sFile = `${runId}_tail3s_continuity.mp4`;
   const tail3sPath = path.join(mediaDir, tail3sFile);
   execFileSync(
@@ -465,13 +642,13 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
     { stdio: "pipe", timeout: 15_000, windowsHide: true }
   );
 
-  // 6. Stamp GlyphSmith Ed25519 + package ALL 5 Portable Skills + Visual Style + Episode + 3s Tail into .zip
+  // 6. Stamp GlyphSmith Ed25519 + package ALL 5 Portable Skills + Character Shots + Episode + 3s Tail into .zip
   const stamp = stampProvenanceGlyph(db, {
     emoji: "🎬",
     title: `5-Skill Show Bible: ${bible.show_title}`,
-    author: "FRAYMUS 5-Skill Show Bible v6.0",
+    author: "FRAYMUS 5-Skill Show Bible v6.1",
     asset_url: `/api/media-files/${episodeFile}`,
-    note: `5 Portable SKILL.md files · ${timedBeats.length} voice-timed beats · Broadcast FINISH + 3s Tail`,
+    note: `5 Portable SKILL.md · ${visualEngine} · ${timedBeats.length} voice-timed hard cuts`,
   });
 
   const zipEntries = [
@@ -480,8 +657,11 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
     { name: "VOICE_TIMED_ANIMATION_PROMPT.md", data: Buffer.from(voiceTimedPrompt, "utf8") },
     { name: "OUTFIT_ONLY_EDIT_PROMPT.md", data: Buffer.from(bible.prompts.outfit_only_edit, "utf8") },
     { name: "EMPTY_LOCATION_PLATE_PROMPT.md", data: Buffer.from(bible.prompts.empty_location_plate, "utf8") },
-    { name: "SHOW_BIBLE_MANIFEST.json", data: Buffer.from(JSON.stringify({ run_id: runId, show_title: bible.show_title, timed_beats: timedBeats, fx_id: stamp.fx_id }, null, 2), "utf8") },
-    { name: plateFile, data: fs.readFileSync(platePath) },
+    { name: "SHOW_BIBLE_MANIFEST.json", data: Buffer.from(JSON.stringify({ run_id: runId, show_title: bible.show_title, visual_engine: visualEngine, timed_beats: timedBeats, fx_id: stamp.fx_id }, null, 2), "utf8") },
+    { name: `plates/${plateFile}`, data: fs.readFileSync(platePath) },
+    { name: `shots/${wideFile}`, data: fs.readFileSync(widePath) },
+    { name: `shots/${humanFile}`, data: fs.readFileSync(humanPath) },
+    { name: `shots/${robotFile}`, data: fs.readFileSync(robotPath) },
     { name: nextStartFrameFile, data: fs.readFileSync(nextStartFramePath) },
     { name: episodeFile, data: fs.readFileSync(episodePath) },
     { name: tail3sFile, data: fs.readFileSync(tail3sPath) },
@@ -496,6 +676,7 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
     show_title: bible.show_title,
     preset_name: bible.preset_name,
     location_name: bible.location_name,
+    visual_engine: visualEngine,
     duration_sec: totalDur,
     measured_lufs: lufsInfo?.integrated_lufs ?? -14.0,
     skills_count: bible.skills.length,
@@ -504,6 +685,11 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
     timed_beats: timedBeats,
     voice_timed_prompt: voiceTimedPrompt,
     location_plate_url: `/api/media-files/${plateFile}`,
+    shot_frames: [
+      { key: "wide", label: `Wide Two-Shot (${dan.name} + ${bot.name})`, url: `/api/media-files/${wideFile}` },
+      { key: "human_cu", label: `${dan.name} Close-Up`, url: `/api/media-files/${humanFile}` },
+      { key: "robot_cu", label: `${bot.name} Frozen Visor Close-Up`, url: `/api/media-files/${robotFile}` },
+    ],
     episode_video_url: `/api/media-files/${episodeFile}`,
     tail_3s_video_url: `/api/media-files/${tail3sFile}`,
     next_start_frame_url: `/api/media-files/${nextStartFrameFile}`,
@@ -521,7 +707,7 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
     chain_run_id: "",
     source_system: "cartoon_skill_bible",
     severity: "success",
-    payload_summary: `Exported 5-Skill Cartoon Show Bible "${run.show_title}" (${run.timed_beats.length} voice-timed beats, Broadcast FINISH, 3s tail continuity, ${run.zip_size_mb} MB .zip).`,
+    payload_summary: `Exported 5-Skill Cartoon Show Bible "${run.show_title}" (${visualEngine}, ${run.timed_beats.length} voice-timed character cuts, ${run.zip_size_mb} MB .zip).`,
   });
 
   return { run };

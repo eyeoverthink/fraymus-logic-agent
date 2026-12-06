@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { generateComfyImage, probeComfyUI } from "./comfyClient.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
 import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
@@ -122,10 +123,10 @@ function resolveDrawtextFontOption() {
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) {
-      return `fontfile='${p.replace(/:/g, "\\:")}':`;
+      return `fontfile='${p.replace(/:/g, "\\:")}':expansion=none:`;
     }
   }
-  return "";
+  return "expansion=none:";
 }
 
 function escapeDrawtext(text = "") {
@@ -411,14 +412,57 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
   const outH = isVertical ? 1280 : 720;
   const fontOpt = resolveDrawtextFontOption();
 
-  // 1. Render 4:5 Product Reference Sheet (@Image1)
+  // 1. Render 4:5 Product Reference Sheet (@Image1) + Cinematic Hero Ad Scene on Local RTX SDXL when online!
+  const comfy = offlineOnly ? { online: false } : await probeComfyUI();
+  const useRtx = Boolean(comfy.online && comfy.hasSdxl && opts.use_rtx_art !== false);
+  const sdxlCkpt = comfy.checkpoints?.find((c) => /sd_xl_base/i.test(c)) || comfy.checkpoints?.[0] || "";
+
   const productSheetFile = `${packId}_product_sheet_4x5.png`;
   const productSheetPath = path.join(mediaDir, productSheetFile);
-  render4x5ProductSheetPng(productSheetPath, {
-    productName: blueprint.product_name,
-    primarySku: blueprint.skus[0],
-    lookbookName: blueprint.lookbook_name,
-  });
+  const heroBgFile = `${packId}_hero_ad_scene.png`;
+  const heroBgPath = path.join(mediaDir, heroBgFile);
+  let visualEngine = "offline-commercial-grid";
+
+  if (useRtx) {
+    try {
+      const baseSeed = Math.floor(Math.random() * 1_000_000_000);
+      await generateComfyImage({
+        prompt: `Commercial editorial 4:5 multi-view product photography reference sheet of a sleek matte snack foil bag (${blueprint.product_name} ${blueprint.skus[0]?.variant_name || ""}), front view and three-quarter angle on clean white studio backdrop, crisp soft commercial lighting, luxury packaging photography`,
+        negativePrompt: "gibberish text, watermark, messy background, blurry, deformed, cartoon",
+        width: 768,
+        height: 960,
+        steps: 20,
+        cfg: 7.0,
+        seed: baseSeed,
+        checkpoint: sdxlCkpt,
+        outPath: productSheetPath,
+      });
+      await generateComfyImage({
+        prompt: `${blueprint.compiled_style_block} Cinematic commercial shot of a charismatic young man holding and enjoying a premium matte foil snack bag (${blueprint.product_name}) in a stylish modern moody interior, shallow depth of field, high-budget TV commercial cinematography, crisp rim lighting`,
+        negativePrompt: "gibberish text, watermark, logo, blurry, deformed hands, extra fingers, cartoon, low quality",
+        width: isVertical ? 768 : 1024,
+        height: isVertical ? 1024 : 576,
+        steps: 20,
+        cfg: 7.0,
+        seed: baseSeed + 1,
+        checkpoint: sdxlCkpt,
+        outPath: heroBgPath,
+      });
+      visualEngine = `rtx-comfyui:${sdxlCkpt}`;
+    } catch {
+      render4x5ProductSheetPng(productSheetPath, {
+        productName: blueprint.product_name,
+        primarySku: blueprint.skus[0],
+        lookbookName: blueprint.lookbook_name,
+      });
+    }
+  } else {
+    render4x5ProductSheetPng(productSheetPath, {
+      productName: blueprint.product_name,
+      primarySku: blueprint.skus[0],
+      lookbookName: blueprint.lookbook_name,
+    });
+  }
 
   // 2. Synthesize Master Audio Track (or extract exact duration from optional source vault video)
   let exactDurSec = blueprint.duration_sec;
@@ -486,10 +530,12 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
     const finalVarFile = `${packId}_sku_${i + 1}_${sku.id}.mp4`;
     const finalVarPath = path.join(mediaDir, finalVarFile);
 
-    const cardW = isVertical ? 440 : 460;
-    const cardH = isVertical ? 440 : 460;
-    const cardX = isVertical ? Math.round((outW - cardW) / 2) : 740;
-    const cardY = isVertical ? 260 : 130;
+    const cardW = isVertical ? 260 : 300;
+    const cardH = isVertical ? 260 : 300;
+    const cardX = isVertical ? outW - cardW - 28 : outW - cardW - 44;
+    const cardY = isVertical ? outH - cardH - 86 : outH - cardH - 76;
+    const hasHeroBg = fs.existsSync(heroBgPath);
+    const totalFrames = Math.max(30, Math.round((exactDurationMs / 1000) * 30));
 
     // Step 3A: Render silent variant trimmed to exact master duration (-t <trimDurStr> -an)
     if (sourceVideoPath) {
@@ -517,6 +563,42 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
         ],
         { stdio: "pipe", timeout: 45_000, windowsHide: true }
       );
+    } else if (hasHeroBg) {
+      // Real RTX Hero Commercial Scene with smooth push-in motion + subtle SKU accent lighting tint + crisp @Image2 Label Authority!
+      const sw = Math.round(outW * 1.12);
+      const sh = Math.round(outH * 1.12);
+      const skuTint =
+        i === 0
+          ? "colorbalance=gs=0.05:gm=0.03"
+          : i === 1
+            ? "colorbalance=rs=0.07:rm=0.04:bs=-0.03"
+            : "colorbalance=bs=0.07:bm=0.04:rs=-0.02";
+      execFileSync(
+        "ffmpeg",
+        [
+          "-y",
+          "-loop", "1", "-t", trimDurStr, "-i", heroBgPath,
+          "-loop", "1", "-t", trimDurStr, "-i", labelPath,
+          "-filter_complex",
+          `[0:v]scale=${sw}:${sh}:force_original_aspect_ratio=increase,crop=${sw}:${sh},` +
+          `zoompan=z='min(1.08,1+0.0004*on)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${totalFrames}:s=${outW}x${outH}:fps=30,${skuTint}[bg];` +
+          `[1:v]scale=${cardW}:${cardH}[lbl];` +
+          `[bg][lbl]overlay=x=${cardX}:y=${cardY}:shortest=1,` +
+          `drawbox=x=0:y=0:w=${outW}:h=72:color=#070b14@0.80:t=fill,` +
+          `drawbox=x=0:y=68:w=${outW}:h=4:color=${sku.accent_hex}@1:t=fill,` +
+          `drawbox=x=0:y=${outH - 58}:w=${outW}:h=58:color=#070b14@0.82:t=fill,` +
+          `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.product_name.toUpperCase()} · SKU #${i + 1}: ${sku.variant_name}`)}':x=26:y=22:fontsize=22:fontcolor=white,` +
+          `drawtext=${fontOpt}text='${escapeDrawtext(`EXACT TRIM ${exactDurationMs}ms · 0ms DRIFT · @Image2 LABEL LOCK`)}':x=26:y=${outH - 38}:fontsize=15:fontcolor=${sku.accent_hex},format=yuv420p[vout]`,
+          "-map", "[vout]",
+          "-t", trimDurStr,
+          "-an",
+          "-c:v", "libx264",
+          "-preset", "veryfast",
+          "-pix_fmt", "yuv420p",
+          silentVarPath,
+        ],
+        { stdio: "pipe", timeout: 60_000, windowsHide: true }
+      );
     } else {
       execFileSync(
         "ffmpeg",
@@ -532,10 +614,8 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
           `drawbox=x=0:y=0:w=${outW}:h=76:color=#070b14@0.92:t=fill,` +
           `drawbox=x=0:y=72:w=${outW}:h=4:color=${sku.accent_hex}@1:t=fill,` +
           `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.product_name.toUpperCase()} · SKU #${i + 1}: ${sku.variant_name}`)}':x=32:y=24:fontsize=24:fontcolor=white,` +
-          `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.lookbook_name} · ${blueprint.aspect}`)}':x=32:y=${isVertical ? 760 : 180}:fontsize=18:fontcolor=${sku.accent_hex},` +
-          `drawtext=${fontOpt}text='${escapeDrawtext(`@Image2 TYPOGRAPHY AUTHORITY LOCKED`)}':x=32:y=${isVertical ? 802 : 222}:fontsize=16:fontcolor=#e2e8f0,` +
-          `drawtext=${fontOpt}text='${escapeDrawtext(`EXACT TRIM: ${exactDurationMs}ms · 0ms AUDIO DRIFT`)}':x=32:y=${isVertical ? 844 : 264}:fontsize=16:fontcolor=#94a3b8,` +
-          `drawtext=${fontOpt}text='${escapeDrawtext(blueprint.platform_mode_name)}':x=32:y=${outH - 48}:fontsize=15:fontcolor=white,format=yuv420p[vout]`,
+          `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.lookbook_name} · ${blueprint.aspect}`)}':x=32:y=${isVertical ? 140 : 140}:fontsize=18:fontcolor=${sku.accent_hex},` +
+          `drawtext=${fontOpt}text='${escapeDrawtext(`EXACT TRIM: ${exactDurationMs}ms · 0ms AUDIO DRIFT`)}':x=32:y=${outH - 48}:fontsize=15:fontcolor=white,format=yuv420p[vout]`,
           "-map", "[vout]",
           "-t", trimDurStr,
           "-an",
@@ -634,6 +714,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
   const pack = {
     id: packId,
     created_at: new Date().toISOString(),
+    visual_engine: visualEngine,
     product_name: blueprint.product_name,
     lookbook_name: blueprint.lookbook_name,
     platform_mode_name: blueprint.platform_mode_name,
@@ -641,6 +722,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
     exact_duration_ms: exactDurationMs,
     measured_lufs: lufsInfo?.integrated_lufs ?? -14.0,
     product_sheet_url: `/api/media-files/${productSheetFile}`,
+    hero_scene_url: fs.existsSync(heroBgPath) ? `/api/media-files/${heroBgFile}` : "",
     master_audio_url: `/api/media-files/${masterAudioFile}`,
     sku_variants: skuOutputs,
     zip_url: `/api/media-files/${zipFile}`,

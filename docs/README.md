@@ -25,6 +25,7 @@ Every major release from `v1.0.0` through `v6.0.0` is verified live against a re
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v6.1.0`** | **Live Local RTX 5070 Character, Scene & Product Visual Upgrade + HTTP `206` Streaming** (2×2 Decoded Frame Proof: `Cold Storage` Dan+Bruiser Sitcom Two-Shot · `VICE HORIZON VI` UE5 Cast & Cybertruck · `ZESTA` 4:5 Studio Product Shoot · `Not Bad for an AI` Neon Stage + Dual-State RTX Twin) | ![v6.1.0 RTX 4-Studio Proof Grid](screenshots/74-rtx-4studio-visual-proof-grid-v61.png) |
 | **`v6.0.0`** | **5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine** (5 Portable `SKILL.md` Files `STYLE` vs `FINISH` + `ffprobe` Voice-Timed Hard Cuts `0.0s–14.1s` + Mouthless Robot Lock + Broadcast `FINISH` `-15.7 LUFS` + `3s` Tail + `2.0m` Plate + `0.83 MB` `.zip`) | ![v6.0.0 5-Skill Cartoon Show Bible](screenshots/73-cartoon-5skill-show-bible-v60.png) |
 | **`v5.9.0`** | **Music-First Game Trailer Architect & 8-Block Sequence Compiler** (`110 BPM` Music-First + 2-View `18%` Neutral Gray Prop Sheet + 8-Block Prompt + Shot #2 Critique Patch + `1920×1080` De-AI LUT Finalize `-16.2 LUFS` + `0.79 MB` `.zip`) | ![v5.9.0 Game Trailer Architect](screenshots/72-trailer-architect-8block-v59.png) |
 | **`v5.8.0`** | **Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory** (Zero-Subject Style Block `CLEAN ✓` + `4:5` Product Sheet + `@Image2` Label Lock + 3 Deduplicated SKU Variants Locked to `8000ms` `-15.9 LUFS` + `0.88 MB` `.zip`) | ![v5.8.0 Ad Multiplier Studio](screenshots/71-ad-multiplier-label-authority-v58.png) |
@@ -52,4 +53,4 @@ Every major release from `v1.0.0` through `v6.0.0` is verified live against a re
 | **`v4.1.0`** | **Sovereign Premiere Delivery Portal & Approve-to-Publish** (`/premiere/:slug` Screening Room + offline SHA-256/Ed25519 audit + Client Sign-Off) | ![v4.1.0 Premiere Screening Room](screenshots/51-sovereign-premiere-screening-room-v41.png) |
 | **`v4.0.0`** | **Autonomous 6-Stage Film Director Agent** (1-Brief → Blender 5.3 `.glb` → Master MP4 → Social Pack → Premiere Dossier in `27.1s`) | ![v4.0.0 Autonomous Director](screenshots/50-autonomous-film-director-v4.png) |
 
-All 73 historical screenshots (from `01` through `73`) live inside [`docs/screenshots/`](screenshots/).
+All 74 historical screenshots (from `01` through `74`) live inside [`docs/screenshots/`](screenshots/).

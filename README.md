@@ -1,11 +1,11 @@
-# FRAYMUS Logic Agent (`v6.0.0`)
+# FRAYMUS Logic Agent (`v6.1.0`)
 
-[![Release: v6.0.0](https://img.shields.io/badge/release-v6.0.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v6.1.0](https://img.shields.io/badge/release-v6.1.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 73 Live Verified](https://img.shields.io/badge/live%20proofs-73%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 74 Live Verified](https://img.shields.io/badge/live%20proofs-74%20screenshots-f59e0b.svg)](docs/README.md)
 
 **A 100% sovereign local AI filmmaking, neural digital-twin avatar, AI music video, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, multi-language dubbing, and cryptographic multi-agent engineering workstation.**  
 Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
@@ -90,7 +90,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. 5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine (`v6.0.0`)
+### 1. Live Local RTX 5070 Character, Scene & Product Visual Engine + HTTP `206` Streaming (`v6.1.0`)
+
+#### Real Local RTX 5070 Decoded Video Frames (`Cold Storage` 2D Sitcom Cast Two-Shot · `VICE HORIZON VI` UE5 Protagonist & Cybertruck · `ZESTA` 4:5 Commercial Product Shoot · `Not Bad for an AI` Neon Stage + Dual-State RTX Twin)
+![Live RTX 5070 4-Studio Visual Verification Grid v6.1.0](docs/screenshots/74-rtx-4studio-visual-proof-grid-v61.png)
+
+---
+
+### 2. 5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine (`v6.0.0`)
 
 #### 5 Portable `SKILL.md` Files (`STYLE` vs `FINISH`) · `ffprobe` Voice-Timed Hard Cuts (`0.0s–14.1s`) + Mouthless Robot Lock · Broadcast `FINISH` (`-15.7 LUFS`) + `3s` Tail Continuity + `2.0m` Doorway Plate (`0.83 MB` `.zip`)
 ![5-Skill Modular Cartoon Show Bible and Voice-Timed Episode Engine v6.0.0](docs/screenshots/73-cartoon-5skill-show-bible-v60.png)
@@ -371,8 +378,9 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v6.0.0`)
+## Release History (`v1.0.0` → `v6.1.0`)
 
+- **`v6.1.0`**: Live Local RTX 5070 Character, Scene & Commercial Product Engine across `v5.7`–`v6.0` (real SDXL 2D sitcom cast hard-cuts, 4-shot UE5 trailer keyframes, luxury `4:5` product shoots + Fincher-lit hero commercials, 3-member `8mm` dark-room K-pop swap sheets) + HTTP `206 Partial Content` Byte-Range Video/Audio Streaming on `/api/media-files/*`
 - **`v6.0.0`**: 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine (5 Portable `SKILL.md` Files separating `STYLE` vs `FINISH`, Outfit-Only `@image1` Edit, Empty Location Plate + `2.0m` Doorway Scale Anchor, `ffprobe` Voice-Timed Hard Cuts, Mouthless Robot Lock, Broadcast `FINISH` Post-Processor & `3s` Tail Continuity `.zip`)
 - **`v5.9.0`**: Music-First Game Trailer Architect & 8-Block Sequence Compiler (Soundtrack BPM Lock, 2-View `18%` Neutral Gray Prop/Vehicle Sheet, Location-Without-Reference Pure Text Trick, Video Character Elements + Phone-Speaker DSP, 8-Block Prompt, `480p` Draft → Shot Critique Patch → `1080p` De-AI Optical Depth/LUT Finalize)
 - **`v5.8.0`**: Sovereign Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory (Zero-Subject Lookbook Style Block + 3 Levers, `<=5s` `9:16` Scroll-Stopper vs Benefit Narrative, `4:5` Product Sheet + `@Image2` Label Authority + Shot-Scale Typography Guardrail, SHA-256 Deduplicated Exact-ms SKU Multiplier `.zip`)

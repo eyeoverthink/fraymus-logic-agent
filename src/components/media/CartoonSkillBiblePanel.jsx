@@ -345,6 +345,23 @@ export default function CartoonSkillBiblePanel() {
                   ))}
                 </div>
 
+                {/* Character Shot Gallery */}
+                {Array.isArray(activeRun.shot_frames) && activeRun.shot_frames.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-mono text-muted-foreground">
+                      Rendered Cast &amp; Scene Hard-Cut Frames ({activeRun.visual_engine || "rtx"})
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {activeRun.shot_frames.map((sf) => (
+                        <div key={sf.key} className="space-y-0.5">
+                          <img src={sf.url} alt={sf.label} className="w-full aspect-video object-cover rounded border" />
+                          <div className="text-[9px] font-mono text-muted-foreground truncate">{sf.label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* 3s Tail Continuity + Part 2 Start Frame + Empty Location Plate */}
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">

@@ -1,7 +1,7 @@
-// FRAYMUS v5.9.0 — Music-First Game Trailer Architect, 2-View 18% Gray Prop Sheets & 8-Block Sequence Compiler
+// FRAYMUS v6.1.0 — Music-First Game Trailer Architect, 2-View 18% Gray Prop Sheets & 8-Block Sequence Compiler
 // Abstracted 100% locally ($0.00 cloud cost) from Dan Kieft's GTA 6 AI Trailer workflow (GOR4Fn0GGes):
 //   1. Music-First Structural Anchor (Lock BPM + Suno Style + [Intro]/[Build]/[Riser]/[Silence]/[Drop]/[Final Hit] FIRST)
-//   2. 2-View 18% Neutral Gray Prop/Vehicle Sheet (Full Side Profile Left + 3/4 Front Right) + Location-Without-Reference Text Trick
+//   2. Real RTX SDXL 2-View 18% Neutral Gray Prop/Vehicle Sheet + 4 Real Multi-Shot UE5 Trailer Keyframes (Aerial, Cast Medium, Over-Shoulder, Launch)
 //   3. Video Character Elements (@video1 / @video2 Identity + Voice Lock + Phone-Speaker Bandpass DSP)
 //   4. 8-Block Multi-Shot Sequence Compiler ([GOAL]/[REFERENCES]/[CONTINUITY]/[SHOT 1..N]/[VISUAL STYLE]/[CAMERA & PERFORMANCE]/[AUDIO]/[EXCLUSIONS])
 //   5. Two-Stage Draft (480p) -> Shot-Level Critique Patch Loop -> 1080p Finalize + De-AI Optical Depth/LUT Finishing Pass + .zip
@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { generateComfyImage, probeComfyUI } from "./comfyClient.js";
 import { jamFraymusBand } from "./fraymusBand.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
@@ -127,6 +128,14 @@ function resolveDrawtextFontOption() {
     }
   }
   return "expansion=none:";
+}
+
+function truncateAtWord(text = "", maxLen = 78) {
+  const s = String(text || "").trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > 20 ? cut.slice(0, sp) : cut) + "...";
 }
 
 function escapeDrawtext(text = "") {
@@ -259,9 +268,8 @@ export function compileTrailerSequenceCore(opts = {}) {
   };
 }
 
-function render2ViewPropSheetPng(outPath, { propName, title, accentHex }) {
+function renderFallback2ViewPropSheetPng(outPath, { propName, title, accentHex }) {
   const fontOpt = resolveDrawtextFontOption();
-  // Flat 18% Neutral Gray (#2E2E2E) seamless 2-View Prop Sheet (Full Side Profile Left + 3/4 Front Right)
   execFileSync(
     "ffmpeg",
     [
@@ -270,21 +278,17 @@ function render2ViewPropSheetPng(outPath, { propName, title, accentHex }) {
       "-i", "color=c=#2E2E2E:s=1280x720:d=0.1",
       "-vf",
       [
-        // Clean flat 18% neutral gray with subtle floor contact shadow bands
         `drawbox=x=110:y=470:w=460:h=16:color=#1a1a1a@0.75:t=fill`,
         `drawbox=x=710:y=470:w=440:h=16:color=#1a1a1a@0.75:t=fill`,
-        // Left: Stylized Side Profile silhouette
         `drawbox=x=150:y=320:w=380:h=120:color=#64748b@1:t=fill`,
         `drawbox=x=210:y=264:w=220:h=62:color=#94a3b8@1:t=fill`,
         `drawbox=x=194:y=414:w=66:h=62:color=#0f172a@1:t=fill`,
         `drawbox=x=420:y=414:w=66:h=62:color=#0f172a@1:t=fill`,
-        // Right: Stylized 3/4 Front View silhouette
         `drawbox=x=755:y=308:w=350:h=136:color=#64748b@1:t=fill`,
         `drawbox=x=810:y=252:w=240:h=64:color=#94a3b8@1:t=fill`,
         `drawbox=x=775:y=340:w=310:h=10:color=${accentHex}@0.95:t=fill`,
         `drawbox=x=780:y=416:w=62:h=60:color=#0f172a@1:t=fill`,
         `drawbox=x=1016:y=416:w=62:h=60:color=#0f172a@1:t=fill`,
-        // Minimal subtle metadata bar at bottom (studio preview indicator)
         `drawbox=x=0:y=656:w=1280:h=64:color=#18181b@0.92:t=fill`,
         `drawtext=${fontOpt}text='${escapeDrawtext(`2-VIEW 18% NEUTRAL GRAY PROP SHEET (@image1)  ·  ${propName}`)}':x=36:y=674:fontsize=18:fontcolor=white`,
         `drawtext=${fontOpt}text='${escapeDrawtext("LEFT: FULL SIDE PROFILE   |   RIGHT: 3/4 FRONT VIEW   |   SOLE REF FOR LOCATION")}':x=36:y=698:fontsize=13:fontcolor=${accentHex}`,
@@ -297,9 +301,11 @@ function render2ViewPropSheetPng(outPath, { propName, title, accentHex }) {
   );
 }
 
-function renderTrailerVideo({
+function renderMultiShotTrailerVideo({
   outPath,
-  propSheetPath,
+  mediaDir,
+  runId,
+  shotImagePaths,
   masterAudioPath,
   compiled,
   preset,
@@ -309,24 +315,9 @@ function renderTrailerVideo({
   const is1080 = resolution === "1080p";
   const w = is1080 ? 1920 : 854;
   const h = is1080 ? 1080 : 480;
-  const dur = Math.max(8, compiled.total_sec);
   const fontOpt = resolveDrawtextFontOption();
-  const sFont = is1080 ? 34 : 18;
-  const subFont = is1080 ? 24 : 13;
-
-  const shotOverlays = compiled.shots
-    .map((s) => {
-      const txt = escapeDrawtext(`SHOT ${s.shot_num} (${s.t_start}s-${s.t_end}s) · ${s.title}  [${s.cut_type}]`);
-      return `drawtext=${fontOpt}text='${txt}':x=42:y=${Math.round(h * 0.08)}:fontsize=${sFont}:fontcolor=white:enable='between(t,${s.t_start},${s.t_end})'`;
-    })
-    .join(",");
-
-  const actionOverlays = compiled.shots
-    .map((s) => {
-      const txt = escapeDrawtext(String(s.action || "").slice(0, 78));
-      return `drawtext=${fontOpt}text='${txt}':x=42:y=${Math.round(h * 0.86)}:fontsize=${subFont}:fontcolor=#e2e8f0:enable='between(t,${s.t_start},${s.t_end})'`;
-    })
-    .join(",");
+  const sFont = is1080 ? 30 : 16;
+  const subFont = is1080 ? 22 : 12;
 
   // Dan's exact De-AI Finishing Pass (1080p Finalize): subtle optical softness + warm/teal LUT colorbalance + vignette + natural grain
   const deAiChain = applyDeAiFinish
@@ -337,33 +328,73 @@ function renderTrailerVideo({
     ? `1080p FINALIZED · DE-AI OPTICAL DEPTH + LUT GRADE · ${compiled.bpm} BPM`
     : `480p DRAFT ITERATION · READY FOR SHOT-LEVEL CRITIQUE PATCH`;
 
+  const segPaths = [];
+  for (let i = 0; i < compiled.shots.length; i++) {
+    const s = compiled.shots[i];
+    const segDur = Math.max(1.5, Number(s.t_end) - Number(s.t_start));
+    const frames = Math.max(30, Math.round(segDur * 30));
+    const imgSrc = shotImagePaths[i] || shotImagePaths[0];
+    const segPath = path.join(mediaDir, `${runId}_${resolution}_seg_${i + 1}.mp4`);
+    const shotTitle = escapeDrawtext(`SHOT ${s.shot_num} (${s.t_start}s-${s.t_end}s) · ${s.title}  (${s.cut_type})`);
+    const actionLine = escapeDrawtext(truncateAtWord(s.action || "", 78));
+    // Alternate smooth trailer camera motions: slow push-in on even shots, gentle wide pull-out on odd shots
+    const sw = Math.round(w * 1.12);
+    const sh = Math.round(h * 1.12);
+    const zoomExpr = i % 2 === 0 ? `min(1.08,1+0.0009*on)` : `max(1.0,1.08-0.0008*on)`;
+    execFileSync(
+      "ffmpeg",
+      [
+        "-y",
+        "-loop", "1", "-t", segDur.toFixed(2), "-i", imgSrc,
+        "-vf",
+        `scale=${sw}:${sh}:force_original_aspect_ratio=increase,crop=${sw}:${sh},` +
+        `zoompan=z='${zoomExpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=${w}x${h}:fps=30,` +
+        `drawbox=x=0:y=0:w=${w}:h=${Math.round(h * 0.11)}:color=#090d16@0.76:t=fill,` +
+        `drawbox=x=0:y=${Math.round(h * 0.11)}:w=${w}:h=3:color=${preset.accent_hex}@1:t=fill,` +
+        `drawbox=x=0:y=${Math.round(h * 0.85)}:w=${w}:h=${Math.round(h * 0.15)}:color=#090d16@0.82:t=fill,` +
+        `drawtext=${fontOpt}text='${shotTitle}':x=32:y=${Math.round(h * 0.035)}:fontsize=${sFont}:fontcolor=white,` +
+        `drawtext=${fontOpt}text='${actionLine}':x=32:y=${Math.round(h * 0.875)}:fontsize=${subFont}:fontcolor=#e2e8f0,` +
+        `drawtext=${fontOpt}text='${escapeDrawtext(badgeText)}':x=32:y=${Math.round(h * 0.935)}:fontsize=${Math.max(11, subFont - 2)}:fontcolor=${preset.secondary_hex}` +
+        `${deAiChain},format=yuv420p`,
+        "-t", segDur.toFixed(2),
+        "-an",
+        "-c:v", "libx264",
+        "-preset", is1080 ? "fast" : "veryfast",
+        "-pix_fmt", "yuv420p",
+        segPath,
+      ],
+      { stdio: "pipe", timeout: 60_000, windowsHide: true }
+    );
+    segPaths.push(segPath);
+  }
+
+  const concatPath = path.join(mediaDir, `${runId}_${resolution}_concat.txt`);
+  fs.writeFileSync(
+    concatPath,
+    segPaths.map((p) => `file '${path.resolve(p).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"),
+    "utf8"
+  );
   execFileSync(
     "ffmpeg",
     [
       "-y",
-      "-loop", "1", "-t", dur.toFixed(2), "-i", propSheetPath,
+      "-f", "concat", "-safe", "0", "-i", concatPath,
       "-i", masterAudioPath,
-      "-filter_complex",
-      `[0:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},fps=30,` +
-      `drawbox=x=0:y=0:w=${w}:h=${Math.round(h * 0.16)}:color=#090d16@0.82:t=fill,` +
-      `drawbox=x=0:y=${Math.round(h * 0.82)}:w=${w}:h=${Math.round(h * 0.18)}:color=#090d16@0.86:t=fill,` +
-      `drawbox=x=0:y=${Math.round(h * 0.16)}:w=${w}:h=3:color=${preset.accent_hex}@1:t=fill,` +
-      `${shotOverlays},${actionOverlays},` +
-      `drawtext=${fontOpt}text='${escapeDrawtext(badgeText)}':x=42:y=${Math.round(h * 0.93)}:fontsize=${Math.max(12, subFont - 2)}:fontcolor=${preset.secondary_hex}` +
-      `${deAiChain},format=yuv420p[vout]`,
-      "-map", "[vout]",
-      "-map", "1:a",
-      "-t", dur.toFixed(2),
-      "-c:v", "libx264",
-      "-preset", is1080 ? "fast" : "veryfast",
-      "-pix_fmt", "yuv420p",
+      "-map", "0:v:0",
+      "-map", "1:a:0",
+      "-c:v", "copy",
       "-c:a", "aac",
       "-b:a", "192k",
+      "-shortest",
       "-movflags", "+faststart",
       outPath,
     ],
-    { stdio: "pipe", timeout: 90_000, windowsHide: true }
+    { stdio: "pipe", timeout: 60_000, windowsHide: true }
   );
+  try { fs.unlinkSync(concatPath); } catch { /* ignore */ }
+  for (const sp of segPaths) {
+    try { fs.unlinkSync(sp); } catch { /* ignore */ }
+  }
 }
 
 export async function produceTrailerDraftCore(db, mediaDir, opts = {}) {
@@ -416,7 +447,6 @@ export async function produceTrailerDraftCore(db, mediaDir, opts = {}) {
     try { fs.unlinkSync(rawVo); } catch { /* ignore */ }
   }
 
-  // Mix Music-First Track + Phone-Speaker Dialogue (deadlock-free dual -i sidechain!)
   const masterAudioFile = `${runId}_trailer_master_audio.mp3`;
   const masterAudioPath = path.join(mediaDir, masterAudioFile);
   execFileSync(
@@ -441,21 +471,85 @@ export async function produceTrailerDraftCore(db, mediaDir, opts = {}) {
   );
   const lufsInfo = measureEbuR128(masterAudioPath);
 
-  // 3. Render 2-View 18% Neutral Gray Prop Sheet PNG (@image1)
+  // 3. Render 2-View 18% Neutral Gray Prop Sheet + 4 Real UE5 Multi-Shot Keyframes on Local RTX SDXL!
+  const comfy = offlineOnly ? { online: false } : await probeComfyUI();
+  const useRtx = Boolean(comfy.online && comfy.hasSdxl && opts.use_rtx_art !== false);
+  const sdxlCkpt =
+    comfy.checkpoints?.find((c) => /sd_xl_base/i.test(c)) ||
+    comfy.checkpoints?.[0] ||
+    "";
+
   const propSheetFile = `${runId}_prop_sheet_18gray_2view.png`;
   const propSheetPath = path.join(mediaDir, propSheetFile);
-  render2ViewPropSheetPng(propSheetPath, {
-    propName: compiled.prop_name,
-    title: compiled.title,
-    accentHex: preset.accent_hex,
-  });
+  const shotImageFiles = compiled.shots.map((s) => `${runId}_shot_${s.shot_num}_ue5.png`);
+  const shotImagePaths = shotImageFiles.map((f) => path.join(mediaDir, f));
+  let visualEngine = "offline-prop-blueprint";
 
-  // 4. Render Draft 480p Video first (Draft-First Rule!)
+  const neg = "HUD, minimap, UI, text, watermark, logo, blurry, deformed face, extra limbs, low quality, cartoon wireframe";
+
+  if (useRtx) {
+    try {
+      const baseSeed = Math.floor(Math.random() * 1_000_000_000);
+      // 3A. 2-View 18% Gray Prop Sheet
+      await generateComfyImage({
+        prompt: `2-view 3D vehicle asset turnaround sheet on flat 18% neutral gray studio background, left side profile and right three-quarter front view of ${compiled.prop_name}, Unreal Engine 5 PBR materials, clean even white studio lighting, zero text or labels`,
+        negativePrompt: `people, trees, road, sky, ${neg}`,
+        width: 1024,
+        height: 576,
+        steps: 20,
+        cfg: 7.0,
+        seed: baseSeed,
+        checkpoint: sdxlCkpt,
+        outPath: propSheetPath,
+      });
+
+      // 3B. 4 Real Multi-Shot UE5 Trailer Keyframes featuring Cast + Location + Hero Prop!
+      const shotPrompts = [
+        `Unreal Engine 5 AAA open-world game trailer cinematic aerial drone shot, ${compiled.location_text}, ${compiled.prop_name} parked on sunlit driveway, golden-hour coastal sky, Lumen global illumination, ray-traced reflections`,
+        `Unreal Engine 5 AAA game trailer medium shot, stylish charismatic protagonist man (${compiled.char_a_name}) wearing jacket and sunglasses standing beside ${compiled.prop_name} on sunlit driveway holding smartphone in left hand, palm fronds foreground, golden-hour Lumen lighting`,
+        `Unreal Engine 5 AAA game trailer dramatic three-quarter over-shoulder close-up of ${compiled.char_a_name} looking at glowing smartphone screen beside gleaming reflection of ${compiled.prop_name}, warm golden sunset rim light, cinematic shallow depth`,
+        `Unreal Engine 5 AAA game trailer low 1.2m heroic front three-quarter action shot of ${compiled.prop_name} headlights blazing bright on palm-lined coastal driveway at dusk, dramatic tire launch, ray-traced reflections, next-gen console graphics`,
+      ];
+
+      for (let i = 0; i < shotImagePaths.length; i++) {
+        await generateComfyImage({
+          prompt: shotPrompts[i] || shotPrompts[0],
+          negativePrompt: neg,
+          width: 1024,
+          height: 576,
+          steps: 20,
+          cfg: 7.0,
+          seed: baseSeed + i + 1,
+          checkpoint: sdxlCkpt,
+          outPath: shotImagePaths[i],
+        });
+      }
+      visualEngine = `rtx-comfyui:${sdxlCkpt}`;
+    } catch {
+      renderFallback2ViewPropSheetPng(propSheetPath, {
+        propName: compiled.prop_name,
+        title: compiled.title,
+        accentHex: preset.accent_hex,
+      });
+      for (const p of shotImagePaths) fs.copyFileSync(propSheetPath, p);
+    }
+  } else {
+    renderFallback2ViewPropSheetPng(propSheetPath, {
+      propName: compiled.prop_name,
+      title: compiled.title,
+      accentHex: preset.accent_hex,
+    });
+    for (const p of shotImagePaths) fs.copyFileSync(propSheetPath, p);
+  }
+
+  // 4. Render Draft 480p Video across all 4 shots!
   const draftVideoFile = `${runId}_draft_480p.mp4`;
   const draftVideoPath = path.join(mediaDir, draftVideoFile);
-  renderTrailerVideo({
+  renderMultiShotTrailerVideo({
     outPath: draftVideoPath,
-    propSheetPath,
+    mediaDir,
+    runId,
+    shotImagePaths,
     masterAudioPath,
     compiled,
     preset,
@@ -466,19 +560,25 @@ export async function produceTrailerDraftCore(db, mediaDir, opts = {}) {
   const stamp = stampProvenanceGlyph(db, {
     emoji: "🎬",
     title: `Trailer Draft: ${compiled.title}`,
-    author: "FRAYMUS Trailer Architect v5.9",
+    author: "FRAYMUS Trailer Architect v6.1",
     asset_url: `/api/media-files/${draftVideoFile}`,
-    note: `${compiled.bpm} BPM Music-First · 480p Draft · ${compiled.shots.length} shots`,
+    note: `${compiled.bpm} BPM · ${visualEngine} · 480p Draft · ${compiled.shots.length} shots`,
   });
 
   const run = {
     id: runId,
     created_at: new Date().toISOString(),
     status: "draft_480p",
+    visual_engine: visualEngine,
     title: compiled.title,
     bpm: compiled.bpm,
     measured_lufs: lufsInfo?.integrated_lufs ?? -14.0,
     prop_sheet_url: `/api/media-files/${propSheetFile}`,
+    shot_urls: shotImageFiles.map((f, idx) => ({
+      shot_num: idx + 1,
+      title: compiled.shots[idx]?.title || `Shot ${idx + 1}`,
+      url: `/api/media-files/${f}`,
+    })),
     master_audio_url: `/api/media-files/${masterAudioFile}`,
     phone_voice_url: `/api/media-files/${path.basename(phoneVoPath)}`,
     draft_video_url: `/api/media-files/${draftVideoFile}`,
@@ -498,7 +598,7 @@ export async function produceTrailerDraftCore(db, mediaDir, opts = {}) {
     chain_run_id: "",
     source_system: "trailer_architect",
     severity: "info",
-    payload_summary: `Rendered 480p Draft for "${run.title}" (${run.bpm} BPM, ${compiled.shots.length} shots) — ready for Shot Critique or 1080p Finalize.`,
+    payload_summary: `Rendered 480p Multi-Shot Draft for "${run.title}" (${visualEngine}, ${run.bpm} BPM, ${compiled.shots.length} shots).`,
   });
 
   return { run };
@@ -557,12 +657,17 @@ export function finalizeTrailer1080pCore(db, mediaDir, runId) {
   const preset = TRAILER_SOUNDTRACK_PRESETS.find((p) => p.id === compiled.soundtrack_id) || TRAILER_SOUNDTRACK_PRESETS[0];
   const propSheetPath = path.join(mediaDir, path.basename(run.prop_sheet_url));
   const masterAudioPath = path.join(mediaDir, path.basename(run.master_audio_url));
+  const shotImagePaths = (run.shot_urls || []).length
+    ? run.shot_urls.map((s) => path.join(mediaDir, path.basename(s.url)))
+    : compiled.shots.map(() => propSheetPath);
 
   const finalFile = `${run.id}_final_1080p_deai.mp4`;
   const finalPath = path.join(mediaDir, finalFile);
-  renderTrailerVideo({
+  renderMultiShotTrailerVideo({
     outPath: finalPath,
-    propSheetPath,
+    mediaDir,
+    runId: run.id,
+    shotImagePaths,
     masterAudioPath,
     compiled,
     preset,
@@ -574,17 +679,18 @@ export function finalizeTrailer1080pCore(db, mediaDir, runId) {
   const stamp = stampProvenanceGlyph(db, {
     emoji: "🎬",
     title: `Trailer 1080p Master: ${compiled.title}`,
-    author: "FRAYMUS Trailer Architect v5.9",
+    author: "FRAYMUS Trailer Architect v6.1",
     asset_url: `/api/media-files/${finalFile}`,
-    note: `1080p De-AI Optical Depth + LUT Grade · ${run.critique_patches.length} shot patches`,
+    note: `1080p De-AI Optical Depth + LUT Grade · ${run.visual_engine || "rtx"} · ${run.critique_patches.length} shot patches`,
   });
 
   const zipFile = `${run.id}_trailer_master_kit.zip`;
   const zipEntries = [
     { name: "8_BLOCK_TRAILER_SEQUENCE.md", data: Buffer.from(compiled.prompts.eight_block_sequence, "utf8") },
     { name: "PROP_AND_LOCATION_PROMPTS.md", data: Buffer.from(`${compiled.prompts.prop_sheet_18gray}\n\n${compiled.prompts.location_without_ref}`, "utf8") },
-    { name: "TRAILER_MANIFEST.json", data: Buffer.from(JSON.stringify({ run_id: run.id, compiled, critique_patches: run.critique_patches, fx_id: stamp.fx_id }, null, 2), "utf8") },
+    { name: "TRAILER_MANIFEST.json", data: Buffer.from(JSON.stringify({ run_id: run.id, visual_engine: run.visual_engine, compiled, critique_patches: run.critique_patches, fx_id: stamp.fx_id }, null, 2), "utf8") },
     { name: path.basename(propSheetPath), data: fs.readFileSync(propSheetPath) },
+    ...shotImagePaths.filter((p) => fs.existsSync(p)).map((p) => ({ name: `shots/${path.basename(p)}`, data: fs.readFileSync(p) })),
     { name: path.basename(masterAudioPath), data: fs.readFileSync(masterAudioPath) },
     { name: finalFile, data: fs.readFileSync(finalPath) },
   ];
@@ -611,7 +717,7 @@ export function finalizeTrailer1080pCore(db, mediaDir, runId) {
     chain_run_id: "",
     source_system: "trailer_architect",
     severity: "success",
-    payload_summary: `Finalized 1080p De-AI Master for "${updatedRun.title}" (${updatedRun.zip_size_mb} MB .zip, ${updatedRun.critique_patches.length} critique patches).`,
+    payload_summary: `Finalized 1080p De-AI Multi-Shot Master for "${updatedRun.title}" (${updatedRun.zip_size_mb} MB .zip).`,
   });
 
   return { run: updatedRun };

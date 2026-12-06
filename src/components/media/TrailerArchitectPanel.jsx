@@ -413,6 +413,22 @@ export default function TrailerArchitectPanel() {
                   )}
                 </Button>
 
+                {Array.isArray(activeRun.shot_urls) && activeRun.shot_urls.length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-mono text-muted-foreground">
+                      Rendered Multi-Shot Keyframes ({activeRun.visual_engine || "rtx"})
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {activeRun.shot_urls.map((sh) => (
+                        <div key={sh.shot_num} className="space-y-0.5">
+                          <img src={sh.url} alt={sh.title} className="w-full aspect-video object-cover rounded border" />
+                          <div className="text-[9px] font-mono text-muted-foreground truncate">S{sh.shot_num}: {sh.title}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {activeRun.prop_sheet_url && (
                   <div className="space-y-1">
                     <div className="text-[10px] font-mono text-muted-foreground">

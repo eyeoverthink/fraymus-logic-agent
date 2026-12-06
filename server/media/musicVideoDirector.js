@@ -16,6 +16,7 @@ import {
   generateTwinNeuralLoopCore,
   listDigitalTwins,
 } from "./avatarEngine.js";
+import { generateComfyImage, probeComfyUI } from "./comfyClient.js";
 import { jamFraymusBand } from "./fraymusBand.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
@@ -114,10 +115,10 @@ function resolveDrawtextFontOption() {
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) {
-      return `fontfile='${p.replace(/:/g, "\\:")}':`;
+      return `fontfile='${p.replace(/:/g, "\\:")}':expansion=none:`;
     }
   }
-  return "";
+  return "expansion=none:";
 }
 
 function escapeDrawtext(text = "") {
@@ -336,51 +337,6 @@ export function compileMusicVideoBlueprintCore(opts = {}) {
   };
 }
 
-function buildContactSheetSvg({ title, styleName, bpm, cast, accentHex, secondaryHex }) {
-  const esc = (s) =>
-    String(s || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  const panelTitles = ["FRONT A-POSE", "LEFT PROFILE", "RIGHT PROFILE", "BACK A-POSE"];
-  const topPanels = panelTitles
-    .map((lbl, idx) => {
-      const x = 44 + idx * 298;
-      return `
-        <rect x="${x}" y="98" width="276" height="288" rx="10" fill="#181c28" stroke="#334155" stroke-width="2"/>
-        <circle cx="${x + 138}" cy="170" r="34" fill="#273145" stroke="${idx % 2 === 0 ? accentHex : secondaryHex}" stroke-width="2.5"/>
-        <path d="M${x + 88} 214 L${x + 188} 214 L${x + 206} 342 L${x + 70} 342 Z" fill="#1f2937" stroke="#475569" stroke-width="2"/>
-        <line x1="${x + 20}" y1="136" x2="${x + 256}" y2="136" stroke="#64748b" stroke-dasharray="5 5" stroke-opacity="0.45"/>
-        <line x1="${x + 20}" y1="342" x2="${x + 256}" y2="342" stroke="#64748b" stroke-dasharray="5 5" stroke-opacity="0.45"/>
-        <text x="${x + 138}" y="374" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial" font-size="14" font-weight="700">${lbl}</text>`;
-    })
-    .join("\n");
-
-  const castBadges = cast
-    .map((c, idx) => {
-      const x = 44 + idx * 402;
-      return `
-        <rect x="${x}" y="418" width="382" height="252" rx="12" fill="#090c14" stroke="${idx === 0 ? accentHex : idx === 1 ? secondaryHex : "#f59e0b"}" stroke-width="2.5"/>
-        <circle cx="${x + 191}" cy="520" r="76" fill="#111827" stroke="${idx === 0 ? accentHex : idx === 1 ? secondaryHex : "#f59e0b"}" stroke-width="3" stroke-dasharray="8 4"/>
-        <text x="${x + 191}" y="514" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial" font-size="22" font-weight="800">8mm FISHEYE</text>
-        <text x="${x + 191}" y="540" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="13">POSE-LOCKED SWAP #${idx + 1}</text>
-        <text x="${x + 18}" y="630" fill="#ffffff" font-family="Segoe UI, Arial" font-size="18" font-weight="700">${esc(c.slot)} · ${esc(c.name)}</text>
-        <text x="${x + 18}" y="654" fill="#94a3b8" font-family="Segoe UI, Arial" font-size="12">${esc(String(c.role || "").slice(0, 56))}</text>`;
-    })
-    .join("\n");
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
-  <rect width="1280" height="720" fill="#0d111a"/>
-  <rect x="24" y="20" width="1232" height="58" rx="10" fill="#151c2c" stroke="#2d3a54"/>
-  <text x="44" y="56" fill="#f8fafc" font-family="Segoe UI, Arial" font-size="22" font-weight="800">${esc(title)} — 6-PANEL A-POSE &amp; 8mm FISHEYE SWAP SHEET</text>
-  <text x="1236" y="55" text-anchor="end" fill="${accentHex}" font-family="Consolas, monospace" font-size="16" font-weight="700">${esc(styleName)} · ${bpm} BPM</text>
-  ${topPanels}
-  ${castBadges}
-  <text x="44" y="700" fill="#64748b" font-family="Consolas, monospace" font-size="12">FRAYMUS v5.7.0 SOVEREIGN MUSIC VIDEO DIRECTOR · VOCAL-ONLY STEM ISOLATION · POSE-CONSISTENT CHARACTER SWAP</text>
-</svg>`;
-}
-
 export async function produceMusicVideoPackCore(db, mediaDir, opts = {}) {
   fs.mkdirSync(mediaDir, { recursive: true });
   const runId = `mv_${crypto.randomBytes(4).toString("hex")}`;
@@ -525,62 +481,130 @@ export async function produceMusicVideoPackCore(db, mediaDir, opts = {}) {
 
   const lufsInfo = measureEbuR128(masterAudioPath);
 
-  // 4. Generate 6-Panel A-Pose & 8mm Fisheye Swap Contact Sheet PNG
-  const contactSheetSvgPath = path.join(mediaDir, `${runId}_sheet.svg`);
+  // 4. Generate 6-Panel A-Pose & 8mm Fisheye Swap Contact Sheet PNG + Real RTX Dark-Room Performers & Concert B-Roll Stage!
+  const comfy = offlineOnly ? { online: false } : await probeComfyUI();
+  const useRtx = Boolean(comfy.online && comfy.hasSdxl && opts.use_rtx_art !== false);
+  const sdxlCkpt = comfy.checkpoints?.find((c) => /sd_xl_base/i.test(c)) || comfy.checkpoints?.[0] || "";
+  const fontOpt = resolveDrawtextFontOption();
   const contactSheetPngFile = `${runId}_6panel_fisheye_swap_sheet.png`;
   const contactSheetPngPath = path.join(mediaDir, contactSheetPngFile);
-  fs.writeFileSync(
-    contactSheetSvgPath,
-    buildContactSheetSvg({
-      title: blueprint.title,
-      styleName: blueprint.style_name,
-      bpm: blueprint.bpm,
-      cast: blueprint.cast,
-      accentHex: preset.accent_hex,
-      secondaryHex: preset.secondary_hex,
-    }),
-    "utf8"
-  );
-  const fontOpt = resolveDrawtextFontOption();
-  // Render crisp 1280x720 contact sheet via FFmpeg drawbox/drawtext (100% deterministic, zero librsvg requirement)
-  execFileSync(
-    "ffmpeg",
-    [
-      "-y",
-      "-f", "lavfi",
-      "-i", `color=c=#0d111a:s=1280x720:d=0.1`,
-      "-vf",
+  const brollStagePath = path.join(mediaDir, `${runId}_broll_stage.png`);
+  let visualEngine = "offline-stage-grid";
+
+  if (useRtx) {
+    try {
+      const baseSeed = Math.floor(Math.random() * 1_000_000_000);
+      const negMv = "text, watermark, logo, blurry, deformed face, extra fingers, low quality, cartoon wireframe";
+      const memberPaths = [];
+      for (let mIdx = 0; mIdx < Math.min(3, blueprint.cast.length); mIdx++) {
+        const mem = blueprint.cast[mIdx];
+        const mPath = path.join(mediaDir, `${runId}_member_${mIdx + 1}.png`);
+        await generateComfyImage({
+          prompt: `Dramatic K-pop music video portrait of stylish female pop star (${mem.name}), ${mem.outfit}, ${preset.lens_prompt}, dramatic crimson and cyan studio rim lighting on pitch-black background, ultra-sharp editorial photography`,
+          negativePrompt: negMv,
+          width: 576,
+          height: 576,
+          steps: 18,
+          cfg: 7.0,
+          seed: baseSeed + mIdx,
+          checkpoint: sdxlCkpt,
+          outPath: mPath,
+        });
+        memberPaths.push(mPath);
+      }
+      await generateComfyImage({
+        prompt: `${preset.broll_prompt}, cinematic wide concert stage with three silhouetted futuristic pop performers in formation, dramatic crimson and electric cyan laser beams through light haze, glossy dark floor reflections, 4K music video frame`,
+        negativePrompt: negMv,
+        width: 1024,
+        height: 576,
+        steps: 18,
+        cfg: 7.0,
+        seed: baseSeed + 10,
+        checkpoint: sdxlCkpt,
+        outPath: brollStagePath,
+      });
+
+      // Composite the 3 Real RTX 8mm Fisheye Performer Portraits + Concert Stage into the 1280x720 Swap Sheet!
+      execFileSync(
+        "ffmpeg",
+        [
+          "-y",
+          "-f", "lavfi", "-i", "color=c=#090c14:s=1280x720:d=0.1",
+          "-i", memberPaths[0],
+          "-i", memberPaths[1] || memberPaths[0],
+          "-i", memberPaths[2] || memberPaths[0],
+          "-i", brollStagePath,
+          "-filter_complex",
+          `[0:v]drawbox=x=0:y=0:w=1280:h=68:color=#121726@1:t=fill[c0];` +
+          `[1:v]scale=378:378:force_original_aspect_ratio=increase,crop=378:378[p1];` +
+          `[2:v]scale=378:378:force_original_aspect_ratio=increase,crop=378:378[p2];` +
+          `[3:v]scale=378:378:force_original_aspect_ratio=increase,crop=378:378[p3];` +
+          `[4:v]scale=1192:190:force_original_aspect_ratio=increase,crop=1192:190[st];` +
+          `[c0][p1]overlay=44:86[c1];` +
+          `[c1][p2]overlay=451:86[c2];` +
+          `[c2][p3]overlay=858:86[c3];` +
+          `[c3][st]overlay=44:492,` +
+          `drawbox=x=44:y=420:w=378:h=44:color=#070a12@0.85:t=fill,` +
+          `drawbox=x=451:y=420:w=378:h=44:color=#070a12@0.85:t=fill,` +
+          `drawbox=x=858:y=420:w=378:h=44:color=#070a12@0.85:t=fill,` +
+          `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.title} · 8mm FISHEYE CAST SWAP & STAGE SHEET (RTX SDXL)`)}':x=42:y=22:fontsize=22:fontcolor=white,` +
+          `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.bpm} BPM · ${blueprint.style_name}`)}':x=910:y=24:fontsize=16:fontcolor=${preset.accent_hex},` +
+          `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 1 · ${blueprint.cast[0]?.name || "Nara"}`)}':x=58:y=432:fontsize=18:fontcolor=${preset.accent_hex},` +
+          `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 2 · ${blueprint.cast[1]?.name || "Hannah"}`)}':x=465:y=432:fontsize=18:fontcolor=${preset.secondary_hex},` +
+          `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 3 · ${blueprint.cast[2]?.name || "Pearl"}`)}':x=872:y=432:fontsize=18:fontcolor=#f59e0b,` +
+          `drawtext=${fontOpt}text='BPM-GRID CONCERT B-ROLL STAGE POOL (SMART CUTS)':x=58:y=650:fontsize=15:fontcolor=white[out]`,
+          "-map", "[out]",
+          "-frames:v", "1",
+          contactSheetPngPath,
+        ],
+        { stdio: "pipe", timeout: 25_000, windowsHide: true }
+      );
+      visualEngine = `rtx-comfyui:${sdxlCkpt}`;
+    } catch {
+      // Fallback to deterministic contact sheet below
+    }
+  }
+
+  if (!fs.existsSync(contactSheetPngPath)) {
+    execFileSync(
+      "ffmpeg",
       [
-        `drawbox=x=24:y=20:w=1232:h=58:color=#151c2c@1:t=fill`,
-        `drawbox=x=44:y=98:w=276:h=288:color=#181c28@1:t=fill`,
-        `drawbox=x=342:y=98:w=276:h=288:color=#181c28@1:t=fill`,
-        `drawbox=x=640:y=98:w=276:h=288:color=#181c28@1:t=fill`,
-        `drawbox=x=938:y=98:w=276:h=288:color=#181c28@1:t=fill`,
-        `drawbox=x=44:y=414:w=378:h=264:color=#090c14@1:t=fill`,
-        `drawbox=x=451:y=414:w=378:h=264:color=#090c14@1:t=fill`,
-        `drawbox=x=858:y=414:w=378:h=264:color=#090c14@1:t=fill`,
-        `drawbox=x=44:y=414:w=378:h=4:color=${preset.accent_hex}@1:t=fill`,
-        `drawbox=x=451:y=414:w=378:h=4:color=${preset.secondary_hex}@1:t=fill`,
-        `drawbox=x=858:y=414:w=378:h=4:color=#f59e0b@1:t=fill`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.title} · 6-PANEL A-POSE & 8mm FISHEYE SWAP SHEET`)}':x=42:y=38:fontsize=22:fontcolor=white`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.bpm} BPM · ${blueprint.style_name}`)}':x=940:y=40:fontsize=17:fontcolor=${preset.accent_hex}`,
-        `drawtext=${fontOpt}text='FRONT A-POSE':x=118:y=356:fontsize=16:fontcolor=#cbd5e1`,
-        `drawtext=${fontOpt}text='LEFT PROFILE':x=422:y=356:fontsize=16:fontcolor=#cbd5e1`,
-        `drawtext=${fontOpt}text='RIGHT PROFILE':x=714:y=356:fontsize=16:fontcolor=#cbd5e1`,
-        `drawtext=${fontOpt}text='BACK A-POSE':x=1022:y=356:fontsize=16:fontcolor=#cbd5e1`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 1 · ${blueprint.cast[0]?.name || "Nara"}`)}':x=64:y=446:fontsize=20:fontcolor=white`,
-        `drawtext=${fontOpt}text='8mm Dark-Room Fisheye Swap #1':x=64:y=480:fontsize=14:fontcolor=${preset.accent_hex}`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 2 · ${blueprint.cast[1]?.name || "Hannah"}`)}':x=471:y=446:fontsize=20:fontcolor=white`,
-        `drawtext=${fontOpt}text='8mm Dark-Room Fisheye Swap #2':x=471:y=480:fontsize=14:fontcolor=${preset.secondary_hex}`,
-        `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 3 · ${blueprint.cast[2]?.name || "Pearl"}`)}':x=878:y=446:fontsize=20:fontcolor=white`,
-        `drawtext=${fontOpt}text='8mm Dark-Room Fisheye Swap #3':x=878:y=480:fontsize=14:fontcolor=#f59e0b`,
-        `drawtext=${fontOpt}text='FRAYMUS v5.7.0 · VOCAL-ONLY STEM ISOLATION + <=15s CHUNKS + BPM-GRID CUTS':x=44:y=692:fontsize=13:fontcolor=#94a3b8`,
-      ].join(","),
-      "-frames:v", "1",
-      contactSheetPngPath,
-    ],
-    { stdio: "pipe", timeout: 20_000, windowsHide: true }
-  );
+        "-y",
+        "-f", "lavfi",
+        "-i", `color=c=#0d111a:s=1280x720:d=0.1`,
+        "-vf",
+        [
+          `drawbox=x=24:y=20:w=1232:h=58:color=#151c2c@1:t=fill`,
+          `drawbox=x=44:y=98:w=276:h=288:color=#181c28@1:t=fill`,
+          `drawbox=x=342:y=98:w=276:h=288:color=#181c28@1:t=fill`,
+          `drawbox=x=640:y=98:w=276:h=288:color=#181c28@1:t=fill`,
+          `drawbox=x=938:y=98:w=276:h=288:color=#181c28@1:t=fill`,
+          `drawbox=x=44:y=414:w=378:h=264:color=#090c14@1:t=fill`,
+          `drawbox=x=451:y=414:w=378:h=264:color=#090c14@1:t=fill`,
+          `drawbox=x=858:y=414:w=378:h=264:color=#090c14@1:t=fill`,
+          `drawbox=x=44:y=414:w=378:h=4:color=${preset.accent_hex}@1:t=fill`,
+          `drawbox=x=451:y=414:w=378:h=4:color=${preset.secondary_hex}@1:t=fill`,
+          `drawbox=x=858:y=414:w=378:h=4:color=#f59e0b@1:t=fill`,
+          `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.title} · 6-PANEL A-POSE & 8mm FISHEYE SWAP SHEET`)}':x=42:y=38:fontsize=22:fontcolor=white`,
+          `drawtext=${fontOpt}text='${escapeDrawtext(`${blueprint.bpm} BPM · ${blueprint.style_name}`)}':x=940:y=40:fontsize=17:fontcolor=${preset.accent_hex}`,
+          `drawtext=${fontOpt}text='FRONT A-POSE':x=118:y=356:fontsize=16:fontcolor=#cbd5e1`,
+          `drawtext=${fontOpt}text='LEFT PROFILE':x=422:y=356:fontsize=16:fontcolor=#cbd5e1`,
+          `drawtext=${fontOpt}text='RIGHT PROFILE':x=714:y=356:fontsize=16:fontcolor=#cbd5e1`,
+          `drawtext=${fontOpt}text='BACK A-POSE':x=1022:y=356:fontsize=16:fontcolor=#cbd5e1`,
+          `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 1 · ${blueprint.cast[0]?.name || "Nara"}`)}':x=64:y=446:fontsize=20:fontcolor=white`,
+          `drawtext=${fontOpt}text='8mm Dark-Room Fisheye Swap #1':x=64:y=480:fontsize=14:fontcolor=${preset.accent_hex}`,
+          `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 2 · ${blueprint.cast[1]?.name || "Hannah"}`)}':x=471:y=446:fontsize=20:fontcolor=white`,
+          `drawtext=${fontOpt}text='8mm Dark-Room Fisheye Swap #2':x=471:y=480:fontsize=14:fontcolor=${preset.secondary_hex}`,
+          `drawtext=${fontOpt}text='${escapeDrawtext(`VOICE 3 · ${blueprint.cast[2]?.name || "Pearl"}`)}':x=878:y=446:fontsize=20:fontcolor=white`,
+          `drawtext=${fontOpt}text='8mm Dark-Room Fisheye Swap #3':x=878:y=480:fontsize=14:fontcolor=#f59e0b`,
+          `drawtext=${fontOpt}text='FRAYMUS v5.7.0 · VOCAL-ONLY STEM ISOLATION + <=15s CHUNKS + BPM-GRID CUTS':x=44:y=692:fontsize=13:fontcolor=#94a3b8`,
+        ].join(","),
+        "-frames:v", "1",
+        contactSheetPngPath,
+      ],
+      { stdio: "pipe", timeout: 20_000, windowsHide: true }
+    );
+  }
 
   // 5. Build BPM-Grid Beat-Synced Music Video Master MP4 (1280x720 @ 30fps)
   // Generates beat-cut EDL entries aligned to 4-beat bars (60/BPM * 4), strips clip audio (-an),
@@ -648,6 +672,14 @@ export async function produceMusicVideoPackCore(db, mediaDir, opts = {}) {
     })
     .join(",");
 
+  const hasBrollStage = fs.existsSync(brollStagePath);
+  const bgInputArgs = hasBrollStage
+    ? ["-loop", "1", "-t", totalDuration.toFixed(2), "-i", brollStagePath]
+    : ["-f", "lavfi", "-i", `color=c=#05070e:s=1280x720:r=30:d=${totalDuration.toFixed(2)}`];
+  const stageScalePrefix = hasBrollStage
+    ? "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30,eq=brightness=-0.12,"
+    : "";
+
   let usedDualStateTwin = false;
   if (talkLoopPath && fs.existsSync(talkLoopPath)) {
     const pipSize = 420;
@@ -666,8 +698,7 @@ export async function produceMusicVideoPackCore(db, mediaDir, opts = {}) {
 
     const ffArgs = [
       "-y",
-      "-f", "lavfi",
-      "-i", `color=c=#05070e:s=1280x720:r=30:d=${totalDuration.toFixed(2)}`,
+      ...bgInputArgs,
       "-stream_loop", String(talkLoops),
       "-i", talkLoopPath,
     ];
@@ -690,9 +721,9 @@ export async function produceMusicVideoPackCore(db, mediaDir, opts = {}) {
     const pipY = 150;
     const speakExpr = speechActivity.expr || "1";
 
-    // Apply subtle 8mm fisheye barrel curvature to performer avatar + BPM neon stage pulses
+    // Apply subtle 8mm fisheye barrel curvature to performer avatar + real RTX neon concert stage!
     const fcParts = [
-      `[0:v]${beatPulseFilter}${sectionDrawtexts ? `,${sectionDrawtexts}` : ""}[stage]`,
+      `[0:v]${stageScalePrefix}${beatPulseFilter}${sectionDrawtexts ? `,${sectionDrawtexts}` : ""}[stage]`,
       `[1:v]scale=${pipSize}:${pipSize}:force_original_aspect_ratio=increase,crop=${pipSize}:${pipSize},lenscorrection=k1=-0.16:k2=-0.04,fps=30,format=rgba,trim=0:${totalDuration.toFixed(2)},setpts=PTS-STARTPTS[talk_sq]`,
       `[${maskIdx}:v]format=gray[msk]`,
     ];
@@ -808,11 +839,10 @@ export async function produceMusicVideoPackCore(db, mediaDir, opts = {}) {
   const zipBuf = buildZipBuffer(zipEntries);
   fs.writeFileSync(zipPath, zipBuf);
 
-  try { fs.unlinkSync(contactSheetSvgPath); } catch { /* ignore */ }
-
   const run = {
     id: runId,
     created_at: new Date().toISOString(),
+    visual_engine: visualEngine,
     title: blueprint.title,
     style_id: blueprint.style_id,
     style_name: blueprint.style_name,

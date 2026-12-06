@@ -515,7 +515,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.0.0",
+          version: "6.1.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -525,7 +525,7 @@ export function createAppServer({
         });
       }
 
-      // ------------------------------------------------- Media Files
+      // ------------------------------------------------- Media Files (HTTP 206 Byte-Range Streaming!)
       if (method === "GET" && pathname.startsWith("/api/media-files/")) {
         const filename = path.basename(pathname.slice("/api/media-files/".length));
         if (!filename || filename.includes("..") || filename.includes("/") || filename.includes("\\")) {
@@ -534,7 +534,33 @@ export function createAppServer({
         const filePath = path.join(mediaDir, filename);
         if (!fs.existsSync(filePath)) return sendJson(res, 404, { error: "Media file not found" });
         const ext = path.extname(filename).toLowerCase();
-        res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+        const contentType = MIME_TYPES[ext] || "application/octet-stream";
+        const stat = fs.statSync(filePath);
+        const totalSize = stat.size;
+        const rangeHeader = req.headers.range;
+        if (rangeHeader && typeof rangeHeader === "string" && rangeHeader.startsWith("bytes=")) {
+          const [startStr, endStr] = rangeHeader.replace(/bytes=/, "").split("-");
+          const start = Math.max(0, Number.parseInt(startStr, 10) || 0);
+          const end = endStr ? Math.min(totalSize - 1, Number.parseInt(endStr, 10)) : totalSize - 1;
+          if (start >= totalSize || end < start) {
+            res.writeHead(416, { "Content-Range": `bytes */${totalSize}` });
+            res.end();
+            return;
+          }
+          res.writeHead(206, {
+            "Content-Range": `bytes ${start}-${end}/${totalSize}`,
+            "Accept-Ranges": "bytes",
+            "Content-Length": end - start + 1,
+            "Content-Type": contentType,
+          });
+          fs.createReadStream(filePath, { start, end }).pipe(res);
+          return;
+        }
+        res.writeHead(200, {
+          "Content-Type": contentType,
+          "Content-Length": totalSize,
+          "Accept-Ranges": "bytes",
+        });
         fs.createReadStream(filePath).pipe(res);
         return;
       }
