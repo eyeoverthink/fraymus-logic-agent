@@ -61,6 +61,7 @@ export * from "./showCartridges.js";
 export * from "./studioV91Engine.js";
 export * from "./promptCacheDoctor.js";
 export * from "./directorCraftCompiler.js";
+export * from "./backgroundExtractor.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

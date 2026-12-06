@@ -182,6 +182,105 @@ export async function runFfmpegAsync(args, { timeoutMs = 180_000, signal = null,
   }
 }
 
+export async function runFfmpegBinaryAsync(
+  args,
+  { stdinBuffer = null, captureStdout = false, timeoutMs = 60_000, signal = null, label = "ffmpeg-bin" } = {}
+) {
+  await acquireSlot(signal);
+  try {
+    const res = await new Promise((resolve, reject) => {
+      const startMs = Date.now();
+      if (signal?.aborted) {
+        reject(new Error(`${label} aborted before start`));
+        return;
+      }
+      const child = spawn("ffmpeg", args, {
+        stdio: [stdinBuffer ? "pipe" : "ignore", captureStdout ? "pipe" : "ignore", "pipe"],
+        windowsHide: true,
+      });
+      activeChildren.add(child);
+
+      const outChunks = [];
+      let stderr = "";
+      let settled = false;
+
+      const cleanup = () => {
+        activeChildren.delete(child);
+        if (timeoutHandle) clearTimeout(timeoutHandle);
+        if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+      };
+
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        killChildSafely(child);
+        cleanup();
+        reject(new Error(`${label} aborted by caller`));
+      };
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+
+      const timeoutHandle =
+        timeoutMs > 0
+          ? setTimeout(() => {
+              if (settled) return;
+              settled = true;
+              killChildSafely(child);
+              cleanup();
+              reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+            }, timeoutMs)
+          : null;
+      if (timeoutHandle && typeof timeoutHandle.unref === "function") timeoutHandle.unref();
+
+      if (captureStdout) {
+        child.stdout?.on("data", (chunk) => outChunks.push(chunk));
+      }
+      child.stderr?.on("data", (d) => {
+        stderr = appendCapped(stderr, d);
+      });
+      child.on("error", (err) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(err);
+      });
+      child.on("close", (code) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const durationMs = Math.max(1, Date.now() - startMs);
+        if (code === 0) {
+          resolve({
+            stdoutBuffer: captureStdout ? Buffer.concat(outChunks) : Buffer.alloc(0),
+            stderr,
+            code: 0,
+            durationMs,
+          });
+        } else {
+          const tail = stderr.trim().slice(-600);
+          const err = new Error(`${label} exited with code ${code}${tail ? `: ${tail}` : ""}`);
+          err.code = code;
+          err.stderr = stderr;
+          reject(err);
+        }
+      });
+
+      if (stdinBuffer && child.stdin) {
+        child.stdin.on("error", () => {
+          /* ignore EPIPE if ffmpeg exits early */
+        });
+        child.stdin.end(stdinBuffer);
+      }
+    });
+    totalCompleted += 1;
+    return res;
+  } catch (err) {
+    totalFailed += 1;
+    throw err;
+  } finally {
+    releaseSlot();
+  }
+}
+
 export async function runFfprobeAsync(args, { timeoutMs = 15_000, signal = null } = {}) {
   return spawnTracked("ffprobe", args, { timeoutMs, signal, label: "ffprobe" });
 }

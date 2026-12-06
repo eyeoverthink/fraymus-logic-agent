@@ -102,6 +102,7 @@ import {
   extractCreatorCaptionsCore,
   extractCreatorFrameCore,
   extractViralClipsCore,
+  extractImageBackgroundCore,
   extractWhisperViralShortsCore,
   filmPartsBuildInBlenderCore,
   finalizeTrailer1080pCore,
@@ -265,7 +266,7 @@ import {
 const __routesMediaDir = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__routesMediaDir, "../..");
 
-export async function handleMediaRoutes(req, res, { db, mediaDir, urlObj, pathname, method }) {
+export async function handleMediaRoutes(req, res, { db, mediaDir, teamOrchestrator, urlObj, pathname, method }) {
   // Media Forge & Pro Interactive Studio (v3.2.0)
   if (method === "GET" && pathname === "/api/media/capabilities") {
     const comfy = await probeComfyUI();
@@ -692,6 +693,30 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, urlObj, pathna
   if (method === "POST" && pathname === "/api/media/cinema-sequencer/converging-script") {
     const body = await readJsonBody(req);
     sendJson(res, 200, { script: compileConvergingCinemaScriptCore(body || {}) });
+    return true;
+  }
+  // FRAYMUS v9.8.1 — In-Folder Image Background Extractor & Clean-Plate Engine
+  if (method === "POST" && pathname === "/api/media/background-extract") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await extractImageBackgroundCore({
+      workspaceDir,
+      workspacePath: body?.workspace_path ?? ".",
+      outputDir: body?.output_dir || "",
+      mode: body?.mode || "both",
+      engine: body?.engine || "auto",
+      tolerance: body?.tolerance,
+      featherPx: body?.feather_px,
+      bgColorHex: body?.bg_color_hex || "",
+      cleanPlate: body?.clean_plate !== false,
+      recursive: Boolean(body?.recursive),
+      maxFiles: body?.max_files,
+      overwrite: Boolean(body?.overwrite),
+    });
+    sendJson(res, 200, out);
     return true;
   }
   const cinemaEventsMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/events$/);

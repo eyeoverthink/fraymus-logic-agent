@@ -127,8 +127,8 @@ test("v9.8.0 Trailer Architect + Signal 120s Converging Cinema: Live Skills, 3-S
     const healthMs = performance.now() - t0;
     assert.equal(hRes.status, 200);
     const hJson = await hRes.json();
-    assert.equal(hJson.version, "9.8.0");
-    assert.equal(hJson.mcp_tools, 32);
+    assert.equal(hJson.version, "9.8.1");
+    assert.equal(hJson.mcp_tools, 33);
     assert.equal(healthMs < 200, true, `/api/health stayed responsive (${healthMs.toFixed(1)}ms) during async trailer draft`);
 
     const draftRes = await draftPromise;
@@ -147,7 +147,7 @@ test("v9.8.0 Trailer Architect + Signal 120s Converging Cinema: Live Skills, 3-S
     assert.match(finOut.run.zip_url, /_trailer_master_kit\.zip$/);
 
     // 6. Piped stdio MCP verification: 32 tools, version 9.8.0, live fraymus_compile_converging_cinema_script call
-    assert.equal(TOOLS.length, 32);
+    assert.equal(TOOLS.length, 33);
     const mcpInput = [
       JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
       JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
@@ -171,8 +171,8 @@ test("v9.8.0 Trailer Architect + Signal 120s Converging Cinema: Live Skills, 3-S
       .split(/\r?\n/)
       .filter(Boolean)
       .map((l) => JSON.parse(l));
-    assert.equal(lines[0].result.serverInfo.version, "9.8.0");
-    assert.equal(lines[1].result.tools.length, 32);
+    assert.equal(lines[0].result.serverInfo.version, "9.8.1");
+    assert.equal(lines[1].result.tools.length, 33);
     assert.equal(lines[2].result.isError, undefined);
     assert.equal(lines[2].result.structuredContent.total_duration_sec, 120);
     assert.equal(lines[2].result.structuredContent.shot_count, 15);

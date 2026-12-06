@@ -426,7 +426,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     nanda_agent_facts: "MIT-NANDA-AGENTFACTS/0.3",
     oaw_profile: "open-agentic-web-mvp-0.3",
     name: "FRAYMUS Sovereign Logic & Media Studio",
-    version: "9.8.0",
+    version: "9.8.1",
     publisher: "eyeoverthink",
     agency_fx_id: kp.fxId,
     public_key_ed25519_hex: kp.publicKeyHex,
@@ -479,7 +479,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
   const kp = getOrCreateAgencyKeypair(db);
   return {
     schema: "OAW-MANIFEST/0.3",
-    version: "9.8.0",
+    version: "9.8.1",
     id: "fraymus_sovereign_hub",
     fx_id: kp.fxId,
     origin,
@@ -518,6 +518,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "fraymus_rewrite_rights_safe_prompt", effect: "read", description: "Rewrite post-1912 artist styles & copyrighted characters into commercial-safe prompts with iterative edit-by-refactor lineage" },
       { name: "fraymus_compile_cartoon_show_bible", effect: "read", description: "Compile 5-skill 2D cartoon show bible (STYLE vs FINISH) + 10-stage 6-block prompts (3-view/4-view/2-view/4-ref scene/2-part clips)" },
       { name: "fraymus_compile_converging_cinema_script", effect: "read", description: "Compile exact 120.0s 16:9 converging dual-vector cinema prompt script (Signal LEFT->RIGHT vs RIGHT->LEFT + V2V 0:18-0:24)" },
+      { name: "fraymus_extract_image_background", effect: "write", description: "Extract foreground cutouts, knocked-out backgrounds, inpainted clean plates & alpha masks directly from images or folders inside /workspace" },
     ],
   };
 }

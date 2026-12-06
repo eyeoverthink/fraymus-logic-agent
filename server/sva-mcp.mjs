@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.8.0 — Zero-Dependency MCP Server (32 TDQS A-Grade Verification, Agency, Craft, Cartoon Show Bible, Converging Cinema, Cache, Team OS & REA Tools)
+// FRAYMUS v9.8.1 — Zero-Dependency MCP Server (33 TDQS A-Grade Verification, Agency, Craft, Cartoon, Converging Cinema, In-Folder Background Extractor, Cache, Team OS & REA Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -23,6 +23,7 @@ import {
 import { compileDirectorCraftPackCore, rewriteRightsSafePromptCore } from "./media/directorCraftCompiler.js";
 import { compileCartoonShowBibleCore } from "./media/cartoonSkillBible.js";
 import { compileConvergingCinemaScriptCore } from "./media/cinemaSequencer.js";
+import { extractImageBackgroundCore } from "./media/backgroundExtractor.js";
 import { auditRulesCacheStabilityCore, cleanRulesFileCore } from "./media/promptCacheDoctor.js";
 import { auditGeminiMdCore, auditWorkspaceGeminiMdCore } from "./media/tokenCacheDoctor.js";
 import { parseCron } from "./team/cron.js";
@@ -1047,6 +1048,48 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_extract_image_background",
+    title: "In-Folder Image Background Extractor & Clean-Plate Engine",
+    description: "Extract transparent foreground cutouts (*_fg.png), knocked-out backgrounds (*_bg.png), seamless inpainted clean background plates (*_bg_clean.png), and soft alpha masks (*_mask.png) directly from a single image or batch folder inside /workspace (supports FRAYMUS_WORKSPACE_DIR).",
+    annotations: {
+      title: "In-Folder Image Background Extractor & Clean-Plate Engine",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        workspace_path: { type: "string", description: 'Relative image file or folder inside /workspace (default "." scans workspace root).' },
+        output_dir: { type: "string", description: "Optional relative output subfolder inside /workspace (defaults to same folder as each source image)." },
+        mode: { type: "string", enum: ["both", "foreground", "background", "mask"], description: 'Extraction mode (default "both": writes _fg.png, _bg.png, _bg_clean.png, and _mask.png).' },
+        engine: { type: "string", enum: ["auto", "builtin", "opencv_grabcut"], description: 'Segmentation engine (default "auto": fast zero-dependency edge-aware CV; "opencv_grabcut" uses local OpenCV GrabCut + Telea inpaint when installed).' },
+        tolerance: { type: "number", description: "Color distance tolerance for background matching (5..120, default 28)." },
+        feather_px: { type: "number", description: "Alpha boundary feather radius in pixels (0..8, default 2)." },
+        bg_color_hex: { type: "string", description: 'Optional explicit background hex color override (e.g. "#2E2E2E" or "#00FF00").' },
+        clean_plate: { type: "boolean", description: "When mode is background/both, synthesize a seamless inpainted clean background plate (*_bg_clean.png, default true)." },
+        recursive: { type: "boolean", description: "Recurse into subfolders when workspace_path is a directory (default false)." },
+        max_files: { type: "number", description: "Maximum number of images to process in a folder batch (1..100, default 25)." },
+        overwrite: { type: "boolean", description: "Overwrite existing extracted outputs instead of skipping them (default false)." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        workspace_path: { type: "string" },
+        target_type: { type: "string" },
+        mode: { type: "string" },
+        processed_count: { type: "number" },
+        skipped_count: { type: "number" },
+        failed_count: { type: "number" },
+        results: { type: "array", items: { type: "object" } },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator } = {}) {
@@ -1087,6 +1130,27 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_compile_converging_cinema_script") {
       return compileConvergingCinemaScriptCore(args || {});
     }
+    if (name === "fraymus_extract_image_background") {
+      const live = getTeamOrchestrator ? getTeamOrchestrator() : null;
+      const workspaceDir =
+        live?.workspaceDir ||
+        process.env.FRAYMUS_WORKSPACE_DIR ||
+        path.join(path.dirname(process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db")), "team-workspace");
+      return await extractImageBackgroundCore({
+        workspaceDir,
+        workspacePath: args.workspace_path ?? ".",
+        outputDir: args.output_dir || "",
+        mode: args.mode || "both",
+        engine: args.engine || "auto",
+        tolerance: args.tolerance,
+        featherPx: args.feather_px,
+        bgColorHex: args.bg_color_hex || "",
+        cleanPlate: args.clean_plate !== false,
+        recursive: Boolean(args.recursive),
+        maxFiles: args.max_files,
+        overwrite: Boolean(args.overwrite),
+      });
+    }
     if (name === "fraymus_audit_prompt_cache_doctor") {
       const audit = auditRulesCacheStabilityCore(args || {});
       const cleaned = args?.auto_clean ? cleanRulesFileCore({ rules_text: args.rules_text }) : null;
@@ -1109,7 +1173,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.8.0",
+        version: "9.8.1",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -1364,7 +1428,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.8.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.8.1" },
         },
       };
     }
