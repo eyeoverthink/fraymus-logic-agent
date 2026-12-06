@@ -40,7 +40,9 @@ import {
   ASPECT_GEOMETRY,
   assembleStudioProjectCore,
   attachTwinOutfitAnchorCore,
+  auditGeminiMdCore,
   auditRightsClearanceCore,
+  auditWorkspaceGeminiMdCore,
   AVATAR_EMOTIONS,
   AVATAR_RIGS,
   AVATAR_STAGES,
@@ -158,6 +160,7 @@ import {
   getAsyncFfmpegStats,
   getAutonomousFilmContext,
   getBackupSyncContext,
+  getCacheMeterSummaryCore,
   getCartoonSkillBibleContext,
   getChannelBatchContext,
   getCinemaStudioContext,
@@ -220,6 +223,7 @@ import {
   publishCreatorPremiereCore,
   publishPremierePortalCore,
   queryOfflineKnowledgeCore,
+  recordCacheMeterTurnCore,
   recordPremiereFeedbackCore,
   runCreatorBenchmarkCore,
   runEmissionsPreflightCore,
@@ -832,7 +836,7 @@ export function createAppServer({
           version: "9.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
-          mcp_tools: 20,
+          mcp_tools: 21,
           async_ffmpeg: getAsyncFfmpegStats(),
           membrane_enabled: saved.membrane_enabled !== false,
           provider: provider.provider,
@@ -2477,6 +2481,21 @@ export function createAppServer({
         // FRAYMUS v7.0.0 — Self-Repairing "Think" Loop, Measured Model-Pool Router, Offline Cited Knowledge & RFC 6962 Merkle Proofs
         if (method === "GET" && pathname === "/api/media/intelligence-loop/context") {
           return sendJson(res, 200, await getIntelligenceLoopContext(db, mediaDir));
+        }
+        // FRAYMUS v9.1.0 — Antigravity Token Cache Meter & GEMINI.md Doctor
+        if (method === "GET" && pathname === "/api/media/cache-meter/summary") {
+          return sendJson(res, 200, getCacheMeterSummaryCore(db, { rootDir: ROOT_DIR }));
+        }
+        if (method === "POST" && pathname === "/api/media/cache-meter/turn") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, recordCacheMeterTurnCore(db, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/cache-meter/doctor") {
+          const body = await readJsonBody(req);
+          if (typeof body?.content === "string" && body.content.trim()) {
+            return sendJson(res, 200, { audit: auditGeminiMdCore(body.content, { filename: body.filename || "GEMINI.md" }) });
+          }
+          return sendJson(res, 200, auditWorkspaceGeminiMdCore(ROOT_DIR));
         }
         if (method === "POST" && pathname === "/api/media/intelligence-loop/think") {
           const body = await readJsonBody(req);

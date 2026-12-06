@@ -16,6 +16,7 @@ import {
   triagePremiereRevisionCore,
 } from "./media/agencyOs.js";
 import { listPremierePortals, verifyPremierePortalCore } from "./media/premierePortal.js";
+import { auditGeminiMdCore, auditWorkspaceGeminiMdCore } from "./media/tokenCacheDoctor.js";
 import {
   applyCustomVocabularyCore,
   buildRedactedErrorReportCore,
@@ -630,6 +631,37 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_audit_gemini_md",
+    title: "GEMINI.md Prompt Cache Doctor",
+    description: "Audit GEMINI.md or workspace rules for cache-breaking timestamps, live status lines, TODO bloat, contradictory rules & 20k budget overflows, returning a clean static refactor.",
+    annotations: {
+      title: "GEMINI.md Prompt Cache Doctor",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        content: { type: "string", description: "Optional GEMINI.md markdown text to audit directly. Omit to audit the local workspace GEMINI.md." },
+        filename: { type: "string", description: "Optional filename label (default GEMINI.md)." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        score: { type: "number" },
+        cache_safe: { type: "boolean" },
+        estimated_tokens: { type: "number" },
+        issue_count: { type: "number" },
+        issues: { type: "array", items: { type: "object" } },
+        refactored_gemini_md: { type: "string" },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
@@ -657,6 +689,13 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     if (name === "sva_epistemic_judge") return runEpistemicJudgeAudit(null, args);
     if (name === "sva_run_14_attacks") return runAll14AdversarialAttacks({ replayProtection: args.replayProtection !== false });
     if (name === "fraymus_export_otio") return exportTimelineOtioCore(args || {});
+    if (name === "fraymus_audit_gemini_md") {
+      if (typeof args.content === "string" && args.content.trim()) {
+        return auditGeminiMdCore(args.content, { filename: args.filename || "GEMINI.md" });
+      }
+      const ws = auditWorkspaceGeminiMdCore(ROOT_DIR);
+      return { ...ws.audit, lazy_rules: ws.lazy_rules, installed_skills: ws.installed_skills };
+    }
 
     // DB-backed FRAYMUS tools
     const db = resolveDb();

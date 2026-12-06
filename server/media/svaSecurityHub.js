@@ -476,6 +476,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "fraymus_compile_task_dag", effect: "read", description: "Compile dependent tasks into parallel execution waves & Mermaid DAG" },
       { name: "fraymus_recommend_model_fit", effect: "read", description: "Hardware, NVENC & geo-license model fit recommender" },
       { name: "fraymus_build_redacted_error_report", effect: "read", description: "Scrub secrets/PII from stack traces for external AI troubleshooting" },
+      { name: "fraymus_audit_gemini_md", effect: "read", description: "Audit GEMINI.md & rules for prompt-cache breakers, contradictions & token bloat" },
     ],
   };
 }
