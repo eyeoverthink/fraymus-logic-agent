@@ -101,8 +101,8 @@ test("v9.7.0 5-Skill Cartoon Show Pipeline: Live .agents/skills, 10-Stage 6-Bloc
     const healthMs = performance.now() - t0;
     assert.equal(hRes.status, 200);
     const hJson = await hRes.json();
-    assert.equal(hJson.version, "9.7.0");
-    assert.equal(hJson.mcp_tools, 31);
+    assert.equal(hJson.version, "9.8.0");
+    assert.equal(hJson.mcp_tools, 32);
     assert.ok(healthMs < 200, `/api/health must stay responsive during async cartoon render (${healthMs.toFixed(1)}ms)`);
 
     const prodRes = await prodPromise;
@@ -112,7 +112,7 @@ test("v9.7.0 5-Skill Cartoon Show Pipeline: Live .agents/skills, 10-Stage 6-Bloc
     assert.ok(prodJson.run.zip_url.endsWith(".zip"));
 
     // 5. Piped Stdio 31-Tool MCP verification
-    assert.equal(TOOLS.length, 31);
+    assert.equal(TOOLS.length, 32);
     const mcpIn =
       [
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
@@ -139,8 +139,8 @@ test("v9.7.0 5-Skill Cartoon Show Pipeline: Live .agents/skills, 10-Stage 6-Bloc
       .trim()
       .split(/\r?\n/)
       .map((l) => JSON.parse(l));
-    assert.equal(lines[0].result.serverInfo.version, "9.7.0");
-    assert.equal(lines[1].result.tools.length, 31);
+    assert.equal(lines[0].result.serverInfo.version, "9.8.0");
+    assert.equal(lines[1].result.tools.length, 32);
     const out = lines[2].result.structuredContent;
     assert.equal(out.show_title, "MCP Cold Storage");
     assert.equal(Object.keys(out.prompts).length, 10);

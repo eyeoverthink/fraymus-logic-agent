@@ -41,6 +41,19 @@ export default function TrailerArchitectPanel() {
   const [activeRun, setActiveRun] = useState(null);
   const [patchShotNum, setPatchShotNum] = useState(2);
   const [critiqueNote, setCritiqueNote] = useState("Keep phone locked in left hand; avoid sudden zoom into face at end of shot");
+  const [activePromptStage, setActivePromptStage] = useState("eight_block_sequence");
+
+  const PROMPT_STAGES = [
+    { key: "eight_block_sequence", label: "9-Block Seedance 2.5" },
+    { key: "suno_style_prompt", label: "Suno Style" },
+    { key: "suno_lyrics", label: "Suno Lyrics" },
+    { key: "trailer_look_analysis", label: "Look Analysis" },
+    { key: "ue5_face_shot_3x4", label: "UE5 Face 3:4" },
+    { key: "ue5_character_sheet_3panel", label: "UE5 3-Panel Sheet" },
+    { key: "ue5_video_character_element", label: "Video Element" },
+    { key: "prop_sheet_18gray", label: "2-View 18% Prop" },
+    { key: "location_without_ref", label: "Location Text-Only" },
+  ];
 
   async function refresh() {
     try {
@@ -169,7 +182,9 @@ export default function TrailerArchitectPanel() {
 
   const soundtracks = ctx?.soundtracks || [];
   const runs = ctx?.runs || [];
-  const displayPrompt = activeRun?.compiled?.prompts?.eight_block_sequence || compiled?.prompts?.eight_block_sequence || "";
+  const activePrompts = activeRun?.compiled?.prompts || compiled?.prompts || {};
+  const activeStageMeta = PROMPT_STAGES.find((st) => st.key === activePromptStage) || PROMPT_STAGES[0];
+  const displayPrompt = activePrompts[activeStageMeta.key] || activePrompts.eight_block_sequence || "";
   const activeVideoUrl = activeRun?.final_1080p_url || activeRun?.draft_video_url || "";
 
   return (
@@ -180,10 +195,10 @@ export default function TrailerArchitectPanel() {
             <div className="space-y-1">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Film className="w-4 h-4 text-amber-500" />
-                Music-First Game Trailer Architect &amp; 8-Block Sequence Compiler (v5.9.0)
+                Music-First Game Trailer Architect &amp; 9-Block Seedance 2.5 Compiler (v9.8.0)
               </CardTitle>
               <CardDescription className="text-xs">
-                Music-First Arc Lock · 2-View 18% Gray Prop Sheet · Location-Without-Reference Text Trick · 8-Block Multi-Shot Sequence · 480p Draft &rarr; Shot Critique Patch &rarr; 1080p De-AI Master
+                Suno Style + Lyrics First · 3-Stage UE5 Character Lock (3:4 2K Face &rarr; 3-Panel Sheet &rarr; @video1/@video2) · 2-View 18% Gray Prop Sheet · Location-Without-Ref · 9-Block Seedance 2.5 · Async 480p &rarr; 1080p De-AI
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -284,11 +299,11 @@ export default function TrailerArchitectPanel() {
       {/* Side-by-side: Left = 8-Block Sequence Prompt | Right = Draft -> Critique Patch -> 1080p De-AI Theater */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-2 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-sm flex items-center gap-1.5">
                 <Wand2 className="w-4 h-4 text-amber-500" />
-                Compiled 8-Block Multi-Shot Sequence Prompt
+                {activeStageMeta.label} Prompt
               </CardTitle>
               <Button
                 size="sm"
@@ -296,16 +311,38 @@ export default function TrailerArchitectPanel() {
                 className="h-7 text-xs gap-1"
                 onClick={() => {
                   navigator.clipboard?.writeText(displayPrompt);
-                  toast.success("Copied 8-Block Trailer Sequence Prompt");
+                  toast.success(`Copied ${activeStageMeta.label} Prompt`);
                 }}
               >
-                <Copy className="w-3 h-3" /> Copy 8-Block
+                <Copy className="w-3 h-3" /> Copy {activeStageMeta.label}
               </Button>
             </div>
+            <div className="flex flex-wrap gap-1">
+              {PROMPT_STAGES.map((st) => (
+                <button
+                  key={st.key}
+                  type="button"
+                  onClick={() => setActivePromptStage(st.key)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                    activeStageMeta.key === st.key
+                      ? "bg-amber-500/20 border-amber-500 text-amber-700 dark:text-amber-300 font-semibold"
+                      : "bg-muted/40 border-border text-muted-foreground hover:border-amber-500/40"
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-2">
             <div className="font-mono text-[11px] bg-muted/40 p-2.5 rounded-md border max-h-[420px] overflow-y-auto whitespace-pre-wrap">
               {displayPrompt}
+            </div>
+            <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-muted-foreground">
+              <span className="px-1.5 py-0.5 rounded bg-muted">Face: 3:4 2K Neutral Gray</span>
+              <span className="px-1.5 py-0.5 rounded bg-muted">Sheet/Prop/Loc: 16:9 2K</span>
+              <span className="px-1.5 py-0.5 rounded bg-muted">Seedance 2.5: 480p Draft &rarr; 1080p</span>
+              <span className="px-1.5 py-0.5 rounded bg-muted">Skill: seedance-2-5-prompter</span>
             </div>
           </CardContent>
         </Card>

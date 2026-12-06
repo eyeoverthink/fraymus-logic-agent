@@ -68,6 +68,12 @@ export default function CinemaSequencerPanel() {
   const [qualityTier, setQualityTier] = useState("master-hd");
   const [finishId, setFinishId] = useState("35mm-kodak-halation");
   const [beatSync, setBeatSync] = useState(true);
+  const [showConverging, setShowConverging] = useState(false);
+  const [convTitle, setConvTitle] = useState("Signal");
+  const [convActorA, setConvActorA] = useState("DRONE");
+  const [convActorB, setConvActorB] = useState("KEEPER");
+  const [convLoading, setConvLoading] = useState(false);
+  const [convResult, setConvResult] = useState(null);
   const sseRef = useRef(null);
 
   function syncSequenceInContext(seq) {
@@ -304,6 +310,23 @@ export default function CinemaSequencerPanel() {
       toast.success("Copied GlyphSmith invisible Ed25519 caption!");
     } catch {
       toast.info(text);
+    }
+  }
+
+  async function handleCompileConvergingScript() {
+    setConvLoading(true);
+    try {
+      const res = await api.compileConvergingCinemaScript({
+        title: convTitle.trim() || "Signal",
+        actor_a_name: convActorA.trim() || "DRONE",
+        actor_b_name: convActorB.trim() || "KEEPER",
+      });
+      setConvResult(res?.script || null);
+      toast.success(`Compiled 120.0s Converging Script (${res?.script?.shot_count || 15} shots · V2V 0:18–0:24)`);
+    } catch (err) {
+      toast.error(err?.message || "Failed to compile converging script");
+    } finally {
+      setConvLoading(false);
     }
   }
 
@@ -594,7 +617,100 @@ export default function CinemaSequencerPanel() {
               {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               Draft Cast-Locked Sequence (10-Block Prompts)
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const next = !showConverging;
+                setShowConverging(next);
+                if (next && !convResult) handleCompileConvergingScript();
+              }}
+              className="border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 text-xs gap-1.5"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              {showConverging ? "Hide Signal 120s Dual-Vector Compiler" : "Signal 120s Dual-Vector Script (v9.8.0)"}
+            </Button>
           </div>
+
+          {showConverging && (
+            <div className="rounded-lg border border-cyan-500/30 bg-slate-900/80 p-3 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-semibold text-cyan-300">
+                    Converging Dual-Vector 120.0s Montage Compiler (&ldquo;Signal&rdquo; Architecture)
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Accelerating cadence (12s&rarr;10s&rarr;8s&rarr;6s&rarr;4s&rarr;3s&rarr;2s&rarr;30s Meeting = 120.0s) · Strict LEFT&rarr;RIGHT vs RIGHT&rarr;LEFT lock · V2V slot at 0:18–0:24
+                  </div>
+                </div>
+                {convResult?.markdown_script && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(convResult.markdown_script);
+                      toast.success("Copied full 120s Converging Cinema Script (.md)");
+                    }}
+                    className="h-7 text-[11px] border-cyan-500/40 text-cyan-200 gap-1"
+                  >
+                    <Copy className="w-3 h-3" /> Copy Full 120s Script
+                  </Button>
+                )}
+              </div>
+
+              <div className="grid gap-2 md:grid-cols-4">
+                <Input
+                  value={convTitle}
+                  onChange={(e) => setConvTitle(e.target.value)}
+                  placeholder="Title (Signal)"
+                  className="h-8 bg-slate-950 border-slate-700 text-xs text-slate-100"
+                />
+                <Input
+                  value={convActorA}
+                  onChange={(e) => setConvActorA(e.target.value)}
+                  placeholder="Actor A (LEFT->RIGHT)"
+                  className="h-8 bg-slate-950 border-slate-700 text-xs text-slate-100"
+                />
+                <Input
+                  value={convActorB}
+                  onChange={(e) => setConvActorB(e.target.value)}
+                  placeholder="Actor B (RIGHT->LEFT)"
+                  className="h-8 bg-slate-950 border-slate-700 text-xs text-slate-100"
+                />
+                <Button
+                  size="sm"
+                  onClick={handleCompileConvergingScript}
+                  disabled={convLoading}
+                  className="h-8 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs gap-1"
+                >
+                  {convLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  Compile 120.0s Script
+                </Button>
+              </div>
+
+              {convResult && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
+                    <Badge variant="outline" className="border-cyan-400/40 text-cyan-300">
+                      {convResult.shot_count} Shots · {convResult.total_duration_sec}.0s
+                    </Badge>
+                    <Badge variant="outline" className="border-amber-400/40 text-amber-300">
+                      {convResult.actors?.actor_a?.name}: {convResult.actors?.actor_a?.direction}
+                    </Badge>
+                    <Badge variant="outline" className="border-violet-400/40 text-violet-300">
+                      {convResult.actors?.actor_b?.name}: {convResult.actors?.actor_b?.direction}
+                    </Badge>
+                    <Badge variant="outline" className="border-emerald-400/40 text-emerald-300">
+                      V2V Shot 2: {convResult.v2v_continuation?.gen_b}
+                    </Badge>
+                  </div>
+                  <div className="font-mono text-[11px] bg-slate-950/90 p-2.5 rounded border border-slate-800 max-h-[280px] overflow-y-auto whitespace-pre-wrap text-slate-200">
+                    {convResult.markdown_script}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 

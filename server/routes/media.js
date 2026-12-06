@@ -49,6 +49,7 @@ import {
   collectHardwareTelemetry,
   compileAdBlueprintCore,
   compileCartoonShowBibleCore,
+  compileConvergingCinemaScriptCore,
   compileDirectorCraftPackCore,
   compileMusicVideoBlueprintCore,
   compileProductionPlanCore,
@@ -687,6 +688,12 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, urlObj, pathna
     sendJson(res, 201, { sequence: seq });
     return true;
   }
+  // FRAYMUS v9.8.0 — "Signal" Converging-Vector 120s Cinema Script Compiler
+  if (method === "POST" && pathname === "/api/media/cinema-sequencer/converging-script") {
+    const body = await readJsonBody(req);
+    sendJson(res, 200, { script: compileConvergingCinemaScriptCore(body || {}) });
+    return true;
+  }
   const cinemaEventsMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/events$/);
   if (method === "GET" && cinemaEventsMatch) {
     const seqId = decodeURIComponent(cinemaEventsMatch[1]);
@@ -1254,7 +1261,7 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, urlObj, pathna
   }
   const trlFinMatch = pathname.match(/^\/api\/media\/trailer\/([^/]+)\/finalize$/);
   if (method === "POST" && trlFinMatch) {
-    sendJson(res, 200, finalizeTrailer1080pCore(db, mediaDir, decodeURIComponent(trlFinMatch[1])));
+    sendJson(res, 200, await finalizeTrailer1080pCore(db, mediaDir, decodeURIComponent(trlFinMatch[1])));
     return true;
   }
   const trlDelMatch = pathname.match(/^\/api\/media\/trailer\/([^/]+)$/);

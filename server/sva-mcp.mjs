@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.7.0 — Zero-Dependency MCP Server (31 TDQS A-Grade Verification, Agency, Craft, Cartoon Show Bible, Cache, Team OS & REA Tools)
+// FRAYMUS v9.8.0 — Zero-Dependency MCP Server (32 TDQS A-Grade Verification, Agency, Craft, Cartoon Show Bible, Converging Cinema, Cache, Team OS & REA Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -22,6 +22,7 @@ import {
 } from "./media/premierePortal.js";
 import { compileDirectorCraftPackCore, rewriteRightsSafePromptCore } from "./media/directorCraftCompiler.js";
 import { compileCartoonShowBibleCore } from "./media/cartoonSkillBible.js";
+import { compileConvergingCinemaScriptCore } from "./media/cinemaSequencer.js";
 import { auditRulesCacheStabilityCore, cleanRulesFileCore } from "./media/promptCacheDoctor.js";
 import { auditGeminiMdCore, auditWorkspaceGeminiMdCore } from "./media/tokenCacheDoctor.js";
 import { parseCron } from "./team/cron.js";
@@ -1004,6 +1005,48 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_compile_converging_cinema_script",
+    title: "Converging Dual-Vector 120s Cinema Script Compiler",
+    description: "Compile an exact 120.0-second 16:9 converging dual-vector prompt script (Signal architecture) with verbatim Style + Character constants, strict LEFT->RIGHT vs RIGHT->LEFT screen-direction locks, accelerating cadence (12s->10s->8s->6s->4s->3s->2s->30s Meeting), and V2V continuation slot at Shot 2 (0:18-0:24).",
+    annotations: {
+      title: "Converging Dual-Vector 120s Cinema Script Compiler",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        title: { type: "string", description: 'Short film title (default "Signal").' },
+        aspect: { type: "string", description: 'Aspect ratio (default "16:9").' },
+        style_block: { type: "string", description: "Verbatim style block pasted at the start of every prompt." },
+        actor_a_name: { type: "string", description: 'Actor A name traveling LEFT TO RIGHT (default "DRONE").' },
+        actor_a_description: { type: "string", description: "Verbatim visual description of Actor A." },
+        actor_a_direction: { type: "string", description: 'Screen-direction lock for Actor A (default "LEFT TO RIGHT").' },
+        actor_b_name: { type: "string", description: 'Actor B name traveling RIGHT TO LEFT (default "KEEPER").' },
+        actor_b_description: { type: "string", description: "Verbatim visual description of Actor B." },
+        actor_b_direction: { type: "string", description: 'Screen-direction lock for Actor B (default "RIGHT TO LEFT").' },
+        world_a: { type: "string", description: "Environment on Actor A's side." },
+        world_b: { type: "string", description: "Environment on Actor B's side." },
+        meeting_location: { type: "string", description: "Location where Actor A and Actor B converge in Shot 15." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        title: { type: "string" },
+        total_duration_sec: { type: "number" },
+        shot_count: { type: "number" },
+        shots: { type: "array", items: { type: "object" } },
+        v2v_continuation: { type: "object" },
+        markdown_script: { type: "string" },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator } = {}) {
@@ -1041,6 +1084,9 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_compile_cartoon_show_bible") {
       return compileCartoonShowBibleCore(args || {});
     }
+    if (name === "fraymus_compile_converging_cinema_script") {
+      return compileConvergingCinemaScriptCore(args || {});
+    }
     if (name === "fraymus_audit_prompt_cache_doctor") {
       const audit = auditRulesCacheStabilityCore(args || {});
       const cleaned = args?.auto_clean ? cleanRulesFileCore({ rules_text: args.rules_text }) : null;
@@ -1063,7 +1109,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.7.0",
+        version: "9.8.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -1318,7 +1364,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.7.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.8.0" },
         },
       };
     }

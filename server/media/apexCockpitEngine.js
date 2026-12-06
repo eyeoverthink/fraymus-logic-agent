@@ -51,8 +51,8 @@ export function buildOwnerPassport(db, origin = "http://127.0.0.1:3002") {
     intake_funnel_url: `${origin}/intake`,
     showcase_url: `${origin}/showcase`,
     license: "Apache-2.0 · 100% Owner-Operated · Zero Cloud Lock-In",
-    version: "9.7.0",
-    edition: "Sovereign Agency OS · v9.7.0 (5-Skill Cartoon Show Pipeline, 6-Block Prompt Compiler, Async Cartoon Studio & 31-Tool MCP)",
+    version: "9.8.0",
+    edition: "Sovereign Agency OS · v9.8.0 (Music-First GTA Trailer Architect, 3-Stage UE5 Lock, 9-Block Seedance 2.5, Signal 120s Converging Cinema & 32-Tool MCP)",
     studio_count: 41,
   };
 }

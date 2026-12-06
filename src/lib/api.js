@@ -351,9 +351,11 @@ export const api = {
   deleteAdMultiplierPack: (id) =>
     request(`/api/media/ad-multiplier/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
-  // FRAYMUS v5.9.0 — Music-First Game Trailer Architect & 8-Block Sequence Compiler
+  // FRAYMUS v5.9.0 / v9.8.0 — Music-First Game Trailer Architect & 9-Block Seedance 2.5 Compiler + Signal 120s Converging Script
   getTrailerArchitectContext: () => request("/api/media/trailer/context"),
   compileTrailerSequence: (payload) => request("/api/media/trailer/compile", { method: "POST", body: payload }),
+  compileConvergingCinemaScript: (payload) =>
+    request("/api/media/cinema-sequencer/converging-script", { method: "POST", body: payload }),
   produceTrailerDraft: (payload) => request("/api/media/trailer/draft", { method: "POST", body: payload }),
   patchTrailerShot: (id, payload) =>
     request(`/api/media/trailer/${encodeURIComponent(id)}/patch-shot`, { method: "POST", body: payload }),
