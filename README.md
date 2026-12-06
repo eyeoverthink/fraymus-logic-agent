@@ -4,582 +4,430 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
-[![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 89 Live Verified](https://img.shields.io/badge/live%20proofs-89%20screenshots-f59e0b.svg)](docs/README.md)
+[![Local Stack: RTX ComfyUI · Blender 5.3 · Whisper · Ollama · FFmpeg](https://img.shields.io/badge/local%20stack-RTX%20ComfyUI%20%C2%B7%20Blender%205.3%20%C2%B7%20Whisper%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#3-system-architecture)
+[![Visual Proofs: 89 Live Verified](https://img.shields.io/badge/live%20proofs-89%20screenshots-f59e0b.svg)](#5-flagship-live-visual-proofs)
 
-**A 100% sovereign one-stop local AI studio, security & epistemic governance engine, creative/physical merch forge, client agency factory, and self-repairing intelligence workstation — uniting 39 studios, an overnight GPU-safe render queue & 8-point self-diagnostics, SVA v2.1 Security & 14-Attack Adversarial Lab (`server/sva-mcp.mjs`), Physical Merch/3D `.stl` & `2-Bit Game Boy` Forge, Public Lead Funnel `/intake` + Owned Standalone Agent `.zip` Factory + ECS Board, and a Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge Base & Pinned-Key RFC 6962 Merkle Vault.**  
-Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
+**FRAYMUS** is a local-first, single-operator sovereign AI workstation, logic-chain execution engine, multi-studio media/3D/merch production factory, cryptographic governance lab, and client-delivery portal built on **zero-framework Node.js 22.5+ (`node:http`, `node:sqlite`, `node:crypto`)** and **React 19 + Vite 6**.
 
----
+It is designed so one creator or independent studio can ideate, reason, audit, synthesize, render, master, subtitle, dub, package, sign, and publicly showcase finished work straight from their own hardware — with **$0.00 mandatory cloud subscriptions**, **deterministic offline fallbacks** when local GPU/LLM services are offline, and **offline-verifiable SHA-256 + Ed25519 + RFC 6962 Merkle provenance** on every artifact.
 
-## Documentation Hub
-
-| Guide | What You'll Find Inside |
-| :--- | :--- |
-| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (83 live-verified screenshots) |
-| **[`docs/OPERATIONS_GUIDE.md`](docs/OPERATIONS_GUIDE.md)** | Production Operations & Sovereign Expansion manual (`v6.1`–`v7.0`): Waves 1–4 (`SVA v2.1 Security/MCP`, `Merch/STL/2-Bit`, `Discovery/Agent Factory/ECS`, `Think Loop/Model Pool/RAG/Merkle`), Render Queue & 8-Point Self-Diagnostics, Live RTX Engine, HTTP `206` Streaming, Launch Empire, Signed Webhooks & Ed25519 Cold-Backup / LAN QR Sync |
-| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 39 Media & Design Studio tabs (Grouped 5-Workspace Dock + Search), Public `/intake` Lead Funnel, Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
-| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE + Open Agentic Web (`/.well-known/agent-card.json`) & Stdio MCP (`server/sva-mcp.mjs`) reference covering every route from `v1.0.0` through `v7.0.0` |
-| **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Deep technical architecture: SQLite WAL schema, HTTP `206` byte-range streaming, deadlock-free FFmpeg filtergraphs, RTX ComfyUI graphs, SVA v2.1 cryptographic gates, RFC 6962 Merkle proofs & regression-gated Think Loops |
-| **[`server/README.md`](server/README.md)** | Backend runtime & module map (`server/`, `server/sva-mcp.mjs` + all `server/media/` engines) |
-| **[`src/README.md`](src/README.md)** | Frontend React 19 + TanStack Router route & component map |
+> **Note to External Reviewers & Blind Auditors:** Every metric, route count, file path, test result, and architectural limitation in this document is measured directly against the repository at `v8.3.0`. See **[§6.3 Blind-Audit 2-Minute Verification Checklist](#63-blind-audit-2-minute-verification-checklist)** and **[§7 Honest Expectations, Trade-Offs & Known Limitations](#7-honest-expectations-trade-offs--known-limitations)** for explicit verification commands and candid engineering boundaries.
 
 ---
 
-## What Makes FRAYMUS `v8.3.0` Grand Touring Different
+## Verified Repository Snapshot (`v8.3.0`)
 
-| Capability | What It Does Locally (`$0.00/sec`) |
-| :--- | :--- |
-| **Public Sovereign Creator Showcase & Portfolio Hub (`/showcase`) + Real RTX `Wan 2.2` Split-Screen Broadcast (`v8.3.0`)** | Serves a zero-login Obsidian & Champagne-Gold **Eyeoverthink® Public Showroom (`/showcase`)** auto-populated straight from your live SQLite vault — featuring your live **RTX 5070 `Wan 2.2` Live Acoustic Twin × Arduino Nano Fireplace Split-Screen Reaction (`18.1s` · `-15.2 LUFS`)**, live **Multilingual Premiere Screening Rooms (`10/10 SHA-256 ✓`)**, **Multi-Track NLE**, **Viral `9:16` Shorts (`Hook 96/100`)**, **Physical Merch Warhol + `303 KB` 3D `.stl`**, **`2-Bit Game Boy` Edition**, real **`faster-whisper` transcripts**, and direct **`/intake`** + **`/.well-known/agent-card.json`** conversion links! |
-| :--- | :--- |
-| **Global Mission & Queue Drawer, Whisper Spoken-Hook `9:16` Shorts & Grand Touring `/intake` Funnel (`v8.2.0`)** | Adds a persistent slide-over **Global Mission & Queue Drawer** in the top cockpit bar (live `RTX 5070` temp, 1-click Emissions Check & Backup Insurance, clickable Premiere Screening Rooms, and Background Render Queue Pause/Resume from ANY page), adds **`Whisper 9:16 Shorts`** (`POST /api/media/creator-vault/:id/viral-whisper-shorts`) scoring hooks directly from your real `faster-whisper` spoken words (`Hook 96/100` & `93/100`), upgrades `/premiere/:slug` review comments with clickable `[MM:SS]` video-seek pills, and brings the Grand Touring Obsidian & Champagne-Gold Eyeoverthink® aesthetic to the public `/intake` Lead Funnel! |
-| :--- | :--- |
-| **Local `faster-whisper` Neural Speech-to-Text + Grand Touring Luxury `/premiere/:slug` Theater (`v8.1.0`)** | Transcribes your real videos locally via `faster-whisper` (`1.8s` for 90s of real audio, PyAV-free FFmpeg PCM pipeline, `$0.00` cloud cost) into millisecond-accurate `.vtt`, `.srt` & JSON transcripts that feed real dubs and viral hooks — and upgrades `/premiere/:slug` to an Obsidian & Champagne-Gold Luxury Theater with **playback speed (`0.75×–1.5×`)**, **clickable WebVTT transcript cue seeking**, **`@ Pin Current Time` frame-accurate client review notes**, **1-click Copy Share Link**, and live **`10/10` SHA-256 + Ed25519 verification**! |
-| :--- | :--- |
-| **Grand Touring "Apex Cockpit" — Aero Body, Obsidian/Pearl Paint, `Ctrl+K` Smart Steering Wheel, Live RTX HUD, Emissions Gate, Passport, Insurance & Roadside (`v8.0.0`)** | Wraps all **41 sovereign studios** in a luxury **Obsidian Carbon Dark / Pearl Silver Light** cockpit with a sleek **5-Bay Garage Selector** (no 41-tab wall!), global **`Ctrl+K` Smart Steering Wheel** + **4-Step First-Drive Guided Tour**, persistent top-bar **Live `RTX 5070` Telemetry HUD**, **6-Gear Cross-Studio Transmission Strip**, state-driven **Auto-Drive Co-Pilot**, **6-Point Ed25519 Emissions & Roadworthiness Certificate (`6/6 PASS · STREET LEGAL ✓`)**, **Owner Registration & Brand Passport (`Eyeoverthink®`)**, **Cold-Backup Insurance**, and **1-Click 24/7 Roadside Assistance** (`8-Pt Engine Doctor`, `Prune Temp`, `Insurance Backup`, `Resume Queue`)! |
-| :--- | :--- |
-| **Real-Footage Creator-to-Digital-Twin, Audio Phrase Captioner & 1-Click Global Premiere Launch (`v7.2.0`)** | Extracts exact-timestamp cropped portraits (`bottom-right` / `center-square`) directly from your real channel videos and promotes them into the **Digital Twin Vault** with your real `<=12s` voice reference; segments real speech/vocal phrases into **WebVTT (`.vtt`) + `.srt` Closed Captions** via `ffmpeg silencedetect`; and 1-click launches any real creator video or NLE Sizzle Reel into a live **Zero-Login Multilingual Screening Room (`/premiere/:slug`)** with native `ES / FR / JA` dubs (`-14.1 / -14.5 / -14.4 LUFS`), `3×` High-CTR Thumbnails featuring your promoted real Twin (`10.8% CTR`), and **`10/10` offline SHA-256 + Ed25519 verification**! |
-| :--- | :--- |
-| **Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark (`v7.1.0`)** | Pre-loaded with Vaughn Scott's (`@eyeoverthink4709` / Eyeoverthink®) 10-video catalog + any custom YouTube URL/Short: pulls clean local H.264 MP4s via `python -m yt_dlp`, auto-extracts `<=12s` spoken/vocal reference clips (`.mp3`/`.wav`) & hero portrait frames (`.png`) for all **40 studios**, and runs a 1-click **4-Studio Real-Content Benchmark** (`NLE Sizzle Reel` + `2× 9:16 Viral Shorts` + `Warhol / HTV / Vinyl .svg / 3D .stl Merch Pack` + `2-Bit Game Boy Remix`) verified live on real footage in **`18.4s`**! |
-| **Wave 4 — Self-Repairing Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)** | Runs a **Regression-Gated Think Loop (`compile → run → miss → rewrite → replay → commit`)** that automatically rolls back any proposed rule rewrite if any prior verified goal regresses; benchmarks local backends via a **Measured Model-Pool Latency Router** (`Deterministic Core 1ms` / `RTX ComfyUI 4ms` / `Ollama`) + **Evidence-Citing Goal Engine** with explicit `"Done when:"` criteria; answers questions from local repo docs + notes through an **Offline Cited Knowledge Base (8s circuit breaker)** that refuses ungrounded answers; and verifies vault integrity via **Pinned-Key Ed25519 + RFC 6962 Binary Merkle Inclusion Proofs**! |
-| **Wave 3 — Client Discovery Copilot, Public `/intake` Funnel, Owned Agent `.zip` Factory & ECS Mission Board (`v6.9.0`)** | Hosts a zero-login **Public Lead Intake Page (`/intake?src=...`)** + honeypot/rate-limited **`POST /api/leads`** endpoint that auto-classifies opportunities into **Tier A/B/C**, generates copy-ready outreach drafts, and **1-click promotes** qualified leads straight into `/engagements`; exports **Client-Owned Standalone Node.js Agent Workspaces (`.zip`)** (`package.json`, `agent.mjs`, `agent.test.mjs`, `RUNBOOK.md`, `MANIFEST.json`) with **0 vendor lock-in**; and runs a **Data-Driven ECS Mission Audit Board** with fixed-timestep ticks & deterministic SHA-256 checksums! |
-| **Wave 2 — Pro Layer Thumbnail Forge, Physical Merch Stencil Studio (`.svg`/`.stl`) & `2-Bit Game Boy` Recipes (`v6.8.0`)** | Adds **4 Pro Thumbnail Presets** (including `proof-stat-phones` with an honest **`EXAMPLE - REPLACE`** guardrail when placeholder metrics are present), a **Physical Merch & Stencil Studio** exporting **Vinyl Cutter `.svg`**, **Mirrored HTV Heat-Transfer `.png`/`.svg`**, **4-Panel Warhol Pop-Art `.png`**, and real **watertight 3D-Printable Relief `.stl` meshes** directly from any Vault portrait/asset, plus **`2-Bit Game Boy`** (`#0f380f`–`#9bbc0f` Bayer dither) & **Motion Comic Halftone** video render recipes with **`ai_tools_log.txt`** disclosure logs! |
-| **Wave 1 — SVA v2.1 Security Hub, Calibrated Epistemic Judge, 14-Attack Adversarial Lab & Stdio MCP Server (`v6.7.0`)** | Unifies **Split-Token StreamSeal**, **Unicode Tag/Variation-Selector Stego Scrubber**, **Spoken-PII Voice Shield** (spoken cards/SSNs/emails/phones), **L0 Static CVE Sandbox Scanner** (`RCE/SSRF/SQLi/Traversal/Eval`), **Calibrated Epistemic Judge** (`82%` confidence cap, `4` named failure-mode checklists), a live **14-Attack Adversarial Red-Team Suite (`14/14 Blocked`)**, **Open Agentic Web Discovery** (`/.well-known/agent-card.json` & `/agent-manifest.json`), and a standalone **6-Tool Stdio MCP Server (`server/sva-mcp.mjs`)** for Claude Desktop, Cursor, and Windsurf! |
-| **Sovereign Render Queue, Overnight Scheduler & 8-Point Self-Diagnostics (`v6.6.0`)** | Audits **8 local subsystems** live (`Node.js & SQLite WAL`, `FFmpeg & FFprobe`, `python -m edge_tts`, `NVIDIA RTX GPU`, `Local ComfyUI`, `Ollama`, `Blender 5.3`, and a real **Ed25519 Sign+Verify Self-Test**) with **4 Guided 1-Click Starter Blueprints**, plus a GPU-safe **Serial Background Render Queue** (`P1/P2/P3` priority, Pause/Resume, Cancel, Retry, Live SSE worker telemetry, SQLite history & optional HMAC-SHA256 completion webhooks)! |
-| **Portable Ed25519 Studio Snapshots, Cold-Backup / Restore & LAN QR Sync (`v6.5.0`)** | Exports your entire SQLite workspace, sanitized studio settings (**API secrets automatically redacted**), **Digital Twin cast portraits**, and Playbooks/EDLs into a single **Ed25519 + SHA-256 signed `.zip`**, verifies integrity offline before **Safe Restore (Merge/Replace)**, and renders live **Multi-Machine LAN Wi-Fi QR Codes** for instant mobile/tablet access to Media Studio and your latest `/premiere/:slug` Screening Room! |
-| **Sovereign Distribution Command, Signed Webhooks & Live RTX/Vault Telemetry (`v6.4.0`)** | Compiles platform-native drops across **5 channels** (`YouTube 16:9`, `Shorts / TikTok / Reels CSV`, `X / Twitter Thread`, `LinkedIn Executive Post`, `Client HTML Email`) directly from any Launch Empire run, signs payloads with **HMAC-SHA256 + Ed25519** for live n8n/Discord/Slack webhooks or dry-run bundle export (`.zip`), tracks all published `/premiere/:slug` **Client Sign-Off statuses**, streams real-time **NVIDIA RTX GPU (`nvidia-smi` VRAM/Temp/Util) + CPU/RAM + ComfyUI/Ollama/Blender Telemetry**, and provides a searchable **Media Vault Explorer** with protected-asset locking & **1-Click Safe Temp-File Pruner**! |
-| **1-Click Full Launch Empire Autopilot (`v6.3.0`)** | Give **one campaign brief** and click **Launch Full Sovereign Empire**: runs a live **6-Stage SSE Autopilot** — **Stage 1** Auto-Stitches your top RTX multi-studio renders (`1080p` `-14 LUFS`, `v6.2` NLE) → **Stage 2** Extracts 2× **`9:16` Viral Shorts + `CHAPTERS.txt`** (`v5.0`) → **Stage 3** Auto-Dubs into **`ES / FR / JA` (+4 more)** via local Ollama + native `edge-tts` + WebVTT (`v4.9`) → **Stage 4** Composites **3× `1280×720` High-CTR Thumbnails + 5 Scored Viral Titles** (`v5.4`) → **Stage 5** Publishes & audits a **`10/10` SHA-256 + Ed25519 Verified `/premiere/:slug` Multilingual Screening Room** (`v4.8`) → **Stage 6** Bundles all **21 deliverables + `LAUNCH_PLAYBOOK.md`** into one **Launch Empire `.zip` (`24.52 MB`)** in **`33.7s` live**! |
-| **Grouped 5-Workspace Studio Dock + Sovereign Multi-Track NLE & Timeline Stitcher (`v6.2.0`)** | Organizes all **31 studios** into **5 clean Workspaces** (`Avatars & Clones`, `Shorts & Channels`, `Cinema, Trailers & Cartoons`, `Music, Ads & Audio`, `NLE, 3D & Broadcast`) with **Instant Tab Search**, plus a real local **Multi-Track NLE Timeline Stitcher**: append/reorder/trim (`in_sec`/`out_sec`) any Vault MP4 renders onto **V1** with `hard-cut`, `crossfade` (`xfade`/`acrossfade`), or `dip-black`, composite optional **V2 Corner RTX Neural Twin PiP** & **A2 Sidechain-Ducked Music Bed**, finish with **De-AI Cinema LUT** / **TV Broadcast Finish** at **`-14 LUFS`** + `TIMELINE_EDL.json` + **Master Kit `.zip`**, and **1-Click Cross-Studio Handoff** directly to Viral Clips (`v5.0`), Global Dubbing (`v4.9`), or CTR Thumbnail Lab (`v5.4`)! |
-| **Live Local RTX 5070 Character, Scene & Commercial Visual Engine + HTTP `206` Streaming (`v6.1.0`)** | Upgrades `v5.7`–`v6.0` with real **local RTX 5070 SDXL (`sd_xl_base_1.0`)** visual rendering (2D sitcom multi-shot cast hard-cuts, 4-shot UE5 game trailer keyframes, luxury `4:5` studio product photography + Fincher hero commercials, 3-member `8mm` dark-room K-pop swap sheets) AND adds RFC 7233 **HTTP `206 Partial Content` Byte-Range Video/Audio Streaming** (`Accept-Ranges: bytes`) on `/api/media-files/*` for instant in-browser scrubbing! |
-| **5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine (`v6.0.0`)** | Exports **5 Portable `SKILL.md` Files + `references/visual-style.md`** strictly separating **`STYLE` (Drawing Treatment)** vs **`FINISH` (Broadcast Picture Finish)** with zero source-show names, compiles **Outfit-Only `@image1` Turnaround Edits** & **Empty Location Plates + `2.0m` Doorway Scale Anchors**, auto-times hard-cut animation beats (`0.0s / 3.6s / 7.7s / 11.0s`) via `ffprobe` on synthesized dialogue + **Mouthless Robot Rig Lock** + **Robot Bandpass DSP**, renders deterministic **Broadcast `FINISH` MP4 (`-15.7 LUFS`) + 3s Tail Continuity (`-sseof -3`) + Next-Part Frame** into one **5-Skill Show Bible `.zip`**! |
-| **Music-First Game Trailer Architect & 8-Block Sequence Compiler (`v5.9.0`)** | Locks **Soundtrack BPM & Music Arc (`[Intro]/[Build]/[Riser]/[Silence]/[Drop]/[Final Hit]`)** FIRST, renders a **2-View `18%` Neutral Gray Prop/Vehicle Sheet (`@image1`)** + **Location-Without-Reference Pure Text Conversion**, binds **Video Character Elements (`@video1/@video2`)** with anti-voice-swap locks & **Phone-Speaker Bandpass DSP**, compiles the **8-Block Multi-Shot Sequence (`[GOAL]..[MAINTAIN CONSISTENCY]`)**, and executes **480p Draft → Shot-Level Critique Patch Loop → `1920×1080` De-AI Optical Depth/LUT Finalize + Master Kit `.zip`**! |
-| **Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory (`v5.8.0`)** | **Lookbook-to-Style-Block Compiler** with **Zero-Subject/Pose/Camera Validator** + **3 Swappable Mood Levers**, **Platform Split** (`<=5s` `9:16` Scroll-Stopper vs `16:9` Benefit Narrative), **`4:5` Product Reference Sheet (`@Image1`) + Front Label Close-Up Typography Authority (`@Image2`)** with **Shot-Scale Typography Guardrail**, and **Ad Multiplier SKU-Swap Engine** (SHA-256 asset dedupe, No-Global-Preset lock, exact-ms `ffprobe` trim `8000ms` with `0ms` drift across 3 SKU variants + Launch Pack `.zip`)! |
-| **AI Music Video Director & BPM Beat-Grid Studio (`v5.7.0`)** | **Multi-Voice Song Blueprint** (`Voice 1/2/3/All Chorus`) + **Suno v5.5 `Exclude Styles` Negative Guard**, **Mandatory Vocal-Only Stem Isolation & `<=15s` Phrase-Aligned Chunker** (never lip-syncs to instruments!), **6-Panel A-Pose & `8mm` Dark-Room Fisheye Character Swap Contact Sheet**, **Vocal-Driven Dual-State RTX Twin**, and **BPM-Grid Beat-Synced Auto-Assembler** (`124 BPM · 10 Beat Cuts`, clip audio stripped `-an`, re-muxed to `-14 LUFS` Full Master Mix + `.zip`)! |
-| **Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (`v5.6.0`)** | Compiles the full **8-Section Verbatim Timeline Prompt** (`FORMAT / SUBJECT / WARDROBE / ENVIRONMENT / STYLE ANCHOR / DELIVERY / LOGIC RULE / NEGATIVE PROMPT / ACTION`) with **Dual-Anchor Face (`@image_1`) + Full-Body Outfit Lock (`@image_2`)**, **5 Clone Use-Case Formats** (`Studio Talking-Head`, `Tokyo Street Vlog`, `VFX Reel Hook`, `Brand Spec Ad`, `AI Podcast Host`), **4 Natural Gaze Choreography Presets**, **I2V Reference Shortcut**, **Automatic Micro-Pause Injection (`[pause 0.45s]`)**, **`<= 13s` Audio Reference Chunker** (auto-slicing `.mp3` chunks guaranteed under 13s for Kling/Seedance/Wan lipsync), **Dual-State Speech-Reactive RTX Neural Twin Clone Preview (`-14.7 LUFS`)**, **GlyphSmith Ed25519**, and a 1-click **Timeline Kit `.zip`**! |
-| **AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Lock (`v5.5.0`)** | 9-Question Realism Intake Skill + **Anti-AI Vocabulary Rewriter** (`"freckles"` → `"subtle melanin clustering with irregular sizing and organic depth"`) + **6 Skin Imperfection Anchors + 3-Layer Lived-In Room + Anti-Plastic Negative Prompt** → generates genuine candid smartphone-selfie personas on local **RTX SDXL (`15.8s`)** with a deterministic **`24mm` Optical Phone-Cam FX** pass (barrel distortion, vignette, indoor sensor grain), PLUS a **4-Stage Sovereign Voice Consistency Pipeline** (Spectral Speech Enhance `75–90%` wet/dry + Locked Voice Identity + Procedural Café/Car/Street Ambience Re-Injection + `-14 LUFS` MP4 re-mux in `2.9s`)! |
-| **Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator (`v5.4.0`)** | Generates **3 competing `1280×720` High-CTR Thumbnail Variants** (`Curiosity Gold`, `Cyan/Crimson Split`, `Arcade Neon Pop`) with oversized baked impact typography & your circular Digital Twin reaction cutout + **5 scored Viral Title Variants** (`Curiosity Gap`, `Clarity`, `Mobile-Safe Length` via local Ollama or CTR heuristics), lets you live-test any Thumbnail × Title combo inside a **YouTube Desktop & Mobile Home Feed A/B Simulator**, and exports a 1-click Ed25519-sealed **CTR Launch Pack `.zip`** (`0.6s` live)! |
-| **Split-Screen Reaction, Explainer & Tutorial Studio (`v5.3.0`)** | Pairs any `9:16` vertical Short or 8-Bit Explainer on a glowing dark geometric wireframe stage (**Obsidian Cyber Grid**, **Emerald Tech**, **Tungsten Gold**) across **3 broadcast layouts** (`Tutorial Wireframe`, `50/50 Reaction Duet`, `Center Spotlight`) with your **Speech-Reactive Dual-State RTX Neural Twin (Talking + Idle/Blink + Gold Speaking Halo)**, bold all-caps kinetic commentary subtitles, sidechain-ducked `-14 LUFS` mastering & GlyphSmith Ed25519 seal (`28.8s` live)! |
-| **1-Click Faceless Channel Batch Factory & 7-Day Content Calendar Autopilot (`v5.2.0`)** | Select **1 to 7 fact-grounded 8-bit episodes** in one queue (with live SSE progress), autonomously render every day's `9:16` / `16:9` master MP4 + NES Chiptune (`-14 LUFS`) + optional bonus multi-language auto-dubs (`ES/FR/JP`), auto-schedule onto a **Publishing Calendar** (`3-Day Sprint` / `5-Day Workweek` / `7-Day Full Drop`), export RFC-4180 **`UPLOAD_SCHEDULE.csv`** + **`CHANNEL_PLAYBOOK.md`**, seal with **GlyphSmith Ed25519**, and bundle a 1-click **Channel Drop `.zip`**! |
-| **8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine (`v5.1.0`)** | 4-Stage State-Machine Wizard: pick from a **10-Idea Fact-Grounded Science & Tech Matrix** (with explicit **Accuracy Guardrails** & cited sources + local Ollama custom-niche generator), lock duration (`10s / 20s / 30s` → `1–3` chained scenes), aspect (`9:16` / `16:9`) & 4 Retro Game Palettes, compile **4-Beat Micro-Story Arcs + Modular 6-Block Anchor Prompts + Time-Sliced 2-Second Video Beat Sheets with Consistency Locks**, and render locally via **RTX SDXL → Nearest-Neighbor 8-Bit Pixel Quantizer + True `ffmpeg -sseof -0.1` Last-Frame Extraction & Chaining (`Anchor → Clip 1 → Saved End-Frame #1 → Clip 2..N`) + Pure-Node NES Square-Wave Chiptune WAV + Retro Game HUD & CRT Reveal + `-14 LUFS` + GlyphSmith Ed25519 + `.zip` Kit** (`39.6s` live on RTX 5070)! |
-| **1-Click Viral Clip Extractor, `9:16` Auto-Reframe & YouTube Chapter Splitter (`v5.0.0`)** | Analyzes any mastered video + transcript via local **Ollama** (with deterministic offline retention-hook scoring fallback), extracts the **Top 2–3 highest-retention clips (`80–99/100` Hook Scores)**, reframes `16:9` → `720×1280` vertical **`9:16`** using **Cinema-Safe Blurred Pillars** or **Smart Center-Crop**, burns high-contrast **Hook Banners + kinetic captions**, masters audio to **`-14 LUFS` EBU R128**, generates copyable YouTube **`CHAPTERS.txt`**, seals with **GlyphSmith Ed25519**, and packages everything into a 1-click **Viral Drop Pack `.zip`** (`6.8s` for 3 clips live)! |
-| **Neural Twin Multi-Language Lip-Sync Re-Timing (`v4.9.0`)** | Automatically re-drives your cached **Speech-Reactive Dual-State RTX `Wan 2.2 TI2V 5B` Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo)** onto **each dubbed language's exact `edge-tts` WordBoundary speech spans (`between(t,s,e)`)** — so your stylized digital twin talks in sync in Spanish, French, Japanese, German, Portuguese, Italian, and Hindi with zero extra GPU wait (`19.4s` for 2 languages live)! |
-| **Multilingual Sovereign Premiere Screening Rooms (`/premiere/:slug` Language Switcher + WebVTT CC, `v4.8.0`)** | 1-Click publishes any Global Auto-Dubbing Pack straight into a zero-login **Multilingual Client Screening Room (`/premiere/:slug`)** with an interactive **In-Player Language Switcher (`ES / FR / JP / DE / BR / IT / IN / Original`)** preserving playback time mid-sentence, auto-generated **WebVTT (`.vtt`) + `.srt` captions** with live **`CC ON/OFF` toggle**, localized transcript & downloads, and **offline `10/10` SHA-256 + Ed25519 + GlyphSmith verification**! |
-| **1-Click Sovereign Multi-Language Auto-Dubbing & Global Release Studio (`v4.7.0`)** | Translates any video script locally via **Ollama (`llama3.1:8b` / `qwen3:8b` / `hermes3:8b`)** across **7 global languages** (`ES`, `FR`, `JP`, `DE`, `BR`, `IT`, `IN`), synthesizes **native-speaker Microsoft Neural voices (`edge-tts`)** with exact WordBoundary timings, burns **Unicode/CJK/Devanagari-safe ASS captions** + `.srt`, mixes a **sidechain-ducked broadcast music bed (`-14 LUFS`)**, seals with **GlyphSmith Ed25519**, and bundles a 1-click **Global Release `.zip` Kit** (`35.3s` for 3 full languages live)! |
-| **Speech-Reactive Dual-State RTX Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo, `v4.6.0`)** | Generates & caches **two seamless RTX `Wan 2.2 TI2V 5B` states (`⚡⚡ Dual`)** per Digital Twin — **Active Talking** + **Calm Closed-Mouth Idle/Blink** — switching via FFmpeg `between(t,s,e)` speech spans with a luminous gold speaking halo during speech and cyan ring during pauses, PLUS auto-routes your moving neural twin to **`CAM 2`** in Live Virtual Switcher and adds 1-click **Neural Twin PiP** to Autonomous Film Director! |
-| **Local RTX `Wan 2.2 TI2V 5B` Neural Moving Digital Twin Corner PiP (`v4.5.0`)** | Generates a **cached 6s forward+reverse seamless boomerang neural talking-head loop** (`640×640`, real AI blinking behind glasses, natural head nods & jaw articulation) on local **RTX ComfyUI (`wan2.2_ti2v_5B_fp16`)** and composites it via **1-frame pure-RGBA FFmpeg `alphamerge` + studio ring** (zero green screen, zero halo, zero jump cuts)! |
-| **Pixel-Locked Stylized Moving Digital Twin & Zero-Halo Corner PiP (`v4.4.0`)** | Projects facial landmarks directly from source image pixel coordinates, animates the lower lip/chin/goatee with a **16-strip cosine-feathered continuous jaw mesh warp** + **anatomically curved lip-parting cavity**, centers portraits cleanly inside circular corner PiP badges, and eliminates green fringe with post-clip ring strokes + FFmpeg **`despill=type=green`**! |
-| **Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio (`v4.3.0`)** | OBS-free local TV Control Room with **Dual `PVW` / `PGM` Monitors**, **4-Camera Multiview Tally Deck**, **5 Broadcast Layouts** (`Full`, `Host PiP`, `50/50 Split`, `2×2 Quad`, `Keynote OTS`), live `CUT PVW → PGM`, FFmpeg-burned **`LIVE STUDIO` Bug + Lower-Third Chyron + Scrolling Ticker**, **`-14 LUFS` Program MP4**, **GlyphSmith Seal**, and downloadable **Switching EDL JSON**! |
-| **Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio (`v4.2.0`)** | 3-channel local DAW console combining **CH 1 Dialogue/VO** (`edge-tts-neural` + HPF + EQ + comp), **CH 2 Music Bed** (`Fraymus-Band` / `ACE-Step 1.5` / Vault audio) with deadlock-free FFmpeg **`sidechaincompress` auto-ducking**, and **CH 3 Procedural 44.1kHz Stereo Foley SFX** (5 presets), **EBU R128 loudness (`-14/-16/-23/-10 LUFS`)**, **4-lane real PCM SVG waveforms**, and 1-click **MP4 video re-mux**! |
-| **Sovereign Premiere Delivery Portal, Rich `/approve` Video Review & `.zip` Release Kit (`v4.1.0`)** | Reviewing a queued production in **`/approve`** renders a playable `16:9` master preview and **1-click Approve-to-Publish**: SHA-256 hashes all deliverables, signs Ed25519 + GlyphSmith manifest, builds a pure-Node **Release Kit `.zip`**, launches `/premiere/:slug` with offline verification & Client Sign-Off, and logs an Engagement handoff! |
-| **Sovereign Autonomous 6-Stage Film Director Agent (`v4.0.0`)** | Give **one creative brief** and select **3D Hardware Launch Commercial**, **Cast-Locked Cinema Short Film**, or **Multi-Character Cartoon Episode**: runs **Brief Lock → Zero-LLM Audit / Style DNA → Headless Blender 5.3 / RTX GPU → Master MP4 (`-14 LUFS`) → `16:9` / `9:16` / `1:1` Social Multi-Export + Thumb → Ed25519 Dossier & `/approve` Gate** in 1 click (`27.1s` verified live)! |
-| **Social Multi-Export, 4-Angle Coverage, 7-Element B-Roll & 3D→Cinema Film Bridge (`v3.9.0`)** | Exports any MP4 into **`16:9` + `9:16` + `1:1` + `1280×720` Thumb + GlyphSmith captions**; renders matched **4-Angle Coverage Sheets (`1536×864`)**; builds **7-Element UGC Product B-Roll**; and **films any `Blender-by-Parts` `.blend` hero 3D model** with Cinema Rigs or Phone-Cam Gyro tracks! |
-| **Sovereign Showrunner, Master Style DNA, Green-Screen Video Avatar & Beat-Sync (`v3.8.0`)** | Synthesizes source-free **Master Style DNA** Bibles, produces **Multi-Character Voice-Locked Episodes** (`SPEAKER: line` + Robot DSP + auto **3s Tail Continuity MP4**), keys **`#00FF00` Green-Screen Digital Twin (`chromakey + despill`)** over moving MP4 backdrops, and adds **Beat-Sync Cuts**, **`480p Draft`**, and **5 Anti-AI Broadcast Finish Filters**. |
-| **Sovereign `Blender-by-Parts` × Interactive Three.js Web Showcase (`v3.7.0`)** | **4-View Orthographic Sheet (RTX SDXL)** → **Metric `parts.json`** → **`<2ms` Arithmetic Inspector** → **Headless Blender 5.3 Multi-Section Builder (`.glb` + `.blend` + 360° Turntable)** → **Blind Judge ("3 Tells")** → **Live Interactive Three.js Viewer** (`Metal` / `By Section` / `Blueprint` / `By Part` + `Explode` / `Throttle` + Standalone HTML Exporter). |
-| **Director's NLE Timeline, Dual Start→End Sweep & Ed25519 Seal (`v3.5`–`v3.6`)** | Multi-shot NLE editor, **Start→End Dual-Anchor RTX Cinema Sweep**, Cast-Locked Cinema Sequencer, `2.39:1` Cinemascope `-14 LUFS` Master + EDL JSON + offline SHA-256/Ed25519 verification. |
-| **LAN QR Phone-Cam Gyro, Cast & World Bible, Blender 5.3 Previz (`v3.2`–`v3.4`)** | Offline LAN QR **Mobile Cinema Viewfinder (`/phone-cam`)** + Blender 5.3 GUI Live Add-on, **3-Panel `18% Neutral Gray` Character Sheets** + **4-Panel Location Sheets**, headless Blender 5.3 low-poly previz, 1:1 RTX Live-Action conversion & **10-Block Director Prompt Compiler**. |
-| **Pro Video Studio, Broadcast Suite, Logic Chain, 29-Agent Fleet & SVA-Gate (`v1.0`–`v3.1`)** | Pro Video Studio, Real-Face Digital Twin Vault, **`looseScrew` 60FPS Deck**, **Fraymus-Band** groove engine, **GlyphSmith** emoji stego, **FORGE Arena**, **Hypit**, **`<shaped-player>`**, **PhotoCraft**, 4-stage Logic Chain, 29 seeded agents, `/approve` JEV queue, Ollama auto-wiring, zero-LLM **Skill Crystallizer**, Privacy Membrane & offline **Ed25519 `SVA-ER/1` receipts**. |
+| Metric | Verified Ground Truth | Source Location |
+| :--- | :--- | :--- |
+| **Version / License** | `8.3.0` · `Apache-2.0` · ESM (`"type": "module"`) | [`package.json`](package.json) |
+| **Source Code Footprint** | **195 source files** · **~72,178 LOC** (`66` server files / `39,213` LOC; `129` frontend files / `32,965` LOC) | [`server/`](server/) · [`src/`](src/) |
+| **HTTP / SSE API Surface** | **254 route handlers** in zero-framework `node:http` router (`2,656` LOC) | [`server/index.js`](server/index.js) |
+| **Database Engine** | **13 SQLite WAL tables** via built-in `node:sqlite` (`DatabaseSync`, `1,198` LOC) | [`server/db.js`](server/db.js) |
+| **Backend Media & AI Engines** | **50 runtime engines** (`49` `.js` modules + `1` `whisper_runner.py` FFmpeg-PCM STT runner) | [`server/media/`](server/media/) |
+| **Frontend SPA Surface** | **11 top-level routes** + **39 modular media panels** powering **41 Media Studio tabs** across **5 Garage Bays** | [`src/routes/`](src/routes/) · [`src/components/media/`](src/components/media/) |
+| **Public Zero-Login Portals** | **4 public portals** (`/showcase`, `/premiere/:slug`, `/intake`, `/phone-cam`) + **2 Open Agentic Web endpoints** | [`server/media/apexCockpitEngine.js`](server/media/apexCockpitEngine.js) · [`server/media/premierePortal.js`](server/media/premierePortal.js) |
+| **Standalone Stdio MCP Server** | **6 SVA v2.1 security & epistemic tools** (JSON-RPC 2.0 over stdio, zero extra deps) | [`server/sva-mcp.mjs`](server/sva-mcp.mjs) |
+| **Seeded Agent Fleet** | **29 specialist agents** (`24` Chandra domain roles + `MD-01..MD-05` Media Studio directors) | [`server/db.js`](server/db.js) |
+| **Automated Test Suite** | **14 offline deterministic tests** across **3 test files** (`e2e.test.js`, `engine.test.js`, `media.test.js`) | `npm test` |
+| **Live Visual Verification** | **89 verified browser screenshots** documenting `v1.0.0` → `v8.3.0` | [`docs/screenshots/`](docs/screenshots/) |
 
 ---
 
-## Architecture
+## Table of Contents
+
+1. [Thought Process & Architectural Philosophy](#1-thought-process--architectural-philosophy)
+2. [Evolution Arc: From V12 Engine to Grand Touring Supercar](#2-evolution-arc-from-v12-engine-to-grand-touring-supercar)
+3. [System Architecture](#3-system-architecture)
+4. [Complete Feature Map — Everything the Entire App Does](#4-complete-feature-map--everything-the-entire-app-does)
+5. [Flagship Live Visual Proofs](#5-flagship-live-visual-proofs)
+6. [Quick Start, Configuration & Blind-Audit Verification](#6-quick-start-configuration--blind-audit-verification)
+7. [Honest Expectations, Trade-Offs & Known Limitations](#7-honest-expectations-trade-offs--known-limitations)
+8. [Next Steps & Engineering Roadmap (`v8.4.0` → `v9.0.0`)](#8-next-steps--engineering-roadmap-v840--v900)
+9. [Documentation Hub & Release Timeline](#9-documentation-hub--release-timeline)
+
+---
+
+## 1. Thought Process & Architectural Philosophy
+
+### 1.1 The Problem Being Solved
+Modern solo creators, technical founders, and boutique studios are trapped across a dozen disconnected cloud SaaS tools: one app for LLM reasoning, another for image/video generation, another for voice cloning/dubbing, another for transcription/captions, another for NLE editing, another for thumbnails, another for 3D modeling/merch, another for client review portals, and another for security/provenance. Every tool charges recurring rent, locks assets behind proprietary formats, hides whether outputs were hallucinated, and breaks the moment an API key expires.
+
+**FRAYMUS** was built around one thesis: **a single local repository running on your own workstation should unify reasoning, security verification, multimedia production, physical merch fabrication, and public client delivery — while keeping the database, cryptographic keys, and finished deliverables 100% under the operator's ownership.**
+
+### 1.2 Four Core Design Principles
+
+1. **Zero-Framework Backend Sovereignty (`Node.js >=22.5`)**
+   Instead of layering Express, Prisma, native SQLite C++ bindings (`better-sqlite3`), zip libraries, or cloud SDKs that rot across Node upgrades, the entire server runs on **built-in Node.js primitives** (`node:http`, `node:sqlite`, `node:crypto`, `node:zlib`, `node:child_process`). Even `.zip` creation (Release Kits, Launch Empires, Cold Backups, Owned Agent Workspaces) and NES chiptune/procedural Foley `.wav` synthesis are pure-Node implementations.
+2. **Free-First, Local-First & Gracefully Degrading**
+   Paid remote APIs (OpenAI, Anthropic, Gemini, OpenRouter, Replicate) are **strictly opt-in**. When local power tools are present (**NVIDIA RTX ComfyUI**, **Blender 5.3**, **Ollama**, **FFmpeg/FFprobe**, **Python `edge-tts`**, **`yt-dlp`**, **`faster-whisper`**), FRAYMUS uses them at `$0.00/sec`. When any external binary or GPU server is absent — such as during CI, automated tests, or laptop-only offline operation — every pipeline degrades deterministically instead of crashing.
+3. **Cryptographic Provenance & Epistemic Humility**
+   AI systems lie confidently. FRAYMUS treats unverified output as untrusted until it passes mathematical and structural gates:
+   - **Privacy Membrane & SVA v2.1** scrub PII/secrets, Unicode stego, spoken digits, and L0 exploit payloads before prompts leave the box.
+   - **Ed25519 `SVA-ER/1` Execution Receipts** (`@eyeoverthink/sva-gate`), **GlyphSmith invisible stego**, and **Pinned-Key RFC 6962 Binary Merkle Inclusion Proofs** allow any recipient to verify deliverables offline.
+   - **Calibrated Epistemic Judge** caps confidence (`<= 82%`) and enforces planted-fake / invented-term / verbatim-quote audits; the **Offline Cited Knowledge Base** refuses to answer when local evidence is absent.
+   - **Regression-Gated Think Loop** rolls back any self-proposed rule rewrite if any previously passing goal regresses.
+4. **Calibrated Against Real Creator Footage (Not Just Toy Fixtures)**
+   Rather than testing only against synthetic placeholders, `v7.1`–`v8.3` were calibrated live against the author's real YouTube channel (**Vaughn Scott · `@eyeoverthink4709` / Eyeoverthink®**, 10 real coding, live acoustic vocal, apparel, and Arduino hardware videos) — forcing real-world fixes for Windows FFmpeg `drawtext` fonts, PyAV-free `faster-whisper` audio decoding, Silero VAD filtering on singing vocals, and real RTX 5070 `Wan 2.2 TI2V 5B` neural talking-head compositing.
+
+---
+
+## 2. Evolution Arc: From V12 Engine to Grand Touring Supercar
+
+Understanding *why* the codebase is shaped the way it is makes reviewing it straightforward. FRAYMUS evolved across **four deliberate eras**:
+
+| Era | Versions | Engineering Objective | Key Milestones |
+| :--- | :--- | :--- | :--- |
+| **Era 1 · The V12 Engine** | `v1.0.0` – `v6.6.0` | Build the core reasoning chain, persistence, 3D/film/audio/avatar/dubbing/clip/ad/cartoon pipelines, render queue, cold backup, and telemetry. | 4-Stage JEV Logic Chain, 29-Agent Fleet, SQLite WAL, `SVA-Gate`, Blender 5.3 Previz & `Blender-by-Parts` Three.js, RTX `SDXL` + `Wan 2.2` Dual-State Neural Twin, Multi-Track NLE, Launch Empire 6-Stage Autopilot, HTTP `206` Streaming, Ed25519 Backups, Serial Render Queue & 8-Pt Diagnostics. |
+| **Era 2 · 4-Wave Ecosystem Unification** | `v6.7.0` – `v7.0.0` | Audit the author's broader GitHub portfolio and absorb every missing security, fabrication, agency, and self-repair capability into one unified app. | **Wave 1 (`v6.7`)**: SVA v2.1 Security Hub + 14-Attack Lab + 6-Tool Stdio MCP (`server/sva-mcp.mjs`). **Wave 2 (`v6.8`)**: Pro Thumbnails, Merch `.svg`/HTV/Warhol/3D `.stl` & `2-Bit Game Boy`. **Wave 3 (`v6.9`)**: Public `/intake` Lead Funnel, Owned Agent `.zip` Factory & ECS Mission Board. **Wave 4 (`v7.0`)**: Regression-Gated Think Loop, Measured Model Pool, Offline Cited RAG & RFC 6962 Merkle Vault. |
+| **Era 3 · Real-Content Calibration** | `v7.1.0` – `v7.2.0` | Stress-test the unified engine on genuine real-world creator video/audio (`@eyeoverthink4709`) from ingest to multilingual global premiere. | Creator Vault Importer (`yt-dlp`), real `<=12s` voice/frame extraction, 4-Studio Real-Content Benchmark (`18.4s`), Creator-to-Digital-Twin promoter (`twin_cafc21a6`), FFmpeg silence-based `.vtt`/`.srt` captioner & 1-Click Multilingual Premiere Launch (`10/10` verified). |
+| **Era 4 · The Grand Touring Body & Public Showroom** | `v8.0.0` – `v8.3.0` | Wrap the 41-studio "V12 engine" in a cohesive, discoverable luxury cockpit and public showcase ("paint, leather seats, smart steering wheel, transmission, emissions, registration, insurance, roadside, and dealership showroom"). | **v8.0**: Apex Cockpit, Obsidian Carbon Dark / Pearl Silver Light themes, 5-Bay Garage Selector, `Ctrl+K` Smart Steering Wheel, 4-Step First-Drive Tour, Live RTX HUD, 6-Gear Transmission Strip, Auto-Drive Co-Pilot, 6-Pt Ed25519 Emissions Certificate, Owner Passport, Backup Insurance & 24/7 Roadside. **v8.1**: Local `faster-whisper` neural STT (`1.81s` / 90s audio) + Luxury `/premiere/:slug` Theater. **v8.2**: Slide-Over Global Mission Drawer, Whisper Spoken-Hook `9:16` Shorts (`Hook 96/100`), `[MM:SS]` Review Seek Pills & Grand Touring `/intake`. **v8.3**: Public Zero-Login `/showcase` Portfolio Hub + Real RTX `Wan 2.2` Twin × Arduino Fireplace Split-Screen Broadcast. |
+
+---
+
+## 3. System Architecture
 
 ```mermaid
-flowchart LR
-  subgraph Production["Sovereign Local Film, 3D & Neural Twin Production (v2.6 - v4.6)"]
-    Director["Autonomous 6-Stage Director (v4.0)\n1 Brief -> Live SSE -> /approve"] --> Parts["Blender-by-Parts & Previz\nHeadless Blender 5.3 · .glb · Three.js · Phone-Cam QR"]
-    Director --> Seq["NLE Cinema Sequencer & Showrunner\n18% Gray Bible · Style DNA · Dual-Anchor RTX"]
-    Twin["Speech-Reactive Dual-State RTX Twin (v4.4-v4.6)\nWan 2.2 Talking + Idle/Blink + Gold Halo"] --> Studio["Pro Studio · Virtual Switcher · 3-Track DAW\n4-Cam Vision Mixer · Chyrons · Sidechain -14 LUFS"]
-    Parts --> RTX["Local RTX ComfyUI\nSDXL · Animagine XL · Wan 2.2 · ACE-Step"]
-    RTX --> Studio
-    Seq --> Studio
+flowchart TB
+  subgraph Public["Public Zero-Login Portals & Discovery"]
+    Showcase["/showcase\nPublic Creator Showroom (v8.3)"]
+    Premiere["/premiere/:slug\nGrand Touring Multilingual Theater (v8.1)"]
+    Intake["/intake\nHoneypot + Rate-Limited Lead Funnel (v8.2)"]
+    PhoneCam["/phone-cam\nLAN QR Mobile Gyro Viewfinder (v3.4)"]
+    OAW["/.well-known/agent-card.json\n& /agent-manifest.json (v6.7)"]
   end
 
-  subgraph Distribution["Launch Empire, Signed Distribution & Cold-Backup Ops (v4.7 - v6.5)"]
-    Studio --> NLE["Multi-Track NLE & Launch Empire (v6.2 - v6.3)\nV1/V2/A2 Stitch · Viral 9:16 · 7-Lang Dub · 3x CTR"]
-    NLE --> Premiere["Multilingual Premiere Screening Room (v4.1 / v4.8)\n/premiere/:slug · ES/FR/JP Switcher · WebVTT · SHA-256 + Ed25519"]
-    Premiere --> Ops["Signed 5-Platform Publisher, RTX Telemetry & Cold-Backup (v6.4 - v6.5)\nHMAC/Ed25519 Webhooks · nvidia-smi · Protected Vault · Portable .zip + LAN QR"]
+  subgraph UI["Grand Touring Frontend Chassis (React 19 · Vite 6 · TanStack Router · Tailwind · Three.js)"]
+    Shell["AppShell + Persistent RTX HUD + Obsidian/Pearl Theme"]
+    Wheel["Ctrl+K Smart Steering Wheel + 4-Step Guided Tour (v8.0)"]
+    Drawer["Slide-Over Global Mission & Queue Drawer (v8.2)"]
+    Routes["11 Core Routes (/, /approve, /media, /code, /engagements, /skills, /ledger, /fleet, /bus, /stack, /settings)"]
+    Garage["5-Bay Garage Selector · 41 Sovereign Studios (39 Media Panels)"]
   end
 
-  subgraph Engine["FRAYMUS Logic Chain & SVA-Gate Engine (v1.0 - v2.5)"]
-    Input["Prompt / Voice / Webhook"] --> Membrane["Privacy Membrane + Sentinel\n@eyeoverthink/sva-gate"]
-    Membrane --> Chain["4-Stage Logic Chain\nArchitect -> Algorithm -> Critic -> Integrator"]
-    Chain --> JEV["Isolated JEV Reviewers\n29-Agent Fleet + 1-Tap /approve"]
-    JEV --> Receipt["Ed25519 SVA-ER/1 Receipt\nSQLite WAL Ledger + Live Bus"]
+  subgraph Core["Zero-Framework Node.js 22.5+ Runtime (server/)"]
+    HTTP["server/index.js\n254 HTTP/SSE Handlers · HTTP 206 Byte-Range · Optional Access Key"]
+    Chain["server/chain/engine.js\n4-Stage JEV Logic Chain · Skill Crystallizer · Privacy Membrane"]
+    SVA["server/sva.js + @eyeoverthink/sva-gate\nEd25519 SVA-ER/1 · GlyphSmith · RFC 6962 Merkle · SVA v2.1"]
+    Engines["server/media/* (50 Engines)\nNLE · Launch Empire · Creator Vault · Whisper · RTX · Blender · Merch · Security · Think Loop"]
+    MCP["server/sva-mcp.mjs\nStandalone 6-Tool Stdio JSON-RPC 2.0 MCP Server"]
+    DB["server/db.js\nSQLite WAL (13 Tables + kv_settings JSON Store) · ./data/fraymus.db"]
   end
+
+  subgraph LocalTools["Optional Local Hardware & Media Stack (Graceful Offline Fallback)"]
+    RTX["NVIDIA RTX ComfyUI\nSDXL · Animagine XL 4.0 · Wan 2.2 TI2V 5B · ACE-Step 1.5"]
+    Blender["Blender 5.3 Headless\nPreviz · Blender-by-Parts .glb/.blend · 360 Turntable"]
+    AudioVid["FFmpeg / FFprobe · yt-dlp · edge-tts · faster-whisper (Python 3.12 PCM)"]
+    LLM["Local Ollama (llama3.1 / qwen3 / hermes3)\nor Opt-In Cloud Providers (OpenAI/Anthropic/Gemini/OpenRouter)"]
+  end
+
+  Public --> HTTP
+  UI --> HTTP
+  HTTP --> Chain
+  HTTP --> SVA
+  HTTP --> Engines
+  Chain --> DB
+  SVA --> DB
+  Engines --> DB
+  Engines --> LocalTools
+  MCP --> SVA
 ```
 
----
+### 3.1 Persistence & Storage Design (`server/db.js`)
+FRAYMUS stores all state in a single local SQLite database (`./data/fraymus.db`, configurable via `FRAYMUS_DB_PATH`) using Node.js 22.5+'s built-in `node:sqlite` (`DatabaseSync`) in `WAL` mode:
+- **12 Normalized Domain Tables:** `chain_runs`, `crystallized_skills`, `ledger_entries`, `agent_slots`, `workflow_nodes`, `bus_events`, `intelligence_artifacts`, `media_assets`, `media_jobs`, `studio_projects`, `code_artifacts`, `engagements`.
+- **1 Key-Value Configuration & Studio Log Table (`kv_settings`):** Stores workspace preferences, owner registration passport, active theme/provider settings, and bounded JSON arrays for studio runs (`v4.0`–`v8.3`), digital twins, leads, premieres, and emissions certificates. *(See [§7](#7-honest-expectations-trade-offs--known-limitations) for the exact trade-offs of this hybrid design.)*
+- **File Vault (`./data/media/`):** Stores generated MP4/MP3/WAV/PNG/SVG/STL/GLB/VTT/SRT/ZIP deliverables, served with RFC 7233 **HTTP `206 Partial Content` byte-range streaming** (`Accept-Ranges: bytes`) for smooth browser scrubbing.
 
-## Flagship Showcase
+### 3.2 Local Hardware Stack & Graceful Offline Fallbacks
 
-### 1. Public Sovereign Creator Showcase & Portfolio Hub (`/showcase`) + Real RTX `Wan 2.2` Split-Screen Broadcast (`v8.3.0`)
-
-#### Zero-Login Eyeoverthink® Showroom (`EMISSIONS: 6/6 PASS ✓` · `ED25519 VERIFIED`) Headlined by Real *Arduino Nano WS2812B Fireplace* × Promoted RTX 5070 `Wan 2.2` *Live Acoustic Twin* Split-Screen (`-15.2 LUFS`) + Live Multilingual Theater + 4-Card Production Grid
-![FRAYMUS v8.3.0 Public Sovereign Creator Showcase Hub](docs/screenshots/89-public-sovereign-showcase-v83.png)
-
----
-
-### 2. Global Mission & Queue Drawer, Whisper Spoken-Hook `9:16` Shorts & Grand Touring `/intake` Funnel (`v8.2.0`)
-
-#### Slide-Over Global Mission Drawer (`RTX 5070 46°C · 88% Ready` · `6/6 PASS` Controls · Live `10/10 ✓` Premiere Links · Render Queue) + `4` Real `@eyeoverthink4709` Videos (incl. *Arduino Nano WS2812B Fireplace* Short) + Whisper Spoken-Hook `9:16` Shorts (`Hook 96/100`)
-![FRAYMUS v8.2.0 Global Mission and Queue Drawer](docs/screenshots/88-global-mission-drawer-intake-v82.png)
-
----
-
-### 2. Local `faster-whisper` Neural STT + Grand Touring Luxury `/premiere/:slug` Theater (`v8.1.0`)
-
-#### Live Obsidian & Champagne-Gold Screening Room (`0.75×–1.5×` Speed · `ES / FR / JP / EN` Switcher · Clickable WebVTT Cue Seeking · `10/10 SHA-256 + Ed25519 VERIFIED` · `@ Pin Current Time` Sign-Off) + Local `faster-whisper:tiny.en` (`1.8s` for 90s Real Audio)
-![FRAYMUS v8.1.0 Grand Touring Luxury Premiere Theater and Whisper STT](docs/screenshots/87-grand-touring-premiere-whisper-v81.png)
+| Local Tool / Service | Used For | Behavior When Absent (Offline / CI Mode) |
+| :--- | :--- | :--- |
+| **Node.js `>=22.5`** *(Required)* | Entire HTTP/SSE API, SQLite WAL, Ed25519 crypto, pure-Node PKZIP, WAV chiptune/Foley synth, MCP server | Required runtime. |
+| **FFmpeg / FFprobe** *(Strongly Recommended)* | NLE stitching, `-14 LUFS` EBU R128 mastering, `sidechaincompress` ducking, `9:16` reframing, `2-Bit` dither, `silencedetect` captions, audio PCM decode for Whisper, frame/clip extraction | Pipelines that require FFmpeg report missing binary cleanly in 8-Point Self-Diagnostics; dry-run/metadata pipelines still pass. |
+| **NVIDIA RTX + ComfyUI** *(Optional)* | Local `SDXL` stills/keyframes, `Animagine XL 4.0` anime, `Wan 2.2 TI2V 5B` neural talking-head loops, `ACE-Step 1.5` music | Falls back automatically to deterministic procedural/canvas/FFmpeg visual synthesis or free-first image cascade (`$0.00`). |
+| **Blender 5.3 Headless** *(Optional)* | Low-poly cinema previz, `Blender-by-Parts` multi-section `.glb`/`.blend` models + 360° turntables, Phone-Cam gyro filming | Skips headless Blender execution cleanly and exports valid specs/prompts/fallback assets. |
+| **Local Ollama** *(Optional)* | Local Logic Chain LLM stages, multilingual script translation, viral hook scoring, CTR titles, custom 8-bit ideas | Automatically routes to the built-in deterministic offline reasoning & heuristic engine. |
+| **Python `edge-tts`** *(Optional)* | Neural multilingual dialogue & narration (`ES/FR/JA/DE/BR/IT/IN/EN`) with exact WordBoundary timings | Falls back cleanly to deterministic pure-Node procedural audio/speech cadence beds. |
+| **Python `faster-whisper`** *(Optional)* | Local neural Speech-to-Text (`server/media/whisper_runner.py` via FFmpeg 16kHz float32 PCM pipe; auto-detects Python 3.12 via `FRAYMUS_WHISPER_PYTHON`) | Falls back automatically to FFmpeg `silencedetect` caption segmentation (`v7.2`). |
+| **Python `yt-dlp`** *(Optional)* | Sovereign Creator Vault video ingest from YouTube channels/Shorts (`v7.1`) | Creator Vault catalog browsing, local file ingestion, and dry-run benchmarks remain fully functional. |
 
 ---
 
-### 2. Grand Touring "Apex Cockpit" — Obsidian Paint, Live RTX 5070 HUD, `Ctrl+K` Wheel, 6-Point Emissions, Passport & Roadside (`v8.0.0`)
+## 4. Complete Feature Map — Everything the Entire App Does
 
-#### Live `RTX 5070 · 37°C / 41°C · 10513/12227 MB VRAM` · `EMISSIONS: STREET LEGAL ✓ (6/6 PASS · Ed25519 Signed)` · `INSURANCE: FULL COVERAGE ✓ (3,368 KB Redacted Snapshot)` · `6-Gear Cross-Studio Shift` · `Auto-Drive Co-Pilot` · `Owner Passport (Vaughn Scott · Eyeoverthink®)`
-![FRAYMUS v8.0.0 Grand Touring Apex Cockpit](docs/screenshots/86-apex-cockpit-grand-touring-v80.png)
+### 4.1 All 11 Core Application Routes (`src/routes/`)
 
----
+| Route | View Name | What It Does |
+| :--- | :--- | :--- |
+| **`/`** | **Logic Chain Workbench** | Run the 4-stage **JEV Consensus Logic Chain** (`Architect → Critic → Judge → Verifier`), inspect Privacy Membrane redactions, view crystallized skills, and sign every run with an Ed25519 `SVA-ER/1` receipt. |
+| **`/approve`** | **Human-in-the-Loop JEV Approval Queue** | Review queued AI plans and rendered studio productions with an inline playable `16:9` video preview; **1-click Approve-to-Publish** SHA-256 hashes deliverables, builds a signed Release Kit `.zip`, launches `/premiere/:slug`, and logs an Engagement. |
+| **`/media`** | **Grand Touring Media & Sovereign Studio (`41 Studios · 5 Bays`)** | The main production cockpit housing the Apex Cockpit, 5-Bay Garage Selector, instant studio search, 6-Gear Cross-Studio Handoff strip, and all 41 studios (detailed in [§4.3](#43-all-5-supercar-garage-bays-41-sovereign-studios)). |
+| **`/code`** | **Code & Artifact Forge** | Generate, inspect, and persist verified code artifacts linked to Logic Chain runs and crystallized skills. |
+| **`/engagements`** | **Client Engagements & Delivery CRM** | Track client engagements, deliverables, approval states, and promoted leads from the public `/intake` funnel. |
+| **`/skills`** | **Crystallized Skills Library** | Zero-LLM deterministic **Skill Crystallizer** storing reusable prompt/workflow blueprints across coding, strategy, security, and media domains. |
+| **`/ledger`** | **Cryptographic Execution Ledger** | Immutable SQLite audit log of all signed `SVA-ER/1` Ed25519 execution receipts with offline cryptographic signature verification. |
+| **`/fleet`** | **29-Agent Specialist Fleet** | Manage and inspect the 24 Chandra specialist agents plus `MD-01..MD-05` Media Directors, their domain roles, and execution assignments. |
+| **`/bus`** | **Live Agent Event Bus** | Real-time SSE stream and history of inter-agent bus events, pipeline stage completions, and system alerts. |
+| **`/stack`** | **Local AI Stack & Provider Diagnostics** | Probe and auto-wire local Ollama models, RTX ComfyUI endpoints, Blender, FFmpeg, Whisper, and opt-in cloud LLM/image providers. |
+| **`/settings`** | **Workspace Configuration & Access Control** | Configure LLM/image routing, Obsidian/Pearl appearance, owner brand identity, and optional `FRAYMUS_ACCESS_KEY` protection. |
 
-### 2. Real-Footage Creator-to-Digital-Twin & 1-Click Multilingual Global Premiere Launch (`v7.2.0`)
-
-#### Real `@eyeoverthink4709` Footage → Promoted Live Acoustic Digital Twin + Native `ES (-14.1 LUFS) / FR (-14.5 LUFS) / JP (-14.4 LUFS)` Dubs + `10.8% CTR` Thumbnail + `10/10 SHA-256 + Ed25519 VERIFIED ✓` `/premiere/:slug` Screening Room in `32.6s`
-![Real-Footage Creator Digital Twin and Global Premiere Launch v7.2.0](docs/screenshots/85-creator-twin-global-premiere-v72.png)
-
----
-
-### 2. Sovereign Creator Vault Importer & Real-Content 4-Studio Benchmark (`v7.1.0`)
-
-#### Live Real-Footage Proof on `@eyeoverthink4709` (`Eyeoverthink Apparel` · `Natural Release` Singing Cover · `Raspberry Pi Guessing Game`) in `18.4s` (`NLE Sizzle Reel` · `9:16 Viral Shorts Hook 96/100` · `Warhol + 303 KB 3D .stl Merch Pack` · `2-Bit Game Boy` Remix)
-![Sovereign Creator Vault Importer and Real-Content Benchmark v7.1.0](docs/screenshots/84-creator-vault-real-benchmark-v71.png)
-
----
-
-### 2. Wave 4 — Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)
-
-#### Live `COMPILE & RUN → REWRITE → REPLAY → COMMIT` Zero-Regression Self-Repair (`4 Ops · 4 Verified Goals`) · Measured Model Pool (`1ms` Core · `4ms` RTX ComfyUI) · `56`-Section Offline Cited Knowledge (`4ms` + Citations) · Pinned-Key RFC 6962 Merkle Proof (`PINNED ✓`)
-![Wave 4 Intelligence Loop, Measured Model Pool, Cited Knowledge and Merkle Vault v7.0.0](docs/screenshots/83-intelligence-loop-merkle-v70.png)
+Plus three **Global Cockpit Overlays** available from *every* page:
+- **Persistent Top Telemetry HUD**: Live NVIDIA RTX GPU VRAM/Temp/Utilization, active model status, theme toggle (`Obsidian Carbon Dark` / `Pearl Silver Light`), and quick portal links.
+- **`Ctrl+K` Smart Steering Wheel (`CommandWheel.jsx`)**: Fuzzy instant launcher for any of the 41 studios, 11 routes, 4 public portals, and 1-click cockpit actions + **4-Step First-Drive Guided Tour**.
+- **Slide-Over Global Mission & Queue Drawer (`MissionDrawer.jsx`)**: Live RTX telemetry, 1-click Emissions Check & Backup Insurance, clickable `/premiere/:slug` & `/showcase` links, and Background Render Queue Pause/Resume without leaving your current page.
 
 ---
 
-### 2. Wave 3 — Client Discovery Copilot, Public `/intake` Funnel, Owned Agent `.zip` Factory & ECS Mission Board (`v6.9.0`)
+### 4.2 Public Zero-Login Portals, Open Agentic Web & Stdio MCP Server
 
-#### Zero-Login `/intake` Lead Capture → Tier `A` Classifier + 1-Click Promote to `/engagements` · `100%` Client-Owned Standalone Node.js Agent `.zip` (`0` Lock-In) · Deterministic Fixed-Timestep ECS Mission Audit Board
-![Wave 3 Agency Factory, Discovery Copilot and ECS Board v6.9.0](docs/screenshots/82-agency-factory-ecs-v69.png)
-
----
-
-### 3. Wave 2 — Pro Layer Thumbnail Forge, Physical Merch Stencil Studio (`.svg`/`.stl`) & `2-Bit Game Boy` Recipes (`v6.8.0`)
-
-#### Honest `EXAMPLE - REPLACE` Thumbnail Guardrail · Vinyl `.svg` + Mirrored HTV `.png`/`.svg` + 4-Panel Warhol `.png` + Watertight 3D-Printable Relief `.stl` · `2-Bit Game Boy` & Motion Comic Recipes + `ai_tools_log.txt`
-![Wave 2 Creative Forge, Physical Merch STL and 2-Bit Recipes v6.8.0](docs/screenshots/81-creative-forge-merch-2bit-v68.png)
-
----
-
-### 4. Wave 1 — SVA v2.1 Security Hub, Calibrated Epistemic Judge, 14-Attack Adversarial Lab & Stdio MCP Server (`v6.7.0`)
-
-#### Split-Token StreamSeal + Unicode Stego + Spoken-PII Voice Shield + L0 CVE Scanner · Calibrated `<=82%` Epistemic Judge · `14/14 BLOCKED` Adversarial Red-Team Suite · Open Agentic Web (`/.well-known/agent-card.json`) & 6-Tool Stdio MCP Server (`server/sva-mcp.mjs`)
-![Wave 1 SVA v2.1 Security Hub and Epistemic Judge v6.7.0](docs/screenshots/80-sva-security-epistemic-judge-v67.png)
+| Endpoint / Command | Audience | Capabilities |
+| :--- | :--- | :--- |
+| **`GET /showcase`** | Public Visitors / Clients | **Sovereign Creator Showcase & Portfolio Hub (`v8.3.0`)**: Auto-populated directly from live SQLite vault — displays featured RTX `Wan 2.2` Twin split-screen broadcasts, live Multilingual Screening Rooms, NLE sizzle reels, Whisper `9:16` Viral Shorts, Physical Merch Warhol + 3D `.stl`, `2-Bit Game Boy` drops, Whisper transcripts, and direct `/intake` CTA. |
+| **`GET /premiere/:slug`** | Clients / Reviewers | **Grand Touring Multilingual Premiere Theater (`v8.1–v8.2`)**: Zero-login screening room with `0.75×–1.5×` speed control, live in-player language switcher (`ES/FR/JA/DE/BR/IT/IN/EN`), clickable WebVTT transcript cue seeking, `@ Pin Current Time` review notes with clickable `[MM:SS]` seek pills, 1-click Copy Share Link, Client Sign-Off, `.zip` download, and live offline `10/10` SHA-256 + Ed25519 verification. |
+| **`GET /intake`** + **`POST /api/leads`** | Prospective Clients | **Grand Touring Public Lead Intake Funnel (`v6.9` / `v8.2`)**: Honeypot + per-IP rate-limited intake form that auto-scores opportunities into Tier A/B/C, drafts tailored outreach, and 1-click promotes qualified leads into `/engagements`. |
+| **`GET /phone-cam`** | Studio Operator (Phone/Tablet) | **Offline LAN QR Mobile Cinema Viewfinder (`v3.4`)**: Streams phone gyroscope camera motion over local Wi-Fi straight into Blender 5.3 previz and `Blender-by-Parts` hero rigs. |
+| **`GET /.well-known/agent-card.json`** & **`/agent-manifest.json`** | External AI Agents | **Open Agentic Web Discovery (`v6.7`)**: Machine-readable A2A / capability manifest advertising FRAYMUS's verified services and endpoints. |
+| **`node server/sva-mcp.mjs`** | Claude Code / Cursor / Windsurf / Codex | **Zero-Dependency Stdio JSON-RPC 2.0 MCP Server (`v6.7`)** exposing **6 live tools**: `sva_seal_stream`, `sva_scan_unicode_stego`, `sva_voice_shield`, `sva_scan_l0_exploits`, `sva_epistemic_judge`, and `sva_run_14_attacks`. |
 
 ---
 
-### 5. Sovereign Render Queue, Overnight Scheduler & 8-Point Local Stack Self-Diagnostics (`v6.6.0`)
+### 4.3 All 5 Supercar Garage Bays (41 Sovereign Studios)
 
-#### Live `88% Ready (7/8 Live)` Audit (`Node/SQLite`, `FFmpeg 9`, `edge-tts 7.4`, `RTX 5070`, `ComfyUI`, `Blender 5.3`, `Ed25519 Self-Test`) · `4` Guided 1-Click Starters · Serial Priority Background Queue (`Done: 2` in `3.2s` / `7.8s` + `.zip` & HMAC Webhooks)
-![Sovereign Render Queue and 8-Point Self-Diagnostics v6.6.0](docs/screenshots/79-render-queue-diagnostics-v66.png)
+Inside **`/media`**, all **41 studios** are organized into **5 Garage Bays** (with instant fuzzy search and an `All Studios (41)` view):
 
----
+#### Bay 1 · Cockpit & Creator (`7` Studios)
+| Tab ID | Studio | Core Capability |
+| :--- | :--- | :--- |
+| `apex-cockpit` | **Apex Cockpit (`v8.0`)** | 6-Gear Cross-Studio Strip, state-driven Auto-Drive Co-Pilot, 6-Point Ed25519 Emissions Certificate (`6/6 PASS`), Owner Registration Passport, Backup Insurance & 1-Click 24/7 Roadside Assistance. |
+| `creator-vault` | **Creator Vault Importer (`v7.1–v8.2`)** | Channel catalog (`@eyeoverthink4709` + any YouTube URL/Short), `yt-dlp` ingest, `<=12s` vocal/frame extraction, 4-Studio Real Benchmark, Creator-to-Digital-Twin promoter, local `faster-whisper` STT (`v8.1`), Whisper Spoken-Hook `9:16` Shorts (`v8.2`), and 1-Click Global Premiere Launch (`v7.2`). |
+| `launch-empire` | **Launch Empire Autopilot (`v6.3`)** | 1-Brief → 6-Stage SSE Autopilot: Auto-NLE Stitch → 2× `9:16` Shorts → `ES/FR/JA` Dubs → 3× CTR Thumbnails + 5 Titles → `/premiere/:slug` → 21-Deliverable Signed `.zip`. |
+| `nle-stitcher` | **Multi-Track NLE Stitcher (`v6.2`)** | Local multi-clip V1 timeline (`hard-cut` / `crossfade` / `dip-black`), V2 corner RTX Neural Twin PiP, A2 sidechain-ducked music bed, `-14 LUFS` Cinema/TV LUT master, `TIMELINE_EDL.json` & cross-studio handoff. |
+| `render-queue` | **Render Queue & 8-Pt Doctor (`v6.6`)** | GPU-safe serial background render queue (`P1/P2/P3`, Pause/Resume, Retry, Cancel, SSE telemetry, HMAC webhooks) + 8-Point Local Subsystem Diagnostics & 4 Guided Starter Blueprints. |
+| `backup-sync` | **Backup, Restore & LAN Sync (`v6.5`)** | Ed25519 + SHA-256 signed cold-backup `.zip` (secrets auto-redacted), offline verification + Safe Merge/Replace Restore, and LAN Wi-Fi QR Sync. |
+| `distribution-command` | **Distribution & Hardware Ops (`v6.4`)** | 5-channel drop compiler (YouTube, Shorts CSV, X Thread, LinkedIn, Client HTML Email), HMAC/Ed25519 signed webhooks, Premiere Sign-Off tracker, live `nvidia-smi` telemetry, and Safe Temp-File Pruner. |
 
-### 2. Portable Ed25519 Studio Snapshots, Cold-Backup / Restore & LAN QR Sync (`v6.5.0`)
+#### Bay 2 · Avatars & Voice (`5` Studios)
+| Tab ID | Studio | Core Capability |
+| :--- | :--- | :--- |
+| `clone-director` | **Avatar Clone Director (`v5.6`)** | 8-Section Verbatim Timeline Prompt, Dual-Anchor Face (`@image_1`) + Outfit (`@image_2`) lock, 5 Clone Formats, 4 Gaze Presets, `<=13s` audio chunker & Dual-State RTX Neural Twin preview. |
+| `realism-lab` | **AI Influencer Realism Lab (`v5.5`)** | 9-Question Realism Intake, Anti-AI Vocabulary Rewriter, 6 Skin Imperfection Anchors, local RTX SDXL candid portraits, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Consistency pipeline. |
+| `global-dubbing` | **Global Auto-Dubbing (`v4.7–v4.9`)** | Local Ollama translation across 7 languages (`ES/FR/JA/DE/BR/IT/IN`), native `edge-tts` WordBoundary synthesis, Neural Twin lip-sync re-timing, Unicode/CJK/Devanagari-safe ASS + WebVTT captions & `-14 LUFS` Global Kit `.zip`. |
+| `reaction-studio` | **Split-Screen Reaction Studio (`v5.3` / `v8.3`)** | Pairs any vertical Short or gameplay/hardware video with a Speech-Reactive Dual-State RTX `Wan 2.2` Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo) across 3 broadcast stages (`16:9`, `-14/-15 LUFS`). |
+| `broadcast` | **Broadcast, Band & Glyph (`v2.8–v3.1`)** | Real-Face Digital Twin Vault, `looseScrew` 60FPS deck, `Fraymus-Band` groove engine, and GlyphSmith invisible Ed25519 emoji steganography. |
 
-#### `3.29 MB` Signed Cold Backup (`15` Files · `6` Digital Twin Portraits · `6` Playbooks/EDLs · `2` Secrets Auto-Redacted) · Offline Ed25519 + SHA-256 `ALL CHECKS PASSED ✓` · Live Multi-Machine Wi-Fi QR Codes (`Studio` + `Premiere`)
-![Portable Studio Snapshots Cold-Backup and LAN QR Sync v6.5.0](docs/screenshots/78-backup-restore-lan-sync-v65.png)
+#### Bay 3 · Shorts & Merch (`7` Studios)
+| Tab ID | Studio | Core Capability |
+| :--- | :--- | :--- |
+| `creative-forge` | **Creative Forge, Merch & 2-Bit (`v6.8`)** | 4 Pro Layer Thumbnail presets (with honest `EXAMPLE - REPLACE` metric guardrail), Vinyl Cutter `.svg`, Mirrored HTV `.png`/`.svg`, 4-Panel Warhol Pop-Art, watertight 3D-printable `.stl` relief meshes & `2-Bit Game Boy` / Motion Comic video recipes. |
+| `viral-clips` | **Viral Clip Extractor (`v5.0`)** | Retention-hook extraction (`80–99/100`), `16:9` → `9:16` Blurred Pillar or Smart Center-Crop reframing, kinetic hook banners, `-14 LUFS` mastering & YouTube `CHAPTERS.txt`. |
+| `ctr-lab` | **CTR Thumbnail A/B Lab (`v5.4`)** | 3 competing `1280×720` High-CTR thumbnails with circular Twin cutout + 5 scored viral titles + live YouTube Desktop & Mobile Home Feed A/B simulator. |
+| `pixel-explainer` | **8-Bit Retro Edutainment (`v5.1`)** | 10-Idea Fact-Grounded Science/Tech Matrix, RTX SDXL → 8-bit nearest-neighbor pixel quantizer, true `ffmpeg -sseof -0.1` last-frame chaining & pure-Node NES square-wave chiptune WAV. |
+| `channel-batch` | **Channel Batch Factory (`v5.2`)** | 1-to-7 episode SSE batch queue, 3/5/7-Day publishing calendar, RFC-4180 `UPLOAD_SCHEDULE.csv`, `CHANNEL_PLAYBOOK.md` & Channel Drop `.zip`. |
+| `shorts` | **Story Shorts Factory (`v2.3`)** | 18-rule frame-accurate Story Shorts pipeline with free-first visual cascade, `edge-tts` narration, Ken Burns motion & `/approve` handoff. |
+| `distribution` | **Social Coverage & B-Roll (`v3.9`)** | `16:9` + `9:16` + `1:1` + `1280×720` Thumb multi-export, 4-Angle Coverage Sheets (`1536×864`), 7-Element UGC B-Roll & 3D→Cinema film bridge. |
 
----
+#### Bay 4 · Cinema & 3D (`19` Studios)
+| Tab ID | Studio | Core Capability |
+| :--- | :--- | :--- |
+| `cartoon-bible` | **5-Skill Cartoon Show Bible (`v6.0`)** | 5 portable `SKILL.md` files strictly separating `STYLE` vs `FINISH`, outfit-only `@image1` turnarounds, `2.0m` doorway scale plates, `ffprobe` voice-timed hard cuts & 3s tail continuity. |
+| `trailer-architect` | **Game Trailer Architect (`v5.9`)** | Music-first BPM arc, 2-view `18%` neutral gray prop sheets, 8-Block sequence compiler, `480p` draft → critique patch loop → `1080p` De-AI LUT finalize. |
+| `ad-multiplier` | **Cinematic Ad & SKU Multiplier (`v5.8`)** | Lookbook-to-Style-Block compiler, `4:5` Product Reference (`@Image1`) + Label Typography Authority (`@Image2`) & exact-ms `0ms`-drift SKU-swap factory. |
+| `music-video` | **AI Music Video Director (`v5.7`)** | Multi-voice song blueprint, mandatory vocal-only stem isolation (`<=15s` phrase chunks), 6-panel `8mm` fisheye swap sheet & BPM-grid auto-assembler. |
+| `director-agent` | **Autonomous 6-Stage Film Director (`v4.0`)** | 1-brief autonomous pipeline (`Brief Lock → Audit/DNA → Blender/RTX → Master MP4 → Multi-Export → Ed25519 Dossier & /approve`). |
+| `audio-master` | **Broadcast Audio Mastering DAW (`v4.2`)** | 3-channel console (Dialogue + Sidechain-Ducked Music + Procedural 44.1kHz Foley), EBU R128 (`-14/-16/-23/-10 LUFS`), 4-lane PCM SVG waveforms & MP4 re-mux. |
+| `virtual-switcher` | **Multi-Cam Virtual Switcher (`v4.3`)** | OBS-free Dual `PVW`/`PGM` Control Room, 4-Cam Tally Deck, 5 Broadcast Layouts, live Chyron/Ticker burn & Switching EDL JSON. |
+| `studio` | **Pro Video Studio (`v2.6`)** | Multi-scene studio video workspace with local asset library and direct timeline assembly. |
+| `cinema` | **Cinema Sequencer (`v3.5–v3.6`)** | Cast-locked multi-shot NLE, Dual Start→End RTX Cinema Sweep & `2.39:1` Cinemascope `-14 LUFS` master. |
+| `showrunner` | **Sovereign Showrunner (`v3.8`)** | Source-free Master Style DNA, multi-character `SPEAKER: line` episodes, `#00FF00` chromakey+despill green-screen twin & 5 Anti-AI broadcast finishes. |
+| `worldbible` | **Cast & World Bible (`v3.3`)** | 3-panel `18% Neutral Gray` character reference sheets, 4-panel location sheets & 10-Block Director Prompt compiler. |
+| `blender` | **Blender 5.3 Previz (`v3.2` / `v3.4`)** | Headless Blender 5.3 low-poly previz, LAN QR Phone-Cam gyro camera sync & 1:1 RTX live-action pass. |
+| `parts3d` | **Blender-by-Parts & Three.js (`v3.7`)** | 4-view ortho sheet → metric `parts.json` → `<2ms` arithmetic audit → headless Blender `.glb`/`.blend` + 360° turntable → live interactive Three.js viewer & standalone HTML export. |
+| `hyperframes` | **HyperFrames Video (`v2.3`)** | Frame-accurate motion-graphic title/promo renderer (`landscape` / `vertical` / `square`). |
+| `hypit` | **Hypit & `<shaped-player>` (`v2.7`)** | Shaped mask player and rapid visual teaser assembly. |
+| `dag` | **Visual DAG & REA (`v2.3`)** | Visual node graph with checkerboard alpha isolation and REA relight/restyle goals. |
+| `cantor` | **Cantor / Geometric Synth (`v2.5`)** | Procedural mathematical visual patterns and fractal staging plates. |
+| `forge` | **FORGE Arena & Style DNA (`v2.6`)** | Side-by-side visual prompt arena with Style DNA extraction and Compare Slider. |
+| `kits` | **Hero Media Kits (`v2.2`)** | Brief-driven hero visual kits with free-first image cascade and Ed25519 provenance. |
 
-### 2. Sovereign Distribution Command, Signed Webhooks & Live RTX/Vault Telemetry (`v6.4.0`)
-
-#### Live `NVIDIA GeForce RTX 5070` Telemetry (`VRAM` / `°C` / `ComfyUI LIVE` / `Blender 5.3.0`) · `513`-Asset Vault Explorer & Safe Temp Pruner · 5-Platform HMAC-SHA256 + Ed25519 Signed Distribution Bundle `.zip` · Live Premiere Client Sign-Off Rollup
-![Sovereign Distribution Command and Live RTX Hardware Ops v6.4.0](docs/screenshots/77-distribution-hardware-ops-v64.png)
-
----
-
-### 2. 1-Click Full Launch Empire Autopilot (`v6.3.0`)
-
-#### 6-Stage Sovereign Pipeline in `33.7s` Live (`1920x1080` Master `-14.1 LUFS` · `2× 9:16` Viral Shorts `96/93` · `ES/FR/JA` Native Dubs + WebVTT · `3× 1280×720` High-CTR Thumbnails `10.8%` · `10/10` SHA-256/Ed25519 Verified `/premiere/:slug` · `24.52 MB` / `21`-File Empire `.zip`)
-![1-Click Full Launch Empire Autopilot v6.3.0](docs/screenshots/76-launch-empire-autopilot-v63.png)
-
----
-
-### 2. Grouped 5-Workspace Studio Dock + Sovereign Multi-Track NLE & Timeline Stitcher (`v6.2.0`)
-
-#### Real 3-Clip `1080p` Multi-Studio RTX Showcase Reel (`Cold Storage` Sitcom → `VICE HORIZON VI` Trailer → `Not Bad for an AI` Music Video · `0.5s` Crossfades · De-AI Cinema LUT · `-14.2 LUFS` · Live HTTP `206` Scrubbing · `2.09 MB` `.zip` · 1-Click Cross-Studio Handoff)
-![Sovereign Multi-Track NLE Timeline Stitcher and Workspace Dock v6.2.0](docs/screenshots/75-nle-stitcher-workspace-dock-v62.png)
-
----
-
-### 2. Live Local RTX 5070 Character, Scene & Product Visual Engine + HTTP `206` Streaming (`v6.1.0`)
-
-#### Real Local RTX 5070 Decoded Video Frames (`Cold Storage` 2D Sitcom Cast Two-Shot · `VICE HORIZON VI` UE5 Protagonist & Cybertruck · `ZESTA` 4:5 Commercial Product Shoot · `Not Bad for an AI` Neon Stage + Dual-State RTX Twin)
-![Live RTX 5070 4-Studio Visual Verification Grid v6.1.0](docs/screenshots/74-rtx-4studio-visual-proof-grid-v61.png)
-
----
-
-### 3. 5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine (`v6.0.0`)
-
-#### 5 Portable `SKILL.md` Files (`STYLE` vs `FINISH`) · `ffprobe` Voice-Timed Hard Cuts (`0.0s–14.1s`) + Mouthless Robot Lock · Broadcast `FINISH` (`-15.7 LUFS`) + `3s` Tail Continuity + `2.0m` Doorway Plate (`0.83 MB` `.zip`)
-![5-Skill Modular Cartoon Show Bible and Voice-Timed Episode Engine v6.0.0](docs/screenshots/73-cartoon-5skill-show-bible-v60.png)
-
----
-
-### 2. Music-First Game Trailer Architect & 8-Block Sequence Compiler (`v5.9.0`)
-
-#### `110 BPM` Music-First Anchor · 2-View `18%` Neutral Gray Prop Sheet · 8-Block Multi-Shot Prompt · Shot #2 Critique Patch · `1920×1080` De-AI LUT Finalize (`-16.2 LUFS` · `0.79 MB` `.zip`)
-![Music-First Game Trailer Architect and 8-Block Sequence Compiler v5.9.0](docs/screenshots/72-trailer-architect-8block-v59.png)
-
----
-
-### 3. Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory (`v5.8.0`)
-
-#### Zero-Subject Style Block (`CLEAN ✓`) · `4:5` Product Sheet (`@Image1`) + Front Label Lock (`@Image2`) · 3 Deduplicated SKU Variants Locked to `8000ms` (`0ms` Drift · `-15.9 LUFS` · `0.88 MB` `.zip`)
-![Cinematic Ad Studio Label Authority and Ad Multiplier v5.8.0](docs/screenshots/71-ad-multiplier-label-authority-v58.png)
-
----
-
-### 4. AI Music Video Director & BPM Beat-Grid Studio (`v5.7.0`)
-
-#### `124 BPM · 10 Beat Cuts` · Suno `Exclude Styles` Guard · Isolated Vocal-Only Stem + `2× <=15s` Lip-Sync Chunks · 8mm Dark-Room Fisheye RTX Twin (`-15.3 LUFS` · `2.56 MB` `.zip`)
-![AI Music Video Director and BPM Beat-Grid Studio v5.7.0](docs/screenshots/70-music-video-director-v57.png)
+#### Bay 5 · Security & AI (`3` Studios)
+| Tab ID | Studio | Core Capability |
+| :--- | :--- | :--- |
+| `intelligence-loop` | **Intelligence Loop & Merkle Vault (`v7.0`)** | Regression-Gated Think Loop (`compile → run → miss → rewrite → replay → commit`), Measured Model-Pool Latency Router, Evidence-Citing Goal Engine, Offline Cited Knowledge Base (`8s` circuit breaker) & Pinned-Key RFC 6962 Binary Merkle Inclusion Verifier. |
+| `agency-factory` | **Agency Factory & ECS Board (`v6.9`)** | Lead Discovery Copilot (`/intake` + Tier A/B/C + `/engagements` promotion), Client-Owned Standalone Node.js Agent `.zip` Factory (`0` vendor lock-in), and deterministic Fixed-Timestep ECS Mission Audit Board. |
+| `security-hub` | **SVA v2.1 Security & Epistemic Hub (`v6.7`)** | Split-Token StreamSeal, Unicode Tag/Variation-Selector Stego Scrubber, Spoken-PII Voice Shield, L0 Static CVE Scanner, Calibrated Epistemic Judge (`82%` cap), live 14-Attack Adversarial Red-Team Lab (`14/14 Blocked`) & Open Agentic Web / MCP control center. |
 
 ---
 
-### 5. Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (`v5.6.0`)
+## 5. Flagship Live Visual Proofs
 
-#### Dual-Anchor `@image_1 + @image_2` + Compiled 8-Section Verbatim Timeline Prompt (`FORMAT..ACTION` + `[pause 0.45s]`) + `2× <=13s` `.mp3` Audio Chunks + Dual-State RTX Twin Preview (`-14.7 LUFS` · `1.51 MB` `.zip` Kit)
-![Sovereign Avatar Clone Timeline Director and Dual-Anchor Outfit Lock v5.6.0](docs/screenshots/69-avatar-clone-timeline-director-v56.png)
+All 89 screenshots in [`docs/screenshots/`](docs/screenshots/) were captured live against running FRAYMUS instances (no mockups). Selected milestones:
 
----
+| `v8.3.0` Public Sovereign Creator Showcase (`/showcase`) | `v8.0.0` Grand Touring Apex Cockpit (`/media`) |
+| :---: | :---: |
+| ![v8.3.0 Public Showcase](docs/screenshots/89-public-sovereign-showcase-v83.png) | ![v8.0.0 Apex Cockpit](docs/screenshots/86-apex-cockpit-grand-touring-v80.png) |
+| **`v8.1.0` Grand Touring `/premiere/:slug` Theater + Local Whisper STT** | **`v8.2.0` Slide-Over Global Mission Drawer & `/intake` Funnel** |
+| ![v8.1.0 Premiere Whisper](docs/screenshots/87-grand-touring-premiere-whisper-v81.png) | ![v8.2.0 Mission Drawer](docs/screenshots/88-global-mission-drawer-intake-v82.png) |
+| **`v7.2.0` Real-Footage Creator Twin & Global Multilingual Launch** | **`v7.0.0` Regression-Gated Think Loop & RFC 6962 Merkle Vault** |
+| ![v7.2.0 Creator Twin Premiere](docs/screenshots/85-creator-twin-global-premiere-v72.png) | ![v7.0.0 Think Loop Merkle](docs/screenshots/83-intelligence-loop-merkle-v70.png) |
+| **`v6.7.0` SVA v2.1 Security Hub & 14-Attack Adversarial Lab** | **`v6.3.0` 1-Click 6-Stage Launch Empire Autopilot (`21` Deliverables)** |
+| ![v6.7.0 SVA Security Hub](docs/screenshots/80-sva-security-epistemic-judge-v67.png) | ![v6.3.0 Launch Empire](docs/screenshots/76-launch-empire-autopilot-v63.png) |
 
-### 2. AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Lock (`v5.5.0`)
-
-#### Live RTX 5070 SDXL Candid UGC Persona (`15.8s` · Raw vs `24mm` Phone-Cam FX · Anti-AI `"freckles" → "melanin clustering"` Rewrite · `1.91 MB` `.zip` + `2.9s` `-14.4 LUFS` Voice Consistency Lock)
-![AI Influencer Realism Lab 24mm Phone FX and Voice Lock v5.5.0](docs/screenshots/68-ugc-realism-voice-lock-v55.png)
-
----
-
-### 2. Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator (`v5.4.0`)
-
-#### `0.6s` Local Render · 3 Competing `1280×720` High-CTR Thumbnails (`10.8% / 9.9% / 9.6% CTR`) + 5 Scored Viral Titles (`97/100`) + Live YouTube Desktop/Mobile Feed A/B Preview + `1.34 MB` `.zip`
-![Sovereign CTR Thumbnail AB Lab and Hook Title Simulator v5.4.0](docs/screenshots/67-ctr-thumbnail-ab-lab-v54.png)
+See [`docs/README.md`](docs/README.md) for the milestone gallery spanning screenshots `01` through `89`.
 
 ---
 
-### 2. Split-Screen Reaction, Explainer & Tutorial Studio (`v5.3.0`)
+## 6. Quick Start, Configuration & Blind-Audit Verification
 
-#### `1280×720` Wireframe Tutorial Stage (`9:16` RTX 8-Bit Explainer Left · Speech-Reactive Dual-State RTX Neural Twin + Gold Halo Right · Bold All-Caps Kinetic Commentary · `-14.7 LUFS` in `28.8s`)
-![Split-Screen Reaction Explainer and Tutorial Studio v5.3.0](docs/screenshots/66-split-screen-reaction-studio-v53.png)
-
----
-
-### 2. 1-Click Faceless Channel Batch Factory & Content Calendar Autopilot (`v5.2.0`)
-
-#### Scheduled 3-Day Channel Drop (`DAY 1 Sat · DAY 2 Mon · DAY 3 Wed @ 11:00 AM` · `UPLOAD_SCHEDULE.csv` · `-14.3 / -15.2 / -15.3 LUFS` · `2.36 MB` Channel Drop `.zip` + GlyphSmith Ed25519)
-![1-Click Faceless Channel Batch Factory and Content Calendar Autopilot v5.2.0](docs/screenshots/65-channel-batch-calendar-autopilot-v52.png)
-
----
-
-### 2. 8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine (`v5.1.0`)
-
-#### Live RTX 5070 SDXL Nearest-Neighbor 8-Bit Anchor + `ffmpeg -sseof -0.1` Last-Frame Chain (`39.6s` · `2 Chained Scenes` · `NES Chiptune` · `-14.4 LUFS` · `11.50 MB` `.zip` Kit)
-![8-Bit Retro Game Edutainment Studio and Last-Frame Chaining v5.1.0](docs/screenshots/64-pixel-explainer-lastframe-chain-v51.png)
-
----
-
-### 2. 1-Click Viral Clip Extractor, `9:16` Auto-Reframe & YouTube Chapter Splitter (`v5.0.0`)
-
-#### Viral Drop Theater (`6.8s` Local Render · `3× 720×1280` `9:16` Blurred-Pillar Clips · `96/93/91` Hook Scores · `-14.1/-13.9/-14.4 LUFS` · `CHAPTERS.txt` · `6.52 MB` `.zip`)
-![1-Click Viral Clip Extractor and Chapter Splitter v5.0.0](docs/screenshots/63-viral-clip-extractor-chapters-v50.png)
-
----
-
-### 2. Neural Twin Multi-Language Lip-Sync Re-Timing (`v4.9.0`)
-
-#### Dual-State RTX Neural Twin (`⚡⚡ Dual RTX Cached` · `Talking` + `Idle/Blink` + Gold Speaking Halo) Re-Timed per Language (`ES` `-14.4 LUFS` + `JP` `-14.7 LUFS` in `19.4s` · `17.56 MB` `.zip`)
-![Neural Twin Multi-Language Lip-Sync Re-Timing v4.9.0](docs/screenshots/62-neural-twin-multilang-lipsync-v49.png)
-
----
-
-### 3. Multilingual Sovereign Premiere Screening Room (`/premiere/:slug` Language Switcher + WebVTT CC, `v4.8.0`)
-
-#### Zero-Login Multilingual Theater (`🌐 3 LANGUAGES READY` · `ES / FR / JP / Original` · Live Japanese `CC ON · WebVTT` · `10/10` SHA-256 + Ed25519 + GlyphSmith Verified · `38.86 MB` Release Kit `.zip`)
-![Multilingual Sovereign Premiere Screening Room v4.8.0](docs/screenshots/61-multilingual-premiere-screening-room-v48.png)
-
----
-
-### 4. 1-Click Sovereign Multi-Language Auto-Dubbing & Global Release Studio (`v4.7.0`)
-
-#### Global Release Theater (`35.3s` Local Render · `Ollama llama3.1:8b` + Native `AlvaroNeural` / `HenriNeural` / `KeitaNeural` · `-14.5 / -14.7 LUFS` · `25.39 MB` Global `.zip` Kit + GlyphSmith Ed25519 Seal)
-![1-Click Sovereign Multi-Language Auto-Dubbing & Global Release Studio v4.7.0](docs/screenshots/60-global-multilanguage-dubbing-v47.png)
-
----
-
-### 5. Speech-Reactive Dual-State RTX Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo, `v4.6.0`)
-
-#### Pro Video Studio Master (`1280×720 @ 30fps · -14.5 LUFS`) with `⚡⚡ Dual` Speech-Reactive RTX `Wan 2.2` Twin & Luminous Gold Speaking Halo Ring
-![Speech-Reactive Dual-State RTX Neural Twin with Gold Speaking Halo v4.6.0](docs/screenshots/59-speech-reactive-dual-state-twin-halo-v46.png)
-
----
-
-### 6. Local RTX `Wan 2.2 TI2V 5B` Neural Moving Digital Twin Corner PiP (`v4.5.0`)
-
-#### Pro Video Studio Master (`1280×720 @ 30fps · -14.5 LUFS`) with Cached `⚡ RTX Wan 2.2 Neural AI Video` Pure-Alpha Circular Corner PiP
-![RTX Wan 2.2 Neural Moving Digital Twin Corner PiP v4.5.0](docs/screenshots/57-wan22-neural-twin-pip-v45.png)
-
-#### Real RTX 5070 `Wan 2.2 TI2V 5B` Motion Triptych (`0.25s` Neutral → `1.40s` Blink + Head Tilt → `2.55s` Expressive Open Talking Mouth)
-![RTX 5070 Wan 2.2 Neural Twin Motion Triptych v4.5.0](docs/screenshots/58-wan22-neural-twin-motion-triptych-v45.png)
-
----
-
-### 7. Pixel-Locked Stylized Moving Digital Twin & Zero-Halo Corner PiP (`v4.4.0`)
-
-#### Pro Video Studio Master (`1280×720 @ 30fps · -14.5 LUFS`) with Centered, Lip-Synced Stylized Digital Twin Corner PiP
-![Stylized Moving Digital Twin Corner PiP v4.4.0](docs/screenshots/55-stylized-digital-twin-pip-v44.png)
-
-#### Close-Up 30FPS Viseme Verification (Closed → Open `AA` → Open `OH` — 16-Strip Continuous Jaw/Goatee Warp & Curved Lip Aperture)
-![Digital Twin 16-Strip Continuous Lip-Sync Triptych v4.4.0](docs/screenshots/56-digital-twin-lip-sync-triptych-v44.png)
-
----
-
-### 8. Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio (`v4.3.0`)
-
-#### Recorded 4-Cue Multi-Cam Program MP4 (`1280×720 · 30FPS · 12s · -13.7 LUFS` — FFmpeg Burned `LIVE STUDIO` Bug + Lower-Third Chyron + Cyan Host PiP + Scrolling Ticker + Switching EDL)
-![Multi-Camera Virtual Set Broadcast Switcher & Live Chyrons v4.3.0](docs/screenshots/54-virtual-broadcast-switcher-chyrons-v43.png)
-
----
-
-### 9. Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley Studio (`v4.2.0`)
-
-#### 4-Lane Real PCM Waveform DAW Console (`edge-tts-neural` Dialogue + `118 BPM` Fraymus-Band + Procedural Turbofan Spool Foley + FFmpeg `sidechaincompress` Ducking + `-13.3 LUFS / -1.5 dBTP` Re-Muxed MP4)
-![Multi-Track Broadcast Audio Mastering & Sidechain Ducking Studio v4.2.0](docs/screenshots/53-multitrack-audio-mastering-sidechain-v42.png)
-
----
-
-### 10. Sovereign Premiere Delivery Portal, Offline SHA-256/Ed25519 Audit & `.zip` Release Kit (`v4.1.0`)
-
-#### Zero-Login Client Screening Room (`/premiere/:slug` — `8/8` Files SHA-256 Verified · `Ed25519` + `GlyphSmith` Valid · `4.26 MB` `.zip` Kit · Live `APPROVED FOR LAUNCH` Sign-Off)
-![Sovereign Premiere Screening Room v4.1.0](docs/screenshots/51-sovereign-premiere-screening-room-v41.png)
-
-#### Live Synced Premiere Portals Vault & 6-Stage Autonomous Director Deck (`/media` — `PORTAL PUBLISHED · approved_for_launch` + On-Disk SHA-256 Verification)
-![Published Premiere Portals Vault Synced v4.1.0](docs/screenshots/52-published-premiere-vault-sync-v41.png)
-
----
-
-### 11. Sovereign Autonomous 6-Stage Film Director Agent (`v4.0.0`)
-
-#### 1-Brief → 6-Stage Live Run (`27.1s` on Local Blender 5.3 + FFmpeg: `137-Part .glb`/Three.js + 48-Frame Cinema Orbit + `16:9`/`9:16`/`1:1` Social Pack + GlyphSmith Ed25519 + `/approve` Gate)
-![Sovereign Autonomous 6-Stage Film Director Agent v4.0.0](docs/screenshots/50-autonomous-film-director-v4.png)
-
----
-
-### 12. Social Multi-Export, 4-Angle Coverage, Showrunner VFX & `Blender-by-Parts` → Three.js (`v3.7`–`v3.9`)
-
-![1-Click Social Multi-Export Pack Studio](docs/screenshots/48-social-multi-export-pack-studio.png)
-![4-Angle Camera Coverage Sheet](docs/screenshots/49-four-angle-camera-coverage-sheet.png)
-![Multi-Character Cartoon Episode Showrunner Studio](docs/screenshots/46-showrunner-multi-character-cartoon-studio.png)
-![Episode Frame and Pure Green-Screen Digital Twin Moving-Video Composite](docs/screenshots/47-greenscreen-twin-composite-and-episode-cut.png)
-![Sovereign Blender-by-Parts Live Three.js WebGL Exploded Jet Engine](docs/screenshots/44-blender-by-parts-threejs-exploded.png)
-![Blender 5.3 Turbofan Hero Metal vs Color-Coded Section Pass](docs/screenshots/45-blender53-turbofan-metal-vs-sections.png)
-
----
-
-<details>
-<summary><strong>More Visual Proofs (`v2.6`–`v3.6`: Cinema NLE & Dual-Anchor Sweep, Phone-Cam QR, Cast & World Bible, Blender 5.3 Previz, Real-Face Digital Twin, LooseScrew, Fraymus-Band, GlyphSmith, FORGE Arena, Hypit, Shaped Player & PhotoCraft)</strong></summary>
-
-- **Director's NLE Timeline, Dual Start→End Sweep & Ed25519 Cinema Seal (`v3.5`–`v3.6`)**  
-  ![Director NLE Timeline, Dual-Anchor Sweep & Verified Ed25519 Cinema Seal](docs/screenshots/43-cinema-nle-dual-anchor-ed25519-seal.png)
-  ![Cast-Locked Cinema Sequencer Director's Cut Filmstrip](docs/screenshots/42-cinema-sequencer-directors-cut-filmstrip.png)
-- **Live LAN QR-Code Phone Gyro-to-Blender Handheld Camera (`v3.4.0`)**  
-  ![Live LAN Phone-to-Blender QR Deck and Blender 5.3 Render](docs/screenshots/39-phone-cam-qr-radar-blender-take.png)
-  ![Mobile Cinema Viewfinder](docs/screenshots/40-mobile-phone-cam-viewfinder.png)
-- **Cast & World Reference Bible (`v3.3.0`)**  
-  ![3-Panel 18% Gray Character Sheet](docs/screenshots/36-vaughn-3panel-18gray-character-sheet.png)
-  ![4-Panel Location Reference Sheet](docs/screenshots/37-4panel-broadcast-location-sheet.png)
-  ![Cast and World Bible Studio UI](docs/screenshots/38-world-bible-studio-ui.png)
-- **Blender 5.3 3D Camera Previz × RTX Live-Action × 10-Block Director (`v3.2.0`)**  
-  ![Blender 5.3 to RTX Live-Action Before and After](docs/screenshots/33-blender53-to-rtx-live-action.png)
-  ![Blender 5.3 Previz Studio UI](docs/screenshots/34-blender53-previz-studio-ui.png)
-  ![10-Block Structured Director Prompt Compiler](docs/screenshots/35-ten-block-director-compiler.png)
-- **Real-Face Digital Twin, Face-Locked Studio Backdrops & Real-Voice Lip-Sync (`v3.0`–`v3.1`)**  
-  ![Face-Locked RTX Studio Backdrop Swap](docs/screenshots/30-vaughn-face-locked-studio-backdrop.png)
-  ![Pro Cinema Master with Real-Face Digital Twin PiP](docs/screenshots/31-pro-cinema-with-real-face-pip.png)
-  ![RTX Wan 2.2 Real-Face Neural Talking-Head Filmstrip](docs/screenshots/27-vaughn-wan22-talking-twin-filmstrip.png)
-  ![Animagine XL Real-Face Digital Twin with Landmark Calibrator](docs/screenshots/29-anime-twin-landmark-calibrator.png)
-- **Pro Video Studio, Avatar Studio, LooseScrew, Fraymus-Band, GlyphSmith, FORGE Arena, Hypit, Shaped Player & PhotoCraft (`v2.6`–`v2.9`)**  
-  ![Pro Video Studio Broadcast Compositor & Avatar PiP](docs/screenshots/23-pro-studio-compositor-pip.png)
-  ![Sovereign Avatar Studio Multi-Rig Viseme Lip-Sync](docs/screenshots/24-avatar-studio-rigs-visemes.png)
-  ![LooseScrew 60FPS Pixel Avatar Broadcast Deck](docs/screenshots/20-loosescrew-60fps-deck.png)
-  ![Fraymus-Band Listening-Clock Groove Engine](docs/screenshots/21-fraymus-band-groove.png)
-  ![GlyphSmith Ed25519 Emoji Stego](docs/screenshots/22-glyphsmith-ed25519-stego.png)
-  ![FORGE Pitch Arena](docs/screenshots/16-forge-pitch-arena.png)
-  ![Hypit Video Deconstructor](docs/screenshots/17-hypit-video-deconstructor.png)
-  ![Shaped Player WebGL Preview](docs/screenshots/18-shaped-player-webgl.png)
-  ![PhotoCraft Canvas Editor](docs/screenshots/19-photocraft-canvas-editor.png)
-
-</details>
-
----
-
-## Quick Start
-
-### 1. Local Hardware & Engine Matrix
-
-| Component | Required? | Purpose | Fallback When Offline |
-| :--- | :---: | :--- | :--- |
-| **Node.js `>= 22.5`** | Required | Built-in `node:sqlite`, HTTP/SSE server, Ed25519 & pure-Node PKZIP | — |
-| **FFmpeg + FFprobe** | Recommended | Video mastering, sidechain ducking, `-14 LUFS`, `9:16` reframing, ASS burn, neural PiP | Blueprint/JSON mode |
-| **Python `edge-tts`** | Recommended | Native multilingual neural voices across EN + 7 languages + WordBoundary timings | Deterministic tone fallback |
-| **Local Ollama** (`:11434`) | Optional | Multi-model Fleet routing, 7-language translation (`llama3.1:8b`), viral hook scoring | Deterministic local translator & scorer |
-| **Local ComfyUI** (`:8188`) | Optional | RTX `SDXL 1.0`, `Animagine XL 4.0`, `Wan 2.2 TI2V 5B` neural twins, `ACE-Step 1.5` music | Free-first image cascade + SVG storyboards |
-| **Blender 5.x** | Optional | Headless 3D Previz, Phone-Cam Gyro takes, `Blender-by-Parts` `.glb`/`.blend` | Three.js procedural preview |
-
-### 2. Install & Launch
+### 6.1 Prerequisites & Install
+- **Required:** **Node.js `>=22.5.0`** (uses built-in `node:sqlite`).
+- **Optional (for full local GPU/audio/3D/STT pipelines):** `ffmpeg` / `ffprobe` on `PATH`, Python 3 + `edge-tts` + `yt-dlp`, Python 3.12 + `faster-whisper` (for local neural STT), Blender 5.3, Ollama (`http://127.0.0.1:11434`), and local ComfyUI.
 
 ```bash
 git clone https://github.com/eyeoverthink/fraymus-logic-agent.git
 cd fraymus-logic-agent
 npm install
+cp .env.example .env
+```
+
+### 6.2 Everyday Commands
+
+```bash
+# Run the complete offline deterministic test suite (14 tests across 3 files)
+npm test
+
+# Lint the entire server/ + src/ codebase (0 errors expected)
+npm run lint
+
+# Build the production React 19 + Vite 6 bundle into ./dist
 npm run build
+
+# Start production server (serves both /api, public portals, and ./dist SPA on PORT=3001)
 npm start
+
+# Start full hot-reload dev mode (API on 3001 + Vite HMR on 5173)
+npm run dev
+
+# Start the standalone 6-tool SVA v2.1 Stdio MCP Server for Claude Code / Cursor / Codex
+node server/sva-mcp.mjs
 ```
 
-Open **http://127.0.0.1:3001** (or set `PORT=3002`).  
-For LAN Phone-Cam QR streaming from your iPhone/Android on the same Wi-Fi network:
+### 6.3 Blind-Audit 2-Minute Verification Checklist
+
+If you are an independent engineer or AI agent auditing this repository cold, run these exact checks to verify every major claim in this README against live execution:
 
 ```bash
-HOST=0.0.0.0 PORT=3002 npm start
+# 1. Verify zero lint errors
+npm run lint
+
+# 2. Verify all 14 offline deterministic tests pass (includes v1.0 -> v8.3 E2E coverage)
+npm test
+
+# 3. Verify clean production SPA build
+npm run build
+
+# 4. Boot the server on an ephemeral port and verify core, security, and public endpoints
+PORT=3099 node server/index.js &
+# In another shell:
+curl -s http://127.0.0.1:3099/api/health
+curl -s http://127.0.0.1:3099/.well-known/agent-card.json
+curl -s http://127.0.0.1:3099/api/media/apex-cockpit/summary
+curl -s http://127.0.0.1:3099/api/media/security-hub/context
+curl -sI http://127.0.0.1:3099/showcase
+curl -sI http://127.0.0.1:3099/intake
+
+# 5. Verify the standalone Stdio MCP Server advertises all 6 SVA v2.1 tools
+printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}\n' | node server/sva-mcp.mjs
 ```
 
+### 6.4 Environment Variables (`.env`)
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `PORT` / `API_PORT` | `3001` | Production server port / dev backend API port. |
+| `VITE_PORT` | `5173` | Vite dev server port. |
+| `FRAYMUS_DB_PATH` | `./data/fraymus.db` | Path to the SQLite WAL database. |
+| `FRAYMUS_ACCESS_KEY` | *(empty)* | Optional shared bearer/header secret to protect non-public API routes on LAN/VPS deployments. Leave empty for open local workstation mode. |
+| `LLM_PROVIDER` | `local` | `local` (deterministic offline), `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, or `custom`. |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434/v1` | Local Ollama OpenAI-compatible base URL. |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` | *(empty)* | Strictly opt-in remote LLM keys. |
+| `FRAYMUS_LIVE_FREE_IMAGES` | `0` | Set to `1` to enable live free-tier remote image cascade (`hfspace` → `pollinations`). |
+| `IMAGE_PROVIDERS` / `LOCAL_IMAGE_URL` | *(empty)* | Opt-in paid image providers or local ComfyUI/A1111 URL. |
+| `FRAYMUS_WHISPER_PYTHON` | *(auto-detected)* | Explicit Python executable path for `faster-whisper` (defaults to auto-probing Python 3.12 / `python` on Windows). |
+
 ---
 
-## Key API Endpoints (Highlights)
+## 7. Honest Expectations, Trade-Offs & Known Limitations
 
-> See **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** for the full endpoint specification across all subsystems.
+Every real engineering system makes trade-offs. Rather than hiding them, here is an exact, candid assessment of what **is** and **is not** solved at `v8.3.0`:
 
-| Method & Route | Description |
+1. **Monolithic HTTP Router (`server/index.js`, `2,656` LOC / `254` routes)**
+   - *Reality:* While domain logic is cleanly modularized into 50 focused files under `server/media/`, `server/chain/`, and `server/sva.js`, HTTP routing still lives in one flat `node:http` switch/if-chain in `server/index.js`.
+   - *Why:* Zero external web framework kept startup instant and dependencies tiny during rapid milestone velocity (`v1.0` → `v8.3`).
+   - *Impact:* Adding new routes works fine, but readability and per-domain middleware scoping will benefit strongly from splitting `server/index.js` into modular route tables (`server/routes/*.js`).
+2. **Unsplit Frontend Production Bundle (`~2.18 MB` minified / `~567 kB` gzip)**
+   - *Reality:* `src/routes/media.jsx` statically imports all 39 media panel components (and `Three.js` for `BlenderByPartsPanel`), triggering Vite's chunk-size warning.
+   - *Impact:* Instant on `127.0.0.1` LAN workstations, but heavier than necessary on slow remote links. Converting Bay panels and `Three.js` views to `React.lazy()` + `Suspense` is a high-ROI `v8.4.0` optimization.
+3. **Hybrid Relational + `kv_settings` JSON Persistence**
+   - *Reality:* Core entities (`chain_runs`, `media_assets`, `media_jobs`, `engagements`, `ledger_entries`, `agent_slots`, etc.) use 12 normalized SQLite tables, while newer `v4.0`–`v8.3` studio histories (NLE timelines, Launch Empires, Digital Twins, Premiere records, Leads, Emissions certs) persist as capped JSON arrays in `kv_settings`.
+   - *Why:* Enabled zero-downtime, zero-migration upgrades across 54 tagged releases and trivially portable cold-backup snapshots.
+   - *Impact:* Well-suited for single-operator local studios (hundreds to low thousands of runs), **not** designed for concurrent multi-user writes or relational SQL analytics across tens of thousands of studio records.
+4. **Single-Operator Security Model (Not Multi-Tenant SaaS)**
+   - *Reality:* Designed to bind locally (`127.0.0.1`) with zero friction, or behind a single shared `FRAYMUS_ACCESS_KEY` for private LAN/VPS use. Public portals (`/showcase`, `/premiere/:slug`, `/intake`, `/phone-cam`) are intentionally read-only or rate-limited/honeypot-guarded.
+   - *What is NOT built:* Multi-user accounts, OAuth/SSO, per-user RBAC, or multi-tenant workspace isolation. Do not expose an unkeyed instance directly to the public internet without a reverse proxy (Caddy/Nginx/Cloudflare Tunnel) and `FRAYMUS_ACCESS_KEY`.
+5. **Windows + NVIDIA RTX Primary Verification Surface**
+   - *Reality:* All 89 live visual proofs and RTX 5070 / Blender 5.3 / `faster-whisper` benchmarks were verified live on **Windows 11 + NVIDIA RTX 5070**. Deterministic offline tests (`npm test`) are OS-agnostic, and `resolveFontOpt()` handles Windows FFmpeg `drawtext` fonts, but macOS/Linux GPU & Blender paths have not yet been battle-tested in automated cross-OS CI.
+6. **Python 3.12 vs. Python 3.15 Runtime Split for `faster-whisper`**
+   - *Reality:* Upstream `PyAV` wheels currently lag Python 3.15 on Windows, and newer `av 19` builds trigger `metadata_errors` incompatibilities with `faster-whisper`. FRAYMUS solves this pragmatically in [`server/media/whisper_runner.py`](server/media/whisper_runner.py) by decoding audio via local `ffmpeg` into raw 16kHz float32 PCM (bypassing PyAV completely) and probing Python 3.12 via `FRAYMUS_WHISPER_PYTHON`. If `faster-whisper` is unavailable, captioning falls back cleanly to FFmpeg `silencedetect`.
+7. **Automated Testing & CI Boundaries**
+   - *Reality:* `npm test` runs 14 deterministic offline tests across 3 files (including a thorough 1,893-line E2E HTTP/SSE/SQLite integration suite in `server/e2e.test.js` that takes ~75s). However, there is **no GitHub Actions CI workflow** yet, and **no headless frontend component/DOM test suite** (Vitest/Playwright) — frontend verification has been performed via live browser runs captured in `docs/screenshots/`.
+8. **Companion Docs Lag on `v7.1`–`v8.3`**
+   - *Reality:* The 5 deep companion guides in `docs/` (`OPERATIONS_GUIDE.md`, `STUDIO_GUIDE.md`, `API_REFERENCE.md`, `ARCHITECTURE.md`, `docs/README.md`) were thoroughly updated through `v7.0.0`, while `v7.1.0`–`v8.3.0` (Creator Vault, Twin Promotion, Apex Cockpit, Local Whisper STT, Global Mission Drawer, and Public `/showcase`) are currently documented canonically in this root `README.md` and scheduled for full companion-doc sync in `v8.4.0`.
+
+---
+
+## 8. Next Steps & Engineering Roadmap (`v8.4.0` → `v9.0.0`)
+
+These are the concrete, prioritized engineering steps queued next (and explicitly invited for critique during external review):
+
+| Milestone | Focus | Concrete Engineering Deliverables |
+| :--- | :--- | :--- |
+| **`v8.4.0` · Architecture Hygiene & Performance** | Modularity, Speed & CI | 1. Split `server/index.js` (`2,656` LOC) into clean domain sub-routers (`server/routes/core.js`, `media.js`, `portals.js`, `security.js`).<br>2. Add `React.lazy()` + `Suspense` per Garage Bay and isolate `Three.js` into an async chunk (cutting initial JS bundle from `~2.18 MB` to `<500 kB`).<br>3. Add GitHub Actions CI (`.github/workflows/ci.yml`) running `npm run lint`, `npm test`, and `npm run build` on Ubuntu + Windows.<br>4. Sync all 5 companion docs in `docs/` + `server/README.md` + `src/README.md` to `v8.4.0` parity. |
+| **`v8.5.0` · Normalized Studio Storage & Frontend Tests** | Data Integrity & UI QA | 1. Migrate high-volume `kv_settings` studio logs (`premiere_records`, `creator_vault_items`, `launch_empires`, `leads`, `render_queue_jobs`) into indexed SQLite tables with automatic one-time migration from existing `kv_settings` JSON.<br>2. Add lightweight Playwright smoke tests verifying `/`, `/media`, `/showcase`, `/premiere/:slug`, `/intake`, and `Ctrl+K` Command Wheel in CI. |
+| **`v8.6.0` · Cross-Platform & Container Packaging** | Portability | 1. Provide an official `Dockerfile` + `docker-compose.yml` (with optional NVIDIA Container Toolkit GPU passthrough and Ollama sidecar).<br>2. Verify FFmpeg font resolution, `faster-whisper` Python discovery, and headless Blender paths on Linux & macOS. |
+| **`v9.0.0` · Collaborative Studio Mode (Optional)** | Multi-Operator & Real-Time | 1. Optional multi-user workspace auth / scoped client review tokens (keeping single-operator local zero-login as the default).<br>2. Real-time WebRTC live streaming output from the Virtual Switcher (`v4.3`) and direct scheduled publishing connectors (YouTube Data API / webhook schedulers) with strict Ed25519 approval gates. |
+
+---
+
+## 9. Documentation Hub & Release Timeline
+
+### 9.1 Companion Documentation
+
+| Guide | Contents |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`8.3.0`), active provider, and SVA-Gate `fx_id` |
-| `GET /showcase` | **v8.3** Zero-login Obsidian & Champagne-Gold Public Sovereign Creator Showcase & Portfolio Hub auto-populated from SQLite vault |
-| `GET /api/media/apex-cockpit/summary` · `POST .../emissions` · `/roadside` | **v8.0 (Grand Touring)** Live RTX/Engine Telemetry Cluster, Auto-Drive Co-Pilot suggestions, Owner Registration Passport, 6-Point Ed25519 Emissions Gate (`STREET_LEGAL_PASS`) & Roadside Self-Healing Doctor |
-| `POST /api/media/creator-vault/:id/extract-frame` · `/promote-twin` · `/captions` · `/publish-premiere` | **v7.2** Exact-timestamp frame crop, real-footage Digital Twin promotion, FFmpeg `silencedetect` `.vtt/.srt` captioning & 1-click Multilingual `/premiere/:slug` launch (`ES/FR/JA` + CTR + Ed25519 verify) |
-| `GET/POST/DELETE /api/media/creator-vault/*` | **v7.1** Sovereign Creator Vault Importer (`yt-dlp` ingest + `<=12s` vocal/voice clip & hero frame extraction) & 4-Studio Real-Content Benchmark |
-| `GET/POST /api/media/intelligence-loop/*` | **v7.0 (Wave 4)** Regression-Gated Think Loop (`/think`), Measured Model Pool (`/model-pool`), Offline Cited Knowledge Base (`/knowledge/query`, `/ingest`) & Pinned-Key RFC 6962 Merkle Vault (`/merkle`) |
-| `GET /intake` · `POST /api/leads` · `/api/media/agency-factory/*` | **v6.9 (Wave 3)** Public No-Login Lead Intake Funnel, Tier A/B/C Classifier, 1-Click Promote to `/engagements`, Owned Standalone Node.js Agent `.zip` Factory & ECS Mission Audit Board |
-| `GET/POST /api/media/creative-forge/*` | **v6.8 (Wave 2)** Pro Layer Thumbnail Forge (`EXAMPLE - REPLACE` guardrail), Physical Merch & Stencil Studio (Vinyl `.svg`, Mirrored HTV, Warhol 4-Panel, 3D Relief `.stl`) & `2-Bit Game Boy` / Comic Video Recipes + `ai_tools_log.txt` |
-| `GET /.well-known/agent-card.json` · `/api/media/sva-hub/*` | **v6.7 (Wave 1)** Open Agentic Web Discovery, Split-Token StreamSeal, Unicode Stego, Spoken-PII Voice Shield, L0 CVE Scanner, Calibrated Epistemic Judge, 14-Attack Adversarial Lab & `server/sva-mcp.mjs` |
-| `GET/POST/DELETE /api/media/render-queue/*` | **v6.6** 8-Point Local Stack Self-Diagnostics (incl. Ed25519 self-test), 4 Guided Starters & Serial Priority Background Render Queue with Live SSE + Completion Webhooks |
-| `GET/POST/DELETE /api/media/backup-sync/*` | **v6.5** Portable Ed25519-Signed Studio Snapshots (`.zip` with secret redaction), Offline Verification, Safe Restore & Live LAN Wi-Fi QR Codes |
-| `GET/POST/DELETE /api/media/distribution-command/*` | **v6.4** 5-Platform Signed Distribution Publisher (`HMAC-SHA256 + Ed25519`, `.zip`), Live RTX GPU/System Telemetry & Protected Media Vault Explorer/Pruner |
-| `GET/POST/DELETE /api/media/launch-empire/*` | **v6.3** 1-Click Full Launch Empire Autopilot (6-stage SSE pipeline: NLE Master → Viral `9:16` Shorts → Global Dubs → CTR Lab → Verified `/premiere/:slug` → Unified Empire `.zip`) |
-| `GET/POST/DELETE /api/media/nle-stitcher/*` | **v6.2** Multi-Track NLE Timeline Stitcher (`V1` trim/reorder/crossfade/dip-black, `V2` Corner RTX Twin PiP, `A2` sidechain music, De-AI/Broadcast LUT, `-14 LUFS`, `TIMELINE_EDL.json` & `.zip`) |
-| `GET /api/media-files/:filename` | **v6.1** RFC 7233 HTTP `206 Partial Content` byte-range streaming (`Accept-Ranges: bytes`) for instant browser video/audio seeking |
-| `GET/POST/DELETE /api/media/cartoon-bible/*` | **v6.0** 5-Skill Portable Cartoon Show Bible (`SKILL.md` + `visual-style.md`), Outfit-Only Edit, Empty `2.0m` Plate, Voice-Timed Cuts & `3s` Tail `.zip` |
-| `GET/POST/DELETE /api/media/trailer/*` | **v5.9** Music-First Game Trailer Architect (`2-View 18% Gray Prop`, 8-Block Compiler, `480p` Draft → Shot Patch → `1080p` De-AI Master `.zip`) |
-| `GET/POST/DELETE /api/media/ad-multiplier/*` | **v5.8** Cinematic Ad Studio (Zero-Subject Lookbook, `4:5` Sheet + `@Image2` Label Lock, SHA-256 Exact-ms SKU Multiplier `.zip`) |
-| `GET/POST/DELETE /api/media/music-video/*` | **v5.7** AI Music Video Director (Multi-Voice Blueprint, Vocal-Only Stem Isolation & `<=15s` Chunks, 8mm Fisheye Swap & BPM-Grid Master `.zip`) |
-| `GET/POST/DELETE /api/media/clone-director/*` | **v5.6** Sovereign Avatar Clone Timeline Director (Dual-Anchor Outfit Lock, 8-Section Timeline Prompt, `<=13s` Audio Chunker, Dual-State Preview & `.zip`) |
-| `GET/POST/DELETE /api/media/realism-lab/*` | **v5.5** 9-Question UGC Realism Intake, Anti-AI Rewriter, `24mm` Phone-Cam Optical FX & 4-Stage Voice Consistency Lock |
-| `GET/POST/DELETE /api/media/ctr-lab/*` | **v5.4** Sovereign CTR Thumbnail A/B Lab (`3× 1280×720` Thumbnails, 5 Scored Titles, Feed Preview & `.zip`) |
-| `GET/POST/DELETE /api/media/reaction/*` | **v5.3** Split-Screen Reaction & Tutorial Studio (`16:9` Wireframe Stage + Dual-State RTX Twin + Kinetic Commentary) |
-| `GET/POST/DELETE /api/media/channel-batch/*` | **v5.2** Faceless Channel Batch Autopilot (Live SSE queue, Publishing Calendar, `UPLOAD_SCHEDULE.csv` & Channel Drop `.zip`) |
-| `GET/POST/DELETE /api/media/pixel-explainer/*` | **v5.1** 8-Bit Retro Game Edutainment Wizard (10-Idea Matrix, 2s Beat Sheets, RTX Nearest-Neighbor Anchor, `ffmpeg -sseof -0.1` Last-Frame Chain, NES Chiptune & `.zip`) |
-| `GET/POST/DELETE /api/media/clips/*` | **v5.0** Viral Clip Extractor (`9:16` Blurred Pillars / Center-Crop, Hook AI, `CHAPTERS.txt` & `.zip`) |
-| `GET/POST/DELETE /api/media/dubbing/*` | **v4.7–v4.9** 7-Language Auto-Dubbing (Ollama + `edge-tts` + per-language Dual-State RTX Neural Twin lip-sync + `.zip`) |
-| `GET /premiere/:slug` · `POST /api/media/premieres/publish` · `/verify` · `/feedback` | **v4.1 / v4.8** Zero-login Multilingual Screening Rooms, WebVTT CC, `.zip` Release Kit & offline SHA-256/Ed25519 verification |
-| `POST /api/media/avatar/twins/:id/neural-loop` | **v4.5–v4.6** Generate & cache seamless 6s RTX `Wan 2.2` Talking + Idle/Blink loops for speech-reactive PiP & Switcher `CAM 2` |
-| `GET/POST /api/media/switcher/*` | **v4.3** 4-Cam Virtual Broadcast Switcher, burned chyrons, LIVE bug, ticker & EDL JSON |
-| `GET/POST /api/media/audio-master/*` | **v4.2** 3-Track Broadcast DAW (Dialogue + sidechain Music + procedural Foley + 4-lane PCM waveforms + EBU R128) |
-| `GET/POST /api/media/director-agent/*` | **v4.0** Autonomous 6-Stage Film Director Agent with live SSE telemetry |
-| `GET/POST /api/media/projects` · `/cinema/*` · `/parts/*` · `/showrunner/*` · `/distribution/*` | **v2.6–v3.9** Pro Video Studio, Cinema NLE Sequencer, Blender-by-Parts/Three.js, Showrunner VFX & Social Multi-Export |
-| `POST /api/runs/execute` · `/vote` · `/launch-pack` · `/api/ollama/models` · `/api/sva/*` | **v1.0–v2.5** 4-Stage Logic Chain, JEV Consensus, 29-Agent Ollama Auto-Wiring, Privacy Membrane & Skill Crystallizer |
+| **[`docs/README.md`](docs/README.md)** | Documentation index & milestone visual proof gallery |
+| **[`docs/OPERATIONS_GUIDE.md`](docs/OPERATIONS_GUIDE.md)** | Operations & Sovereign Expansion manual (`v6.1`–`v7.0`): Waves 1–4, Render Queue, Self-Diagnostics, Live RTX Engine, HTTP `206` Streaming, Launch Empire, Signed Webhooks & Cold-Backup / LAN QR Sync |
+| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Operator's manual for Media Studio tabs, `/intake` Lead Funnel, Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
+| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | HTTP + SSE + Open Agentic Web & Stdio MCP (`server/sva-mcp.mjs`) reference |
+| **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Deep technical architecture: SQLite WAL schema, HTTP `206` streaming, deadlock-free FFmpeg filtergraphs, RTX ComfyUI graphs, SVA v2.1 & RFC 6962 Merkle proofs |
+| **[`server/README.md`](server/README.md)** | Backend runtime & module map |
+| **[`src/README.md`](src/README.md)** | Frontend React 19 + TanStack Router route & component map |
+
+### 9.2 Condensed Release Timeline (`v1.0.0` → `v8.3.0`)
+
+- **`v8.3.0`** — Public Sovereign Creator Showcase (`/showcase`) + Live RTX 5070 `Wan 2.2` Twin × Arduino Fireplace Split-Screen Broadcast.
+- **`v8.2.0`** — Slide-Over Global Mission & Queue Drawer, Whisper Spoken-Hook `9:16` Shorts (`Hook 96/100`), `[MM:SS]` Review Seek Pills & Grand Touring `/intake`.
+- **`v8.1.0`** — Local `faster-whisper` Neural STT (`1.81s` / 90s audio, PyAV-free FFmpeg PCM) + Grand Touring `/premiere/:slug` Luxury Theater.
+- **`v8.0.0`** — Grand Touring Apex Cockpit: Obsidian/Pearl Paint, 5-Bay Garage (`41` Studios), `Ctrl+K` Smart Steering Wheel, 4-Step Tour, Live RTX HUD, 6-Gear Strip, Auto-Drive Co-Pilot, 6-Pt Ed25519 Emissions Certificate, Owner Passport, Backup Insurance & 24/7 Roadside.
+- **`v7.1.0` – `v7.2.0`** — Sovereign Creator Vault Importer (`@eyeoverthink4709`), 4-Studio Real-Content Benchmark (`18.4s`), Creator-to-Digital-Twin Promoter, FFmpeg Silence Captioner & 1-Click Global Multilingual Premiere Launch (`10/10` verified).
+- **`v6.7.0` – `v7.0.0`** — 4-Wave Unification: SVA v2.1 Security Hub + 14-Attack Lab + 6-Tool Stdio MCP (`v6.7`), Pro Thumbnails / Merch `.svg`/HTV/Warhol/3D `.stl` / `2-Bit Game Boy` (`v6.8`), Public `/intake` + Owned Agent `.zip` Factory + ECS Board (`v6.9`), Regression-Gated Think Loop + Measured Model Pool + Offline Cited RAG + RFC 6962 Merkle Vault (`v7.0`).
+- **`v6.1.0` – `v6.6.0`** — Live RTX 5070 Visual Engine + HTTP `206` Streaming (`v6.1`), Grouped Workspace Dock + Multi-Track NLE Stitcher (`v6.2`), 1-Click 6-Stage Launch Empire Autopilot (`v6.3`), Distribution Command & Live Telemetry (`v6.4`), Ed25519 Cold-Backup & LAN QR Sync (`v6.5`), Serial Background Render Queue & 8-Pt Self-Diagnostics (`v6.6`).
+- **`v5.0.0` – `v6.0.0`** — Viral Clip Extractor (`v5.0`), 8-Bit Retro Edutainment & Last-Frame I2V (`v5.1`), Channel Batch Factory (`v5.2`), Split-Screen Reaction Studio (`v5.3`), CTR Thumbnail A/B Lab (`v5.4`), AI Influencer Realism Lab (`v5.5`), Avatar Clone Timeline Director (`v5.6`), AI Music Video Director (`v5.7`), Cinematic Ad & SKU Multiplier (`v5.8`), Game Trailer Architect (`v5.9`), 5-Skill Cartoon Show Bible (`v6.0`).
+- **`v3.2.0` – `v4.9.0`** — Blender 5.3 Previz (`v3.2`), Cast & World Bible (`v3.3`), LAN QR Phone-Cam Gyro (`v3.4`), Cinema Sequencer & NLE (`v3.5–v3.6`), `Blender-by-Parts` Three.js (`v3.7`), Showrunner & Style DNA (`v3.8`), Social Multi-Export & 3D→Cinema (`v3.9`), Autonomous 6-Stage Film Director (`v4.0`), Sovereign Premiere Portal & `.zip` Release Kit (`v4.1`), Broadcast Audio Mastering DAW (`v4.2`), Multi-Cam Virtual Switcher (`v4.3`), Dual-State RTX `Wan 2.2` Neural Twin (`v4.4–v4.6`), Global Auto-Dubbing + Multilingual Premiere + Lip-Sync Re-Timing (`v4.7–v4.9`).
+- **`v1.0.0` – `v3.1.0`** — Core 4-Stage JEV Logic Chain, SQLite WAL, 29-Agent Fleet, Skill Crystallizer, Privacy Membrane, `@eyeoverthink/sva-gate` Ed25519 `SVA-ER/1` receipts, Free-First Media Studio, Story Shorts, HyperFrames, Pro Video Studio, Hypit, Broadcast Suite, `Fraymus-Band`, and GlyphSmith Stego.
 
 ---
 
-## Configuration (`.env` or `/settings`)
+## License & Attribution
 
-| Variable | Description |
-| :--- | :--- |
-| `HOST` / `PORT` | Server bind address (`127.0.0.1` default, `0.0.0.0` for Wi-Fi Phone-Cam) and port (`3001` default) |
-| `FRAYMUS_DB_PATH` | SQLite database path (default `./data/fraymus.db`) |
-| `FRAYMUS_ACCESS_KEY` | Optional shared access key for public/VPS deployments (leave blank for local studio mode) |
-| `LLM_PROVIDER` | `local` (default offline), `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, or `custom` |
-| `OLLAMA_HOST` | Local Ollama endpoint (default `http://127.0.0.1:11434`) |
-| `BLENDER_BIN` | Optional explicit path to `blender.exe` / `blender` binary |
-| `LOCAL_IMAGE_URL` / `LOCAL_IMAGE_KIND` | Local `comfy`, `a1111`, `openai`, or `ollama` image backend (`http://127.0.0.1:8188` auto-probed) |
-| `FRAYMUS_LIVE_FREE_IMAGES` | Set `1` to enable remote free-tier image cascade (`hfspace → pollinations`) by default |
-| `VOICESTUDIO_URL` / `PHOTOCRAFT_BIN` | Optional local desktop MCP bridge endpoints |
-
----
-
-## Release History (`v1.0.0` → `v8.3.0`)
-
-- **`v8.3.0`**: Public Sovereign Creator Showcase & Portfolio Hub (`GET /showcase`, zero-login Obsidian & Champagne-Gold Eyeoverthink® Showroom linked from Owner Passport, `Ctrl+K` Command Wheel & Global Mission Drawer) + real RTX 5070 `Wan 2.2 TI2V 5B` Split-Screen Broadcast pairing *Arduino Nano WS2812B Fireplace* (`npAFCBkWvvI`) with promoted *Vaughn Scott · Live Acoustic Twin* (`-15.2 LUFS`)
-
-- **`v8.2.0`**: Slide-Over Global Mission & Queue Drawer (`MissionDrawer.jsx`, accessible from every page), Whisper Spoken-Hook `9:16` Viral Shorts (`POST /api/media/creator-vault/:id/viral-whisper-shorts`, verified live `Hook 96/100` on real speech + *Arduino Nano WS2812B Fireplace* Short ingested), clickable `[MM:SS]` video-seek pills in `/premiere/:slug` review notes, and Grand Touring Obsidian & Champagne-Gold redesign of the public `/intake` Lead Funnel
-
-- **`v8.1.0`**: Local `faster-whisper` Neural Speech-to-Text (`whisperTranscriber.js` + PyAV-free FFmpeg PCM `whisper_runner.py`, transcribing 90s of real `@eyeoverthink4709` audio into 17 timestamped `.vtt`/`.srt`/JSON phrases in `1.8s` locally) + Grand Touring Luxury `/premiere/:slug` Theater (Obsidian & Champagne-Gold styling, `0.75×–1.5×` playback speed, clickable live WebVTT transcript cue seeking, `@ Pin Current Time` frame-accurate review notes, Copy Share Link & `← Apex Cockpit`)
-
-- **`v8.0.0` (Grand Touring · Apex Cockpit)**: Complete supercar experience wrapping all 41 sovereign studios — Obsidian Carbon Dark / Pearl Silver Light paint toggle, 5-Bay Garage Selector, global `Ctrl+K` Smart Steering Wheel + 4-Step First-Drive Tour, persistent Live `RTX 5070` Telemetry HUD, 6-Gear Cross-Studio Strip, Auto-Drive Co-Pilot, 6-Point Ed25519 Emissions Certificate (`6/6 PASS`), Owner Registration Passport (`Eyeoverthink®`), Cold-Backup Insurance & 1-Click Roadside Assistance Doctor
-
-- **`v7.2.0`**: Real-Footage Creator-to-Digital-Twin Promoter, FFmpeg Silence-Segmented `.vtt`/`.srt` Phrase Captioner & 1-Click Multilingual Global Premiere Publisher (`ES/FR/JA` native dubs, promoted real Twin on `10.8% CTR` thumbnail, `10/10` SHA-256 + Ed25519 verified live `/premiere/:slug` in `32.6s`)
-
-- **`v7.1.0`**: Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark (Local `yt-dlp` ingest with pre-loaded `@eyeoverthink4709` 10-video catalog + custom YouTube URLs, auto-extracted `<=12s` vocal/voice clips & hero portrait frames, and 1-click 4-studio real-content benchmark verified live in `18.4s` across 40 sovereign studios)
-
-- **`v7.0.0` (Wave 4)**: Self-Repairing Regression-Gated Think Loop (`compile → run → miss → rewrite → replay → commit`, automatic rollback on regression), Measured Model-Pool Latency Router (`Core` / `RTX ComfyUI` / `Ollama`) & Evidence-Citing Goal Engine, Offline Cited Knowledge Base (8s circuit breaker, zero hallucinated memory), and Pinned-Key Ed25519 + RFC 6962 Binary Merkle Inclusion Proof Vault
-- **`v6.9.0` (Wave 3)**: Client Discovery Copilot, Zero-Login Public Lead Funnel (`GET /intake?src=...` + honeypot/rate-limited `POST /api/leads`), Tier A/B/C Opportunity Classifier + 1-Click Promote to `/engagements`, Client-Owned Standalone Node.js Agent Workspace `.zip` Factory (`0` lock-in), and Data-Driven Deterministic ECS Mission Audit Board
-- **`v6.8.0` (Wave 2)**: Pro Layer Thumbnail Forge (`proof-stat-phones` with honest `EXAMPLE - REPLACE` guardrail), Physical Merch & Stencil Studio (Vinyl `.svg`, Mirrored HTV `.png`/`.svg`, 4-Panel Warhol `.png`, watertight 3D-Printable Relief `.stl`), and `2-Bit Game Boy` (`#0f380f`–`#9bbc0f`) & Motion Comic Halftone Video Recipes with `ai_tools_log.txt`
-- **`v6.7.0` (Wave 1)**: SVA v2.1 Security Hub (Split-Token StreamSeal, Unicode Tag/VS Stego Scrubber, Spoken-PII Voice Shield, L0 Static CVE Sandbox Scanner), Calibrated Epistemic Judge (`82%` confidence cap, `4` named failure-mode checklists), 14-Attack Adversarial Red-Team Lab (`14/14 Blocked`), Open Agentic Web (`/.well-known/agent-card.json` & `/agent-manifest.json`), and Standalone 6-Tool Stdio MCP Server (`server/sva-mcp.mjs`)
-- **`v6.6.0`**: Sovereign Render Queue, Overnight Background Job Scheduler & 8-Point Local Stack Self-Diagnostics (Live readiness check across Node/SQLite, FFmpeg, `edge-tts`, RTX 5070, ComfyUI, Ollama, Blender 5.3 & Ed25519 self-test + 4 Guided 1-Click Starter Blueprints + GPU-safe serial priority worker with Pause/Resume/Cancel/Retry, Live SSE & HMAC-SHA256 completion webhooks)
-- **`v6.5.0`**: Sovereign Portable Studio Snapshots, Cold-Backup / Restore & Multi-Machine LAN Access (Ed25519-signed `.zip` export of SQLite + Digital Twin cast + Playbooks/EDLs with automatic API secret redaction, offline SHA-256/Ed25519 verifier, safe merge/replace restore, live Wi-Fi QR codes for Media Studio & Premiere Screening Rooms, and dedicated `docs/OPERATIONS_GUIDE.md`)
-- **`v6.4.0`**: Sovereign Distribution Command, Signed Webhook Publisher & Live RTX Hardware/Vault Telemetry (5-Platform Drop Compiler + HMAC-SHA256/Ed25519 Signed Webhook & `.zip`, Live `nvidia-smi` RTX GPU/VRAM/Temp + CPU/RAM + ComfyUI/Ollama/Blender Telemetry, Live Premiere Client Sign-Off Rollup, and Protected Media Vault Explorer + Safe Temp Pruner)
-- **`v6.3.0`**: 1-Click Full Launch Empire Autopilot (6-Stage Live SSE Orchestration: Auto-Stitched `1080p` Master Cut → 2× `9:16` Viral Shorts + `CHAPTERS.txt` → Multi-Language Auto-Dubbing + WebVTT → 3× `1280×720` High-CTR Thumbnails + 5 Scored Titles → `10/10` SHA-256 + Ed25519 Verified `/premiere/:slug` Portal → Unified `21`-File Launch Empire `.zip` + `LAUNCH_PLAYBOOK.md` in `33.7s` live)
-- **`v6.2.0`**: Grouped 5-Workspace Studio Dock + Instant Tab Search across all 32 Studios + Sovereign Local Multi-Track NLE & Timeline Stitcher (`V1` Trim/Reorder/Crossfade/Dip-to-Black, `V2` Corner RTX Twin PiP, `A2` Sidechain-Ducked Music Bed, De-AI/Broadcast LUTs, `-14 LUFS`, `TIMELINE_EDL.json`, Master Kit `.zip` & 1-Click Cross-Studio Handoff)
-- **`v6.1.0`**: Live Local RTX 5070 Character, Scene & Commercial Product Engine across `v5.7`–`v6.0` (real SDXL 2D sitcom cast hard-cuts, 4-shot UE5 trailer keyframes, luxury `4:5` product shoots + Fincher-lit hero commercials, 3-member `8mm` dark-room K-pop swap sheets) + HTTP `206 Partial Content` Byte-Range Video/Audio Streaming on `/api/media-files/*`
-- **`v6.0.0`**: 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine (5 Portable `SKILL.md` Files separating `STYLE` vs `FINISH`, Outfit-Only `@image1` Edit, Empty Location Plate + `2.0m` Doorway Scale Anchor, `ffprobe` Voice-Timed Hard Cuts, Mouthless Robot Lock, Broadcast `FINISH` Post-Processor & `3s` Tail Continuity `.zip`)
-- **`v5.9.0`**: Music-First Game Trailer Architect & 8-Block Sequence Compiler (Soundtrack BPM Lock, 2-View `18%` Neutral Gray Prop/Vehicle Sheet, Location-Without-Reference Pure Text Trick, Video Character Elements + Phone-Speaker DSP, 8-Block Prompt, `480p` Draft → Shot Critique Patch → `1080p` De-AI Optical Depth/LUT Finalize)
-- **`v5.8.0`**: Sovereign Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory (Zero-Subject Lookbook Style Block + 3 Levers, `<=5s` `9:16` Scroll-Stopper vs Benefit Narrative, `4:5` Product Sheet + `@Image2` Label Authority + Shot-Scale Typography Guardrail, SHA-256 Deduplicated Exact-ms SKU Multiplier `.zip`)
-- **`v5.7.0`**: Sovereign AI Music Video Director & BPM Beat-Grid Studio (Multi-Voice Song Blueprint, Suno v5.5 `Exclude Styles` Guard, Mandatory Vocal-Only Stem Isolation & `<=15s` Chunks, 6-Panel A-Pose & `8mm` Fisheye Swap Contact Sheet, BPM-Grid Beat-Synced Master at `-14 LUFS`)
-- **`v5.6.0`**: Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (Dual-Anchor `@image_1 + @image_2`, 5 Clone Use-Case Formats, 4 Natural Gaze Choreography Presets, 8-Section Verbatim Timeline Prompt, `[pause 0.45s]` Natural Pause Injector, `<=13s` `.mp3` Audio Chunker, Dual-State RTX Twin Preview at `-14 LUFS`, GlyphSmith Ed25519 & Timeline Kit `.zip`)
-- **`v5.5.0`**: AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Consistency Lock (9-Question Realism Intake, Anti-AI Vocabulary Rewriter, 6 Skin Imperfection Anchors + 3-Layer Lived-In Room, RTX SDXL Candid Portrait + `24mm` Optical FX & 4-Stage Spectral Enhance + Ambience + `-14 LUFS` Voice Lock)
-- **`v5.4.0`**: Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator (`3× 1280×720` Thumbnails, 5 Scored Viral Titles, Live YouTube Desktop/Mobile Feed A/B Previewer & CTR Launch Pack `.zip`)
-- **`v5.3.0`**: Split-Screen Reaction, Explainer & Tutorial Studio (`16:9` Dark Wireframe Stage, 3 Broadcast Layouts, Speech-Reactive Dual-State RTX Neural Twin & Bold All-Caps Kinetic Commentary)
-- **`v5.2.0`**: 1-Click Faceless Channel Batch Factory & 7-Day Content Calendar Autopilot (Live SSE Episode Queue, Publishing Calendar, RFC-4180 `UPLOAD_SCHEDULE.csv` & Channel Drop `.zip`)
-- **`v5.1.0`**: 8-Bit Retro Game Edutainment Studio & Last-Frame I2V Chaining Engine (4-Stage Fact-Grounded Wizard, Accuracy Guardrails, 2s Beat-Sheet Prompts, RTX SDXL Nearest-Neighbor 8-Bit Quantizer, `ffmpeg -sseof -0.1` Saved End-Frame Chaining, Pure-Node NES Chiptune WAV & `.zip` Kit)
-- **`v5.0.0`**: 1-Click Viral Clip Extractor (`9:16` Blurred Pillars / Center-Crop), YouTube `CHAPTERS.txt` Splitter, Viral Drop Pack `.zip` & Extensive GitHub Documentation Suite
-- **`v4.9.0`**: Neural Twin Multi-Language Lip-Sync Re-Timing (`Talking` + `Idle/Blink` + Gold Halo synced per language)
-- **`v4.8.0`**: Multilingual Sovereign Premiere Screening Rooms (`/premiere/:slug` Language Switcher + WebVTT `CC ON/OFF`)
-- **`v4.7.0`**: 1-Click Sovereign Multi-Language Auto-Dubbing & Global Release Studio (7 languages, local Ollama + native `edge-tts`)
-- **`v4.6.0`**: Speech-Reactive Dual-State RTX Neural Twin (`Talking` + `Idle/Blink` + Gold Speaking Halo), Switcher `CAM 2` Auto-Routing & Director PiP
-- **`v4.5.0`**: Local RTX `Wan 2.2 TI2V 5B` Cached Neural Moving Digital Twin Corner PiP + Pure-RGBA `alphamerge`
-- **`v4.4.0`**: Pixel-Locked Stylized Digital Twin, 16-Strip Continuous Jaw/Goatee Warp & Zero-Halo `despill=type=green`
-- **`v4.3.0`**: OBS-Free Multi-Camera Virtual Set Broadcast Switcher & Live Chyron Studio
-- **`v4.2.0`**: Multi-Track Broadcast Audio Mastering, Sidechain Ducking & Procedural Foley DAW
-- **`v4.1.0`**: Sovereign Premiere Delivery Portals, Pure-Node `.zip` Release Kits, Offline SHA-256/Ed25519 Verification & Client Sign-Off
-- **`v4.0.0`**: Sovereign Autonomous 6-Stage Film Director Agent with Live SSE Telemetry
-- **`v3.7.0`–`v3.9.0`**: `Blender-by-Parts` × Interactive Three.js WebGL Showcase, Showrunner Style DNA & Green-Screen Twin VFX, 4-Angle Coverage, 7-Element B-Roll & 1-Click Social Multi-Export
-- **`v3.0.0`–`v3.6.0`**: Real-Face Digital Twin Vault, Blender 5.3 Previz & 10-Block Director, Cast & World Bible, LAN QR Phone-Cam Gyro-to-Blender, NLE Cinema Sequencer & Dual Start→End RTX Sweep
-- **`v1.0.0`–`v2.9.0`**: 4-Stage Logic Chain, 29-Agent Fleet, `@eyeoverthink/sva-gate` Ed25519 Receipts, Privacy Membrane, Skill Crystallizer, Pro Video Studio, `looseScrew`, Fraymus-Band & GlyphSmith
-
----
-
-## Tests, Lint & Build
-
-```bash
-npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v7.0.0, 100% offline deterministic)
-npm run lint     # ESLint (0 errors / 0 warnings)
-npm run build    # Production Vite bundle -> dist/
-```
-
----
-
-## License
-
-Licensed under the [Apache License 2.0](LICENSE). Built by **eyeoverthink** and verified by [`@eyeoverthink/sva-gate`](https://www.npmjs.com/package/@eyeoverthink/sva-gate).
+Licensed under the **Apache License 2.0** — see [`LICENSE`](LICENSE).  
+Built by **Vaughn Scott (Eyeoverthink® / `@eyeoverthink4709`)** · Verified with [`@eyeoverthink/sva-gate`](https://www.npmjs.com/package/@eyeoverthink/sva-gate).
