@@ -18,7 +18,7 @@ import {
   cleanRulesFileCore,
   compileParallelTaskDagCore,
   getAsyncFfmpegStats,
-  getCacheMeterSummaryCore,
+  getPrefixCacheMeterCore,
   probeVideoEncoder,
   recommendLocalModelFitCore,
   runEngineWatchdogCore,
@@ -60,7 +60,7 @@ export async function handleCoreRoutes(req, res, { db, mediaDir, urlObj, pathnam
       version: "9.3.0",
       sva_gate: "@eyeoverthink/sva-gate",
       fx_id: kp.fxId,
-      mcp_tools: 22,
+      mcp_tools: 23,
       async_ffmpeg: getAsyncFfmpegStats(),
       membrane_enabled: saved.membrane_enabled !== false,
       provider: provider.provider,
@@ -473,7 +473,7 @@ export async function handleCoreRoutes(req, res, { db, mediaDir, urlObj, pathnam
     return true;
   }
   if (method === "GET" && pathname === "/api/system/cache-meter") {
-    sendJson(res, 200, getCacheMeterSummaryCore(db));
+    sendJson(res, 200, getPrefixCacheMeterCore(db));
     return true;
   }
   if (method === "POST" && pathname === "/api/planner/compile-dag") {

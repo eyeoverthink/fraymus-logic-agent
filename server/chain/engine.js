@@ -8,7 +8,7 @@
 import { skillPromptPack, skillsForDomain } from "../../src/lib/skills.js";
 import { invokeStructuredLLM, invokeToolLoopLLM, resolveProviderConfig, resolveSlotProviderConfig } from "../llm.js";
 import { auditRightsClearanceCore } from "../media/agencyOs.js";
-import { recordCacheMeterTurnCore } from "../media/promptCacheDoctor.js";
+import { recordPrefixCacheTurnCore } from "../media/promptCacheDoctor.js";
 import { runUnifiedSecurityScanCore } from "../media/svaSecurityHub.js";
 import {
   evaluateSvaJevCompliance,
@@ -131,7 +131,7 @@ export async function executeAgentToolLoopCore(
 
   if (db && Array.isArray(res.cache_metrics)) {
     for (const cm of res.cache_metrics) {
-      recordCacheMeterTurnCore(db, {
+      recordPrefixCacheTurnCore(db, {
         systemPrompt: "FRAYMUS_STATIC_TOOL_LOOP_PREFIX",
         toolsJson: JSON.stringify(tools),
         userPrompt: String(prompt || ""),

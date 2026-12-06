@@ -34,10 +34,22 @@ export default function IntelligenceLoopPanel() {
   const [kbQuery, setKbQuery] = useState("How does HTTP 206 streaming and Ed25519 verification work?");
   const [kbResult, setKbResult] = useState(null);
 
+  // Antigravity Cache Meter & GEMINI.md Doctor state
+  const [cacheMeter, setCacheMeter] = useState(null);
+  const [doctorInput, setDoctorInput] = useState("");
+  const [doctorResult, setDoctorResult] = useState(null);
+
   async function refresh() {
     try {
-      const data = await api.getIntelligenceLoopContext();
+      const [data, cm] = await Promise.all([
+        api.getIntelligenceLoopContext(),
+        api.getCacheMeterSummary().catch(() => null),
+      ]);
       setCtx(data);
+      if (cm) {
+        setCacheMeter(cm);
+        if (!doctorResult && cm.workspace_doctor?.audit) setDoctorResult(cm.workspace_doctor.audit);
+      }
       const q = await api.queryOfflineKnowledge({ query: kbQuery });
       setKbResult(q.result);
     } catch (err) {
@@ -84,6 +96,48 @@ export default function IntelligenceLoopPanel() {
       setKbResult(result);
     } catch (err) {
       toast.error(err.message || "Knowledge query failed");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function handleRunDoctor() {
+    setBusy("doctor");
+    try {
+      const res = await api.runGeminiMdDoctor(doctorInput.trim() ? { content: doctorInput } : {});
+      const audit = res.audit || res.workspace_doctor?.audit;
+      setDoctorResult(audit);
+      toast.success(
+        audit?.cache_safe
+          ? `GEMINI.md Doctor: ${audit.score}/100 · Cache-Safe (${audit.issue_count} issues)`
+          : `GEMINI.md Doctor flagged ${audit?.issue_count || 0} cache/token issue(s)`
+      );
+    } catch (err) {
+      toast.error(err.message || "GEMINI.md Doctor failed");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function handleRecordSamplePlaybookTurn() {
+    setBusy("meter");
+    try {
+      await api.recordCacheMeterTurn({
+        session_id: "playbook-demo",
+        label: `Turn ${(cacheMeter?.turn_count || 0) + 1}`,
+        model: "gemini-3-pro",
+        effort: "medium",
+        mcp_count: 1,
+        new_input: (cacheMeter?.turn_count || 0) === 0 ? 23_300 : 5_100,
+        cached_read: (cacheMeter?.turn_count || 0) === 0 ? 0 : 44_500,
+        thinking: 460,
+        output: 340,
+      });
+      const cm = await api.getCacheMeterSummary();
+      setCacheMeter(cm);
+      toast.success("Logged cost-weighted turn to Antigravity Cache Meter");
+    } catch (err) {
+      toast.error(err.message || "Failed to log turn");
     } finally {
       setBusy("");
     }
@@ -301,6 +355,75 @@ export default function IntelligenceLoopPanel() {
               <div className="truncate text-[10px]">
                 Proven File: <strong>{merkle.proven_file?.name}</strong> · Key Pinned: {merkle.pinned_key_match ? "OK ✓" : "FAIL"}
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Antigravity Token Cache Meter & GEMINI.md Doctor */}
+          <Card className="border-amber-500/35 bg-amber-500/5">
+            <CardHeader className="py-3 pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-sm flex items-center gap-1.5 min-w-0">
+                  <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
+                  <span className="truncate">Antigravity Cache Meter &amp; GEMINI.md Doctor</span>
+                </CardTitle>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={handleRecordSamplePlaybookTurn} disabled={busy === "meter"}>
+                    + Log Turn
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={handleRunDoctor} disabled={busy === "doctor"}>
+                    Run Doctor
+                  </Button>
+                </div>
+              </div>
+              <CardDescription className="text-[11px]">
+                Cost-weighted formula: <code>new + 0.05×cached + thinking + output</code> (95% cache discount; 3.1× playbook savings).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2 pb-3 text-xs">
+              {cacheMeter && (
+                <div className="grid grid-cols-3 gap-1.5 text-center font-mono">
+                  <div className="rounded border bg-background p-1.5">
+                    <div className="text-[10px] text-muted-foreground">Cache Reuse</div>
+                    <div className="font-bold text-emerald-500">{cacheMeter.aggregate?.cache_hit_pct ?? 0}%</div>
+                  </div>
+                  <div className="rounded border bg-background p-1.5">
+                    <div className="text-[10px] text-muted-foreground">Cost-Weighted</div>
+                    <div className="font-bold">{((cacheMeter.aggregate?.cost_weighted_tokens || 0) / 1000).toFixed(1)}k</div>
+                  </div>
+                  <div className="rounded border bg-background p-1.5">
+                    <div className="text-[10px] text-muted-foreground">Workspace Doctor</div>
+                    <div className={`font-bold ${doctorResult?.cache_safe ? "text-emerald-500" : "text-amber-500"}`}>
+                      {doctorResult ? `${doctorResult.score}/100` : "—"}
+                    </div>
+                  </div>
+                </div>
+              )}
+              <Input
+                value={doctorInput}
+                onChange={(e) => setDoctorInput(e.target.value)}
+                placeholder="Paste GEMINI.md text to audit (or leave blank to scan repo GEMINI.md)"
+                className="h-7 text-[11px]"
+              />
+              {doctorResult && (
+                <div className="rounded border bg-background p-2 space-y-1 text-[11px]">
+                  <div className="flex items-center justify-between font-mono">
+                    <span className={doctorResult.cache_safe ? "text-emerald-600 dark:text-emerald-400 font-semibold" : "text-amber-600 font-semibold"}>
+                      {doctorResult.cache_safe ? "CACHE-SAFE ✓" : "CACHE RISK ⚠"} ({doctorResult.estimated_tokens} tok)
+                    </span>
+                    <span className="text-muted-foreground">{doctorResult.issue_count} issue(s)</span>
+                  </div>
+                  {(doctorResult.issues || []).slice(0, 3).map((iss, i) => (
+                    <div key={i} className="text-[10px] text-amber-700 dark:text-amber-300">
+                      • [{iss.code}] {iss.message}
+                    </div>
+                  ))}
+                  {cacheMeter?.workspace_doctor?.lazy_rules?.length > 0 && (
+                    <div className="text-[10px] font-mono text-muted-foreground truncate">
+                      Lazy rules: {cacheMeter.workspace_doctor.lazy_rules.join(", ")}
+                    </div>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

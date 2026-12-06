@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.3.0 — Zero-Dependency MCP Server (22 TDQS A-Grade Verification, Agency, Craft & Cache Tools)
+// FRAYMUS v9.3.0 — Zero-Dependency MCP Server (23 TDQS A-Grade Verification, Agency, Craft & Cache Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -22,6 +22,7 @@ import {
 } from "./media/premierePortal.js";
 import { compileDirectorCraftPackCore } from "./media/directorCraftCompiler.js";
 import { auditRulesCacheStabilityCore, cleanRulesFileCore } from "./media/promptCacheDoctor.js";
+import { auditGeminiMdCore, auditWorkspaceGeminiMdCore } from "./media/tokenCacheDoctor.js";
 import {
   applyCustomVocabularyCore,
   buildRedactedErrorReportCore,
@@ -704,6 +705,37 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_audit_gemini_md",
+    title: "GEMINI.md Prompt Cache Doctor",
+    description: "Audit GEMINI.md or workspace rules for cache-breaking timestamps, live status lines, TODO bloat, contradictory rules & 20k budget overflows, returning a clean static refactor.",
+    annotations: {
+      title: "GEMINI.md Prompt Cache Doctor",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        content: { type: "string", description: "Optional GEMINI.md markdown text to audit directly. Omit to audit the local workspace GEMINI.md." },
+        filename: { type: "string", description: "Optional filename label (default GEMINI.md)." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        score: { type: "number" },
+        cache_safe: { type: "boolean" },
+        estimated_tokens: { type: "number" },
+        issue_count: { type: "number" },
+        issues: { type: "array", items: { type: "object" } },
+        refactored_gemini_md: { type: "string" },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
@@ -739,6 +771,13 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
       const audit = auditRulesCacheStabilityCore(args || {});
       const cleaned = args?.auto_clean ? cleanRulesFileCore({ rules_text: args.rules_text }) : null;
       return { ...audit, cleaned };
+    }
+    if (name === "fraymus_audit_gemini_md") {
+      if (typeof args.content === "string" && args.content.trim()) {
+        return auditGeminiMdCore(args.content, { filename: args.filename || "GEMINI.md" });
+      }
+      const ws = auditWorkspaceGeminiMdCore(ROOT_DIR);
+      return { ...ws.audit, lazy_rules: ws.lazy_rules, installed_skills: ws.installed_skills };
     }
 
     // DB-backed FRAYMUS tools

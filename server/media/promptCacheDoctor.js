@@ -283,7 +283,7 @@ export function estimateCachePrefixMetrics({
   };
 }
 
-export function recordCacheMeterTurnCore(db, turn = {}) {
+export function recordPrefixCacheTurnCore(db, turn = {}) {
   const existing = db?.getSetting ? db.getSetting(CACHE_METER_KEY, []) : [];
   const list = Array.isArray(existing) ? existing : [];
   const prev = list[0] || null;
@@ -304,7 +304,7 @@ export function recordCacheMeterTurnCore(db, turn = {}) {
   return entry;
 }
 
-export function getCacheMeterSummaryCore(db) {
+export function getPrefixCacheMeterCore(db) {
   const raw = db?.getSetting ? db.getSetting(CACHE_METER_KEY, []) : [];
   const turns = Array.isArray(raw) ? raw : [];
   const totalNew = turns.reduce((a, t) => a + (Number(t.new_input_tokens) || 0), 0);

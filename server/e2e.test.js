@@ -1833,7 +1833,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const oawMan = await apiJson(srv.baseUrl, "/agent-manifest.json");
     assert.equal(oawMan.status, 200);
-    assert.equal(oawMan.data.tools.length, 22);
+    assert.equal(oawMan.data.tools.length, 23);
 
     const secCtx = await apiJson(srv.baseUrl, "/api/media/security-hub/context");
     assert.equal(secCtx.status, 200);

@@ -468,6 +468,9 @@ export const api = {
   getApexCockpitSummary: () => request("/api/media/apex-cockpit/summary"),
   runApexEmissionsCheck: () => request("/api/media/apex-cockpit/emissions", { method: "POST", body: {} }),
   runApexRoadside: (payload) => request("/api/media/apex-cockpit/roadside", { method: "POST", body: payload || {} }),
+  getCacheMeterSummary: () => request("/api/media/cache-meter/summary"),
+  recordCacheMeterTurn: (payload) => request("/api/media/cache-meter/turn", { method: "POST", body: payload || {} }),
+  runGeminiMdDoctor: (payload) => request("/api/media/cache-meter/doctor", { method: "POST", body: payload || {} }),
 
   // FRAYMUS v9.1.0 — Annotations, Parallel DAG Waves, Custom Vocab, Motion Swap, Watchdog & Model Fit
   listRunAnnotations: (runId) => request(`/api/runs/${encodeURIComponent(runId)}/annotations`),

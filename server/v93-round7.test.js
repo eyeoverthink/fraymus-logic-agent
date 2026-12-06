@@ -102,7 +102,7 @@ test("v9.3 Round 7 Part A Closures: Token Redaction in MCP List, Expiring/Revoca
   }
 });
 
-test("v9.3 Part B & Prompt Cache Doctor: Modular Routers, Native Tool Loop, Director Craft, Cache Doctor & 22-Tool MCP", async () => {
+test("v9.3 Part B & Prompt Cache Doctor: Modular Routers, Native Tool Loop, Director Craft, Cache Doctor & 23-Tool MCP", async () => {
   const env = makeTempEnv();
   const srv = createAppServer({ dbPath: env.dbPath, mediaDir: env.mediaDir, distDir: path.join(env.dir, "missing") });
   await new Promise((resolve) => srv.server.listen(0, "127.0.0.1", resolve));
@@ -110,14 +110,14 @@ test("v9.3 Part B & Prompt Cache Doctor: Modular Routers, Native Tool Loop, Dire
   const jsonHeaders = { "Content-Type": "application/json" };
 
   try {
-    // 1. Modular Router Parity + Health (9.3.0 / 22 tools) + Manifest + Card
+    // 1. Modular Router Parity + Health (9.3.0 / 23 tools) + Manifest + Card
     const health = await (await fetch(`${baseUrl}/api/health`)).json();
     assert.equal(health.version, "9.3.0");
-    assert.equal(health.mcp_tools, 22);
+    assert.equal(health.mcp_tools, 23);
 
     const manifest = await (await fetch(`${baseUrl}/agent-manifest.json`)).json();
     assert.equal(manifest.version, "9.3.0");
-    assert.equal(manifest.tools.length, 22);
+    assert.equal(manifest.tools.length, 23);
 
     const card = await (await fetch(`${baseUrl}/.well-known/agent-card.json`)).json();
     assert.equal(card.version, "9.3.0");
@@ -259,6 +259,9 @@ test("v9.3 Part B & Prompt Cache Doctor: Modular Routers, Native Tool Loop, Dire
     assert.equal(meterHttp.ok, true);
     assert.ok(meterHttp.turns_recorded >= 1);
 
+    const mediaMeterHttp = await (await fetch(`${baseUrl}/api/media/cache-meter/summary`)).json();
+    assert.equal(mediaMeterHttp.workspace_doctor.audit.cache_safe, true);
+
     const hitMetric = estimateCachePrefixMetrics({
       systemPrompt: "STATIC_SYS",
       toolsJson: "[]",
@@ -280,8 +283,8 @@ test("v9.3 Part B & Prompt Cache Doctor: Modular Routers, Native Tool Loop, Dire
     assert.equal(bustedMetric.cache_hit, false);
     assert.equal(bustedMetric.cache_broken_reason, "prefix_mutation");
 
-    // 5. Piped Stdio 22-Tool MCP Verification on new v9.3 tools
-    assert.equal(TOOLS.length, 22);
+    // 5. Piped Stdio 23-Tool MCP Verification on new v9.3 tools
+    assert.equal(TOOLS.length, 23);
     const mcpIn =
       [
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
@@ -313,7 +316,7 @@ test("v9.3 Part B & Prompt Cache Doctor: Modular Routers, Native Tool Loop, Dire
     });
     const mcpLines = mcpOut.trim().split(/\r?\n/).map((l) => JSON.parse(l));
     assert.equal(mcpLines[0].result.serverInfo.version, "9.3.0");
-    assert.equal(mcpLines[1].result.tools.length, 22);
+    assert.equal(mcpLines[1].result.tools.length, 23);
     assert.ok(mcpLines[2].result.structuredContent.lint.finding_count >= 1);
     assert.equal(mcpLines[3].result.structuredContent.cleaned.after_issues, 0);
   } finally {

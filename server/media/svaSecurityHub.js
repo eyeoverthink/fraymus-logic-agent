@@ -480,6 +480,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "fraymus_build_redacted_error_report", effect: "read", description: "Scrub secrets/PII from stack traces for external AI troubleshooting" },
       { name: "fraymus_compile_director_craft", effect: "read", description: "Compile Typed Ref Isolation locks, semantic disambiguation & LOOK A/B vector match-cuts" },
       { name: "fraymus_audit_prompt_cache_doctor", effect: "read", description: "Audit & clean prefix-cache breaking timestamps/TODOs/conflicts in rules files" },
+      { name: "fraymus_audit_gemini_md", effect: "read", description: "Audit GEMINI.md & rules for prompt-cache breakers, contradictions & token bloat" },
     ],
   };
 }

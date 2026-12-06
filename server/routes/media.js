@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { dispatchEventWorkflows } from "../chain/engine.js";
 import { generateMediaKitCore } from "../chain/forges.js";
 import {
@@ -34,8 +35,10 @@ import {
   assembleCinemaCutCore,
   assembleStudioProjectCore,
   attachTwinOutfitAnchorCore,
+  auditGeminiMdCore,
   auditPartsSpec,
   auditRightsClearanceCore,
+  auditWorkspaceGeminiMdCore,
   buildAndVerifyMerkleVaultCore,
   buildBlenderByPartsCore,
   buildCantorArrangement,
@@ -123,6 +126,7 @@ import {
   getAudioMasteringContext,
   getAutonomousFilmContext,
   getBackupSyncContext,
+  getCacheMeterSummaryCore,
   getCartoonSkillBibleContext,
   getChannelBatchContext,
   getCinemaStudioContext,
@@ -181,6 +185,7 @@ import {
   publishCreatorPremiereCore,
   publishPremierePortalCore,
   queryOfflineKnowledgeCore,
+  recordCacheMeterTurnCore,
   recordVirtualBroadcastCore,
   renderAllStudioShotsCore,
   renderAvatarBroadcastMp4,
@@ -254,6 +259,9 @@ import {
   ShortsPlanSchema,
   VisualDagRunSchema,
 } from "./shared.js";
+
+const __routesMediaDir = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__routesMediaDir, "../..");
 
 export async function handleMediaRoutes(req, res, { db, mediaDir, urlObj, pathname, method }) {
   // Media Forge & Pro Interactive Studio (v3.2.0)
@@ -1560,6 +1568,26 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, urlObj, pathna
   if (method === "POST" && pathname === "/api/media/agency-factory/ecs") {
     const body = await readJsonBody(req);
     sendJson(res, 200, upsertEcsModuleAuditCore(db, body || {}));
+    return true;
+  }
+
+  // FRAYMUS v9.2.1 — Antigravity Token Cache Meter & GEMINI.md Doctor
+  if (method === "GET" && pathname === "/api/media/cache-meter/summary") {
+    sendJson(res, 200, getCacheMeterSummaryCore(db, { rootDir: ROOT_DIR }));
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/cache-meter/turn") {
+    const body = await readJsonBody(req);
+    sendJson(res, 201, recordCacheMeterTurnCore(db, body || {}));
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/cache-meter/doctor") {
+    const body = await readJsonBody(req);
+    if (typeof body?.content === "string" && body.content.trim()) {
+      sendJson(res, 200, { audit: auditGeminiMdCore(body.content, { filename: body.filename || "GEMINI.md" }) });
+      return true;
+    }
+    sendJson(res, 200, auditWorkspaceGeminiMdCore(ROOT_DIR));
     return true;
   }
 
