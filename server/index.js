@@ -112,6 +112,8 @@ import {
   enqueueRenderJobCore,
   exportShapedAlphaVideo,
   exportSocialMultiPackCore,
+  extractCreatorCaptionsCore,
+  extractCreatorFrameCore,
   extractViralClipsCore,
   filmPartsBuildInBlenderCore,
   finalizeTrailer1080pCore,
@@ -190,7 +192,9 @@ import {
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
+  promoteCreatorToTwinCore,
   promoteLeadToEngagementCore,
+  publishCreatorPremiereCore,
   publishPremierePortalCore,
   queryOfflineKnowledgeCore,
   recordPremiereFeedbackCore,
@@ -598,7 +602,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "7.1.0",
+          version: "7.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -2121,6 +2125,30 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/creator-vault/benchmark") {
           const body = await readJsonBody(req);
           return sendJson(res, 201, await runCreatorBenchmarkCore(db, mediaDir, body || {}));
+        }
+        const cvFrameMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)\/extract-frame$/);
+        if (method === "POST" && cvFrameMatch) {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, extractCreatorFrameCore(db, mediaDir, decodeURIComponent(cvFrameMatch[1]), body || {}));
+        }
+        const cvTwinMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)\/promote-twin$/);
+        if (method === "POST" && cvTwinMatch) {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, promoteCreatorToTwinCore(db, mediaDir, decodeURIComponent(cvTwinMatch[1]), body || {}));
+        }
+        const cvCapMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)\/captions$/);
+        if (method === "POST" && cvCapMatch) {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, extractCreatorCaptionsCore(db, mediaDir, decodeURIComponent(cvCapMatch[1]), body || {}));
+        }
+        const cvPremMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)\/publish-premiere$/);
+        if (method === "POST" && cvPremMatch) {
+          const body = await readJsonBody(req);
+          return sendJson(
+            res,
+            201,
+            await publishCreatorPremiereCore(db, mediaDir, decodeURIComponent(cvPremMatch[1]), body || {})
+          );
         }
         const cvDelMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)$/);
         if (method === "DELETE" && cvDelMatch) {

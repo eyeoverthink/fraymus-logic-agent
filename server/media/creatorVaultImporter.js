@@ -17,14 +17,19 @@ import { execFileSync, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { saveDigitalTwin } from "./avatarEngine.js";
 import { generateStencilMerchPackCore, renderRetroRecipeVideoCore } from "./creativeForgeExpansion.js";
+import { dubVideoMultiLanguageCore } from "./globalDubbingStudio.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { renderNleTimelineCore } from "./nleTimelineStitcher.js";
+import { publishPremierePortalCore, verifyPremierePortalCore } from "./premierePortal.js";
+import { generateCtrAbPackCore } from "./thumbnailCtrLab.js";
 import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { extractViralClipsCore } from "./viralClipExtractor.js";
 
 const KV_IMPORTS = "creator_vault_imports_v71";
 const KV_BENCHMARKS = "creator_vault_benchmarks_v71";
+const KV_PREMIERES = "creator_vault_premieres_v72";
 
 export const EYEOVERTHINK_CHANNEL = {
   handle: "@eyeoverthink4709",
@@ -647,16 +652,377 @@ export function deleteCreatorImportCore(db, mediaDir, id) {
   return { deleted: Boolean(target), imports: next };
 }
 
+function findImportedItem(db, mediaDir, id) {
+  const list = readKvList(db, KV_IMPORTS);
+  const item = list.find((x) => x.id === id || x.video_id === id) || (id === "latest" ? list[0] : null);
+  if (!item) {
+    const err = new Error(`Creator video "${id}" not found in vault`);
+    err.status = 404;
+    throw err;
+  }
+  const absVideo = path.join(mediaDir, path.basename(item.video_url || ""));
+  if (!fs.existsSync(absVideo)) {
+    const err = new Error(`Video file missing on disk for "${item.title}"`);
+    err.status = 404;
+    throw err;
+  }
+  return { item, list, absVideo };
+}
+
+function buildCropFilter(cropMode) {
+  switch (cropMode) {
+    case "bottom-right":
+      return "crop=iw*0.42:ih*0.52:iw*0.58:ih*0.48,scale=768:768:force_original_aspect_ratio=increase,crop=768:768";
+    case "top-right":
+      return "crop=iw*0.42:ih*0.48:iw*0.58:0,scale=768:768:force_original_aspect_ratio=increase,crop=768:768";
+    case "left-half":
+      return "crop=iw*0.5:ih:0:0,scale=768:768:force_original_aspect_ratio=increase,crop=768:768";
+    case "center-square":
+      return "scale=768:768:force_original_aspect_ratio=increase,crop=768:768";
+    default:
+      return "scale=1280:-2";
+  }
+}
+
+export function extractCreatorFrameCore(
+  db,
+  mediaDir,
+  id,
+  { timestamp_sec = null, crop_mode = "center-square" } = {}
+) {
+  const { item, list, absVideo } = findImportedItem(db, mediaDir, id);
+  const safeTs =
+    timestamp_sec != null && Number.isFinite(Number(timestamp_sec))
+      ? Math.max(0.2, Math.min(Math.max(0.5, item.duration_sec - 0.3), Number(timestamp_sec)))
+      : Math.max(0.5, item.duration_sec * 0.38);
+  const mode = ["full", "center-square", "bottom-right", "top-right", "left-half"].includes(crop_mode)
+    ? crop_mode
+    : "center-square";
+
+  const outFile = `yt_${item.video_id}_crop_${mode.replace(/-/g, "")}_${Math.round(safeTs * 10)}.png`;
+  const outPath = path.join(mediaDir, outFile);
+
+  execFileSync(
+    "ffmpeg",
+    [
+      "-y",
+      "-ss", safeTs.toFixed(2),
+      "-i", absVideo,
+      "-vf", buildCropFilter(mode),
+      "-frames:v", "1",
+      "-q:v", "2",
+      outPath,
+    ],
+    { stdio: "pipe", timeout: 25_000, windowsHide: true }
+  );
+
+  const portraitUrl = `/api/media-files/${outFile}`;
+  const updated = {
+    ...item,
+    portrait_url: portraitUrl,
+    portrait_timestamp_sec: Number(safeTs.toFixed(2)),
+    portrait_crop_mode: mode,
+  };
+  writeKvList(
+    db,
+    KV_IMPORTS,
+    list.map((x) => (x.id === item.id ? updated : x))
+  );
+  return { frame_url: portraitUrl, timestamp_sec: Number(safeTs.toFixed(2)), crop_mode: mode, item: updated };
+}
+
+export function promoteCreatorToTwinCore(
+  db,
+  mediaDir,
+  id,
+  { name = "", role = "CREATOR · EYEOVERTHINK", timestamp_sec = null, crop_mode = "" } = {}
+) {
+  const { item, list } = findImportedItem(db, mediaDir, id);
+  // Default to bottom-right for Vaughn's 3-cam singing cover (e33y431GNuU), center-square otherwise
+  const resolvedCrop = crop_mode || (item.video_id === "e33y431GNuU" ? "bottom-right" : "center-square");
+  const extracted = extractCreatorFrameCore(db, mediaDir, item.id, {
+    timestamp_sec: timestamp_sec != null ? timestamp_sec : Math.min(24, item.duration_sec * 0.35),
+    crop_mode: resolvedCrop,
+  });
+
+  const twinName = String(name || `${EYEOVERTHINK_CHANNEL.owner} · ${item.category} Twin`).trim();
+  const saved = saveDigitalTwin(db, mediaDir, {
+    name: twinName,
+    role: String(role || "CREATOR · EYEOVERTHINK").trim().toUpperCase(),
+    image_url: extracted.frame_url,
+    source: `creator-vault:${item.video_id}`,
+  });
+
+  const updated = {
+    ...extracted.item,
+    twin_id: saved.twin.id,
+    twin_name: saved.twin.name,
+    twin_image_url: saved.twin.image_url,
+    twin_voice_url: item.voice_mp3_url,
+  };
+  writeKvList(
+    db,
+    KV_IMPORTS,
+    list.map((x) => (x.id === item.id ? updated : x))
+  );
+
+  if (db?.createBusEvent) {
+    db.createBusEvent({
+      event_type: "studio.creator.twin_promoted",
+      chain_run_id: "",
+      source_system: "forge",
+      severity: "success",
+      payload_summary: `Promoted real frame (${resolvedCrop} @ ${extracted.timestamp_sec}s) from "${item.title}" to Digital Twin "${saved.twin.name}" with ${item.voice_duration_sec}s voice ref.`,
+    });
+  }
+
+  return {
+    twin: saved.twin,
+    voice_ref_mp3: item.voice_mp3_url,
+    voice_ref_wav: item.voice_wav_url,
+    crop_mode: resolvedCrop,
+    timestamp_sec: extracted.timestamp_sec,
+    item: updated,
+  };
+}
+
+function fmtVttTime(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const hh = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  const whole = Math.floor(rem);
+  const ms = Math.round((rem - whole) * 1000);
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:${String(whole).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+}
+
+export function extractCreatorCaptionsCore(
+  db,
+  mediaDir,
+  id,
+  { transcript_text = "", noise_db = -32, min_silence_sec = 0.45 } = {}
+) {
+  const { item, list, absVideo } = findImportedItem(db, mediaDir, id);
+  const dbThreshold = Math.max(-55, Math.min(-15, Number(noise_db) || -32));
+  const minSil = Math.max(0.2, Math.min(2.0, Number(min_silence_sec) || 0.45));
+
+  const res = spawnSync(
+    "ffmpeg",
+    ["-i", absVideo, "-af", `silencedetect=noise=${dbThreshold}dB:d=${minSil}`, "-f", "null", "-"],
+    { encoding: "utf8", timeout: 45_000, windowsHide: true }
+  );
+  const log = `${res.stderr || ""}\n${res.stdout || ""}`;
+  const silences = [];
+  let curStart = null;
+  for (const line of log.split(/\r?\n/)) {
+    const mStart = line.match(/silence_start:\s*([0-9.]+)/);
+    if (mStart) curStart = Number(mStart[1]);
+    const mEnd = line.match(/silence_end:\s*([0-9.]+)/);
+    if (mEnd && curStart != null) {
+      silences.push({ start: curStart, end: Number(mEnd[1]) });
+      curStart = null;
+    }
+  }
+  if (curStart != null) {
+    silences.push({ start: curStart, end: item.duration_sec });
+  }
+
+  // Invert silence intervals into real active speech/vocal phrases
+  const phrases = [];
+  let cursor = 0;
+  for (const s of silences) {
+    if (s.start - cursor >= 0.4) {
+      phrases.push({ start_sec: Number(cursor.toFixed(2)), end_sec: Number(s.start.toFixed(2)) });
+    }
+    cursor = Math.max(cursor, s.end);
+  }
+  if (item.duration_sec - cursor >= 0.4) {
+    phrases.push({ start_sec: Number(cursor.toFixed(2)), end_sec: Number(item.duration_sec.toFixed(2)) });
+  }
+  if (phrases.length === 0) {
+    // Continuous audio (music/singing) — partition into clean 4s lyric/phrase windows
+    const step = 4;
+    for (let t = 0; t < item.duration_sec; t += step) {
+      phrases.push({ start_sec: Number(t.toFixed(2)), end_sec: Number(Math.min(item.duration_sec, t + step).toFixed(2)) });
+    }
+  }
+
+  const customLines = String(transcript_text || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const cues = phrases.slice(0, 40).map((p, idx) => ({
+    index: idx + 1,
+    start_sec: p.start_sec,
+    end_sec: p.end_sec,
+    duration_sec: Number((p.end_sec - p.start_sec).toFixed(2)),
+    text:
+      customLines[idx] ||
+      `[${item.category} · Phrase ${idx + 1}] ${item.title} (${p.start_sec.toFixed(1)}s–${p.end_sec.toFixed(1)}s)`,
+  }));
+
+  const vttLines = ["WEBVTT", ""];
+  const srtLines = [];
+  for (const c of cues) {
+    vttLines.push(`${fmtVttTime(c.start_sec)} --> ${fmtVttTime(c.end_sec)}`, c.text, "");
+    srtLines.push(
+      String(c.index),
+      `${fmtVttTime(c.start_sec).replace(".", ",")} --> ${fmtVttTime(c.end_sec).replace(".", ",")}`,
+      c.text,
+      ""
+    );
+  }
+
+  const vttFile = `yt_${item.video_id}_phrases.vtt`;
+  const srtFile = `yt_${item.video_id}_phrases.srt`;
+  fs.writeFileSync(path.join(mediaDir, vttFile), vttLines.join("\n"), "utf8");
+  fs.writeFileSync(path.join(mediaDir, srtFile), srtLines.join("\n"), "utf8");
+
+  const totalSpeech = Number(cues.reduce((a, c) => a + c.duration_sec, 0).toFixed(2));
+  const updated = {
+    ...item,
+    vtt_url: `/api/media-files/${vttFile}`,
+    srt_url: `/api/media-files/${srtFile}`,
+    phrase_count: cues.length,
+    total_speech_sec: totalSpeech,
+  };
+  writeKvList(
+    db,
+    KV_IMPORTS,
+    list.map((x) => (x.id === item.id ? updated : x))
+  );
+
+  return {
+    video_id: item.video_id,
+    phrase_count: cues.length,
+    silence_breaks: silences.length,
+    total_speech_sec: totalSpeech,
+    vtt_url: updated.vtt_url,
+    srt_url: updated.srt_url,
+    phrases: cues.slice(0, 12),
+    item: updated,
+  };
+}
+
+export async function publishCreatorPremiereCore(
+  db,
+  mediaDir,
+  id,
+  {
+    target_languages = ["es", "fr", "ja"],
+    client_name = "Eyeoverthink® Global Audience",
+    script_text = "",
+    offline_only = false,
+  } = {}
+) {
+  const tStart = Date.now();
+  let sourceVideoUrl = "";
+  let cleanTitle = "";
+  let twinId = "";
+
+  if (id === "latest-nle") {
+    const benches = readKvList(db, KV_BENCHMARKS);
+    const b = benches[0];
+    if (!b?.stages?.nle_sizzle?.video_url) {
+      const err = new Error("Run the 4-Studio Real Benchmark first before publishing the NLE Sizzle Reel");
+      err.status = 400;
+      throw err;
+    }
+    sourceVideoUrl = b.stages.nle_sizzle.video_url;
+    cleanTitle = "Eyeoverthink® Real-Footage Global Premiere";
+    const imports = readKvList(db, KV_IMPORTS);
+    twinId = imports.find((x) => x.twin_id)?.twin_id || "";
+  } else {
+    const { item } = findImportedItem(db, mediaDir, id);
+    sourceVideoUrl = item.video_url;
+    cleanTitle = `${item.title} — Global Premiere`;
+    twinId = item.twin_id || "";
+  }
+
+  const langs = (Array.isArray(target_languages) && target_languages.length ? target_languages : ["es", "fr", "ja"]).slice(0, 4);
+  const cleanScript =
+    String(script_text || "").trim() ||
+    `Welcome to Eyeoverthink by Vaughn Scott. Real live coding, real vocals, and real apparel — mastered, translated, and cryptographically verified 100% locally with FRAYMUS.`;
+
+  // 1. Multi-language Auto-Dubbing (ES / FR / JA + WebVTT)
+  const { run: dubRun } = await dubVideoMultiLanguageCore(db, mediaDir, {
+    title: cleanTitle,
+    source_video_url: sourceVideoUrl,
+    source_script: cleanScript,
+    target_languages: langs,
+    burn_subtitles: true,
+    include_music_bed: false,
+    include_neural_twin_pip: false,
+    avatar_twin_id: twinId,
+    offline_only: Boolean(offline_only),
+  });
+
+  // 2. 3x High-CTR Thumbnails + 5 Scored Viral Titles using real creator video & promoted twin
+  const { pack: ctrPack } = await generateCtrAbPackCore(db, mediaDir, {
+    topic: cleanTitle,
+    channel_name: `${EYEOVERTHINK_CHANNEL.brand} (${EYEOVERTHINK_CHANNEL.handle})`,
+    source_video_url: sourceVideoUrl,
+    avatar_twin_id: twinId,
+    offline_only: Boolean(offline_only),
+  });
+
+  // 3. Publish Multilingual Premiere Screening Room (/premiere/:slug) & Verify Offline (SHA-256 + Ed25519)
+  const { portal } = publishPremierePortalCore(db, mediaDir, {
+    dub_run_id: dubRun.id,
+    client_name: String(client_name || "Eyeoverthink® Global Audience").trim(),
+    notes: `Published directly from real @eyeoverthink4709 footage via FRAYMUS v7.2.0 · Top CTR Title: ${ctrPack.titles?.[0]?.title || cleanTitle}`,
+    create_engagement: true,
+  });
+
+  const verification = verifyPremierePortalCore(db, mediaDir, portal.slug);
+  const filesVerified = (verification.checked_files || []).filter((f) => f.sha256_match).length;
+  const filesTotal = verification.checked_count || (portal.files || []).length;
+
+  const launch = {
+    id: `cprem_${crypto.randomBytes(4).toString("hex")}`,
+    title: cleanTitle,
+    source_id: id,
+    source_video_url: sourceVideoUrl,
+    premiere_slug: portal.slug,
+    premiere_url: portal.premiere_url,
+    release_zip_url: portal.zip_url,
+    dub_languages: (dubRun.releases || []).map((r) => ({
+      code: r.code,
+      label: r.label,
+      flag: r.flag,
+      lufs: r.measured_lufs,
+      video_url: r.video_url,
+      vtt_url: r.vtt_url,
+    })),
+    top_thumbnail_url: ctrPack.variants?.[0]?.image_url || "",
+    top_predicted_ctr: ctrPack.variants?.[0]?.predicted_ctr || 0,
+    top_viral_title: ctrPack.titles?.[0]?.title || cleanTitle,
+    verified: Boolean(verification.ok),
+    files_verified: filesVerified,
+    files_total: filesTotal,
+    avatar_twin_id: twinId,
+    elapsed_ms: Date.now() - tStart,
+    created_at: new Date().toISOString(),
+  };
+
+  const prev = readKvList(db, KV_PREMIERES);
+  writeKvList(db, KV_PREMIERES, [launch, ...prev]);
+  return { launch, launches: [launch, ...prev] };
+}
+
 export function getCreatorVaultContext(db, mediaDir) {
   const ytdlp = probeYtDlp();
   const imports = readKvList(db, KV_IMPORTS).filter((x) =>
     x.video_url ? fs.existsSync(path.join(mediaDir, path.basename(x.video_url))) : false
   );
   const benchmarks = readKvList(db, KV_BENCHMARKS);
+  const premieres = readKvList(db, KV_PREMIERES);
   return {
     yt_dlp: ytdlp,
     channel: EYEOVERTHINK_CHANNEL,
     imports,
     benchmarks,
+    premieres,
   };
 }

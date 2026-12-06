@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v7.1.0`) — Complete HTTP, SSE & MCP API Reference
+# FRAYMUS Logic Agent (`v7.2.0`) — Complete HTTP, SSE & MCP API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,8 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "7.1.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "7.2.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `POST /api/media/creator-vault/:id/extract-frame` · `/promote-twin` · `/captions` · `/publish-premiere` | **v7.2** Exact-timestamp crop portrait extractor, real-footage Digital Twin promoter, `ffmpeg silencedetect` `.vtt/.srt` captioner & 1-click Multilingual `/premiere/:slug` global publisher |
 | `GET /api/media/creator-vault/context` · `POST .../ingest` · `/ingest-starter` · `/benchmark` · `DELETE .../creator-vault/:id` | **v7.1** Sovereign Creator Vault Importer (`yt-dlp` ingest + `<=12s` vocal/voice clips & hero frames) & 4-Studio Real-Content Benchmark |
 | `GET /.well-known/agent-card.json` · `/agent-manifest.json` | **v6.7 (Wave 1)** Open Agentic Web machine-readable agent discovery card & signed capability manifest |
 | `node server/sva-mcp.mjs` | **v6.7 (Wave 1)** Standalone 6-Tool Stdio MCP Server (`sva_screen_text`, `sva_voice_shield`, `sva_scan_cve`, `sva_epistemic_judge`, `sva_adversarial_lab`, `sva_agent_card`) |

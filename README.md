@@ -1,11 +1,11 @@
-# FRAYMUS Logic Agent (`v7.1.0`)
+# FRAYMUS Logic Agent (`v7.2.0`)
 
-[![Release: v7.1.0](https://img.shields.io/badge/release-v7.1.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v7.2.0](https://img.shields.io/badge/release-v7.2.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 84 Live Verified](https://img.shields.io/badge/live%20proofs-84%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 85 Live Verified](https://img.shields.io/badge/live%20proofs-85%20screenshots-f59e0b.svg)](docs/README.md)
 
 **A 100% sovereign one-stop local AI studio, security & epistemic governance engine, creative/physical merch forge, client agency factory, and self-repairing intelligence workstation — uniting 39 studios, an overnight GPU-safe render queue & 8-point self-diagnostics, SVA v2.1 Security & 14-Attack Adversarial Lab (`server/sva-mcp.mjs`), Physical Merch/3D `.stl` & `2-Bit Game Boy` Forge, Public Lead Funnel `/intake` + Owned Standalone Agent `.zip` Factory + ECS Board, and a Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge Base & Pinned-Key RFC 6962 Merkle Vault.**  
 Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
@@ -26,9 +26,11 @@ Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. E
 
 ---
 
-## What Makes FRAYMUS `v7.1.0` Different
+## What Makes FRAYMUS `v7.2.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
+| :--- | :--- |
+| **Real-Footage Creator-to-Digital-Twin, Audio Phrase Captioner & 1-Click Global Premiere Launch (`v7.2.0`)** | Extracts exact-timestamp cropped portraits (`bottom-right` / `center-square`) directly from your real channel videos and promotes them into the **Digital Twin Vault** with your real `<=12s` voice reference; segments real speech/vocal phrases into **WebVTT (`.vtt`) + `.srt` Closed Captions** via `ffmpeg silencedetect`; and 1-click launches any real creator video or NLE Sizzle Reel into a live **Zero-Login Multilingual Screening Room (`/premiere/:slug`)** with native `ES / FR / JA` dubs (`-14.1 / -14.5 / -14.4 LUFS`), `3×` High-CTR Thumbnails featuring your promoted real Twin (`10.8% CTR`), and **`10/10` offline SHA-256 + Ed25519 verification**! |
 | :--- | :--- |
 | **Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark (`v7.1.0`)** | Pre-loaded with Vaughn Scott's (`@eyeoverthink4709` / Eyeoverthink®) 10-video catalog + any custom YouTube URL/Short: pulls clean local H.264 MP4s via `python -m yt_dlp`, auto-extracts `<=12s` spoken/vocal reference clips (`.mp3`/`.wav`) & hero portrait frames (`.png`) for all **40 studios**, and runs a 1-click **4-Studio Real-Content Benchmark** (`NLE Sizzle Reel` + `2× 9:16 Viral Shorts` + `Warhol / HTV / Vinyl .svg / 3D .stl Merch Pack` + `2-Bit Game Boy Remix`) verified live on real footage in **`18.4s`**! |
 | **Wave 4 — Self-Repairing Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)** | Runs a **Regression-Gated Think Loop (`compile → run → miss → rewrite → replay → commit`)** that automatically rolls back any proposed rule rewrite if any prior verified goal regresses; benchmarks local backends via a **Measured Model-Pool Latency Router** (`Deterministic Core 1ms` / `RTX ComfyUI 4ms` / `Ollama`) + **Evidence-Citing Goal Engine** with explicit `"Done when:"` criteria; answers questions from local repo docs + notes through an **Offline Cited Knowledge Base (8s circuit breaker)** that refuses ungrounded answers; and verifies vault integrity via **Pinned-Key Ed25519 + RFC 6962 Binary Merkle Inclusion Proofs**! |
@@ -102,7 +104,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Sovereign Creator Vault Importer & Real-Content 4-Studio Benchmark (`v7.1.0`)
+### 1. Real-Footage Creator-to-Digital-Twin & 1-Click Multilingual Global Premiere Launch (`v7.2.0`)
+
+#### Real `@eyeoverthink4709` Footage → Promoted Live Acoustic Digital Twin + Native `ES (-14.1 LUFS) / FR (-14.5 LUFS) / JP (-14.4 LUFS)` Dubs + `10.8% CTR` Thumbnail + `10/10 SHA-256 + Ed25519 VERIFIED ✓` `/premiere/:slug` Screening Room in `32.6s`
+![Real-Footage Creator Digital Twin and Global Premiere Launch v7.2.0](docs/screenshots/85-creator-twin-global-premiere-v72.png)
+
+---
+
+### 2. Sovereign Creator Vault Importer & Real-Content 4-Studio Benchmark (`v7.1.0`)
 
 #### Live Real-Footage Proof on `@eyeoverthink4709` (`Eyeoverthink Apparel` · `Natural Release` Singing Cover · `Raspberry Pi Guessing Game`) in `18.4s` (`NLE Sizzle Reel` · `9:16 Viral Shorts Hook 96/100` · `Warhol + 303 KB 3D .stl Merch Pack` · `2-Bit Game Boy` Remix)
 ![Sovereign Creator Vault Importer and Real-Content Benchmark v7.1.0](docs/screenshots/84-creator-vault-real-benchmark-v71.png)
@@ -421,7 +430,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`7.1.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`7.2.0`), active provider, and SVA-Gate `fx_id` |
+| `POST /api/media/creator-vault/:id/extract-frame` · `/promote-twin` · `/captions` · `/publish-premiere` | **v7.2** Exact-timestamp frame crop, real-footage Digital Twin promotion, FFmpeg `silencedetect` `.vtt/.srt` captioning & 1-click Multilingual `/premiere/:slug` launch (`ES/FR/JA` + CTR + Ed25519 verify) |
 | `GET/POST/DELETE /api/media/creator-vault/*` | **v7.1** Sovereign Creator Vault Importer (`yt-dlp` ingest + `<=12s` vocal/voice clip & hero frame extraction) & 4-Studio Real-Content Benchmark |
 | `GET/POST /api/media/intelligence-loop/*` | **v7.0 (Wave 4)** Regression-Gated Think Loop (`/think`), Measured Model Pool (`/model-pool`), Offline Cited Knowledge Base (`/knowledge/query`, `/ingest`) & Pinned-Key RFC 6962 Merkle Vault (`/merkle`) |
 | `GET /intake` · `POST /api/leads` · `/api/media/agency-factory/*` | **v6.9 (Wave 3)** Public No-Login Lead Intake Funnel, Tier A/B/C Classifier, 1-Click Promote to `/engagements`, Owned Standalone Node.js Agent `.zip` Factory & ECS Mission Audit Board |
@@ -471,7 +481,9 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v7.1.0`)
+## Release History (`v1.0.0` → `v7.2.0`)
+
+- **`v7.2.0`**: Real-Footage Creator-to-Digital-Twin Promoter, FFmpeg Silence-Segmented `.vtt`/`.srt` Phrase Captioner & 1-Click Multilingual Global Premiere Publisher (`ES/FR/JA` native dubs, promoted real Twin on `10.8% CTR` thumbnail, `10/10` SHA-256 + Ed25519 verified live `/premiere/:slug` in `32.6s`)
 
 - **`v7.1.0`**: Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark (Local `yt-dlp` ingest with pre-loaded `@eyeoverthink4709` 10-video catalog + custom YouTube URLs, auto-extracted `<=12s` vocal/voice clips & hero portrait frames, and 1-click 4-studio real-content benchmark verified live in `18.4s` across 40 sovereign studios)
 

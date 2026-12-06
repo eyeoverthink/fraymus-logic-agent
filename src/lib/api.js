@@ -451,6 +451,14 @@ export const api = {
   ingestCreatorStarterPack: (payload) =>
     request("/api/media/creator-vault/ingest-starter", { method: "POST", body: payload || {} }),
   runCreatorBenchmark: (payload) => request("/api/media/creator-vault/benchmark", { method: "POST", body: payload || {} }),
+  extractCreatorFrame: (id, payload) =>
+    request(`/api/media/creator-vault/${encodeURIComponent(id)}/extract-frame`, { method: "POST", body: payload || {} }),
+  promoteCreatorToTwin: (id, payload) =>
+    request(`/api/media/creator-vault/${encodeURIComponent(id)}/promote-twin`, { method: "POST", body: payload || {} }),
+  extractCreatorCaptions: (id, payload) =>
+    request(`/api/media/creator-vault/${encodeURIComponent(id)}/captions`, { method: "POST", body: payload || {} }),
+  publishCreatorPremiere: (id, payload) =>
+    request(`/api/media/creator-vault/${encodeURIComponent(id)}/publish-premiere`, { method: "POST", body: payload || {} }),
   deleteCreatorImport: (id) =>
     request(`/api/media/creator-vault/${encodeURIComponent(id)}`, { method: "DELETE" }),
 

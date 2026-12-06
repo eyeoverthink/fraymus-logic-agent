@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "7.1.0");
+    assert.equal(health.data.version, "7.2.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "7.1.0");
+    assert.equal(exp.data.version, "7.2.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -2034,6 +2034,34 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     assert.ok(cvBench.data.benchmark.stages.viral_shorts.top_clip_url.startsWith("/api/media-files/vclip_"));
     assert.ok(cvBench.data.benchmark.stages.physical_merch.stl_url.endsWith(".stl"));
     assert.ok(cvBench.data.benchmark.stages.retro_2bit.video_url.endsWith("_2bit-gameboy.mp4"));
+
+    // 7.11. v7.2.0: Creator-to-Digital-Twin Promotion, Audio Phrase Captioning (.vtt/.srt) & Global Premiere Launch
+    const firstId = cvStarter.data.imported[0].id;
+    const cvTwin = await apiJson(srv.baseUrl, `/api/media/creator-vault/${firstId}/promote-twin`, {
+      method: "POST",
+      body: { crop_mode: "center-square", timestamp_sec: 2 },
+    });
+    assert.equal(cvTwin.status, 201);
+    assert.ok(cvTwin.data.twin.id);
+    assert.ok(cvTwin.data.twin.image_url.includes("_crop_"));
+
+    const cvCap = await apiJson(srv.baseUrl, `/api/media/creator-vault/${firstId}/captions`, {
+      method: "POST",
+      body: { transcript_text: "Eyeoverthink live local build\nZero cloud lock in" },
+    });
+    assert.equal(cvCap.status, 201);
+    assert.ok(cvCap.data.phrase_count >= 1);
+    assert.ok(cvCap.data.vtt_url.endsWith(".vtt"));
+    assert.ok(cvCap.data.srt_url.endsWith(".srt"));
+
+    const cvPrem = await apiJson(srv.baseUrl, `/api/media/creator-vault/${firstId}/publish-premiere`, {
+      method: "POST",
+      body: { target_languages: ["es", "fr"], offline_only: true },
+    });
+    assert.equal(cvPrem.status, 201);
+    assert.equal(cvPrem.data.launch.verified, true);
+    assert.ok(cvPrem.data.launch.premiere_url.startsWith("/premiere/"));
+    assert.equal(cvPrem.data.launch.dub_languages.length, 2);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

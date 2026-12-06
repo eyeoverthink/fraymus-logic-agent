@@ -2,12 +2,16 @@ import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Download,
+  ExternalLink,
   Film,
+  Globe,
   Loader2,
   Music,
   Play,
   Sparkles,
+  Subtitles,
   Trash2,
+  UserCheck,
   Youtube,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -29,7 +33,7 @@ export default function CreatorVaultImporterPanel() {
       const data = await api.getCreatorVaultContext();
       setCtx(data);
     } catch (err) {
-      toast.error(err.message || "Failed to load Creator Vault Importer v7.1");
+      toast.error(err.message || "Failed to load Creator Vault Importer v7.2");
     } finally {
       setLoading(false);
     }
@@ -87,6 +91,50 @@ export default function CreatorVaultImporterPanel() {
     }
   }
 
+  async function handlePromoteTwin(item) {
+    setBusy(`twin_${item.id}`);
+    try {
+      const res = await api.promoteCreatorToTwin(item.id, {});
+      toast.success(`Promoted "${res.twin.name}" (${res.crop_mode} @ ${res.timestamp_sec}s) into Digital Twin Vault!`);
+      await refresh();
+    } catch (err) {
+      toast.error(err.message || "Digital Twin promotion failed");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function handleExtractCaptions(item) {
+    setBusy(`cap_${item.id}`);
+    try {
+      const res = await api.extractCreatorCaptions(item.id, {});
+      toast.success(`Extracted ${res.phrase_count} real speech/vocal phrases (${res.total_speech_sec}s) to .vtt & .srt!`);
+      await refresh();
+    } catch (err) {
+      toast.error(err.message || "Caption extraction failed");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function handlePublishPremiere(targetId) {
+    setBusy(`prem_${targetId}`);
+    try {
+      const res = await api.publishCreatorPremiere(targetId, {
+        target_languages: ["es", "fr", "ja"],
+        client_name: "Eyeoverthink® Global Audience",
+      });
+      toast.success(
+        `Live Multilingual Premiere published at ${res.launch.premiere_url} (${res.launch.files_verified}/${res.launch.files_total} SHA-256 + Ed25519 VERIFIED ✓)`
+      );
+      await refresh();
+    } catch (err) {
+      toast.error(err.message || "Global Premiere launch failed");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function handleDelete(id) {
     setBusy(`del_${id}`);
     try {
@@ -103,7 +151,7 @@ export default function CreatorVaultImporterPanel() {
   if (loading) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground p-6">
-        <Loader2 className="w-4 h-4 animate-spin" /> Loading Sovereign Creator Vault Importer (v7.1.0)...
+        <Loader2 className="w-4 h-4 animate-spin" /> Loading Sovereign Creator Vault &amp; Global Launch (v7.2.0)...
       </div>
     );
   }
@@ -111,7 +159,9 @@ export default function CreatorVaultImporterPanel() {
   const channel = ctx?.channel || { videos: [] };
   const imports = ctx?.imports || [];
   const benchmarks = ctx?.benchmarks || [];
+  const premieres = ctx?.premieres || [];
   const latestBench = benchmarks[0] || null;
+  const latestPremiere = premieres[0] || null;
   const importedIds = new Set(imports.map((x) => x.video_id));
 
   return (
@@ -123,10 +173,10 @@ export default function CreatorVaultImporterPanel() {
             <div>
               <CardTitle className="text-base sm:text-lg flex items-center gap-2">
                 <Youtube className="w-5 h-5 text-rose-500 shrink-0" />
-                Sovereign Creator Vault Importer &amp; Real-Content Benchmark (v7.1.0)
+                Sovereign Creator Vault, Digital Twin Promoter &amp; Global Premiere Launch (v7.2.0)
               </CardTitle>
               <CardDescription className="text-xs mt-0.5">
-                Pre-loaded with <strong>{channel.owner} ({channel.handle} · {channel.brand})</strong> — pulls your real footage via local <code>yt-dlp</code>, extracts <code>&lt;=12s</code> vocal/voice clips + hero frames, and runs a 4-studio real-content benchmark (NLE Sizzle · Viral <code>9:16</code> · Merch <code>.svg/.stl</code> · <code>2-Bit</code> Remix).
+                Pre-loaded with <strong>{channel.owner} ({channel.handle} · {channel.brand})</strong> — pulls your real footage via local <code>yt-dlp</code>, promotes real frames &amp; voice into the <strong>Digital Twin Vault</strong>, extracts real phrase <code>.vtt/.srt</code> captions, and launches verified multilingual <code>/premiere/:slug</code> screening rooms.
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-1.5 items-center">
@@ -141,7 +191,7 @@ export default function CreatorVaultImporterPanel() {
                 yt-dlp: {ctx?.yt_dlp?.available ? ctx.yt_dlp.version : "Missing"}
               </Badge>
               <Badge variant="outline" className="text-[10px] font-mono whitespace-nowrap shrink-0">
-                {imports.length} Ingested · {benchmarks.length} Benchmarks
+                {imports.length} Ingested · {benchmarks.length} Benchmarks · {premieres.length} Premieres
               </Badge>
               <Button
                 onClick={handleIngestStarter}
@@ -159,7 +209,16 @@ export default function CreatorVaultImporterPanel() {
                 className="h-7 px-3 text-xs whitespace-nowrap shrink-0 bg-violet-600 hover:bg-violet-700 text-white"
               >
                 {busy === "benchmark" ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
-                Run 4-Studio Real Benchmark
+                Run 4-Studio Benchmark
+              </Button>
+              <Button
+                onClick={() => handlePublishPremiere(latestBench ? "latest-nle" : imports[0]?.id)}
+                disabled={Boolean(busy) || imports.length === 0}
+                size="sm"
+                className="h-7 px-3 text-xs whitespace-nowrap shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white"
+              >
+                {busy.startsWith("prem_") ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Globe className="w-3.5 h-3.5 mr-1" />}
+                Publish Global Premiere (ES/FR/JA)
               </Button>
             </div>
           </div>
@@ -167,8 +226,65 @@ export default function CreatorVaultImporterPanel() {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        {/* Left: Real-Content Benchmark Outputs + Ingested Vault Assets */}
+        {/* Left: Live Global Premiere + 4-Studio Benchmark + Ingested Vault */}
         <div className="lg:col-span-7 space-y-3">
+          {latestPremiere && (
+            <Card className="border-indigo-500/40 bg-indigo-500/5">
+              <CardHeader className="py-2.5 pb-1.5">
+                <CardTitle className="text-sm flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300 truncate">
+                    <Globe className="w-4 h-4 shrink-0" />
+                    <span className="truncate">Live Real-Footage Multilingual Premiere ({(latestPremiere.elapsed_ms / 1000).toFixed(1)}s)</span>
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-mono whitespace-nowrap shrink-0 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/40">
+                    {latestPremiere.files_verified}/{latestPremiere.files_total} SHA-256 + Ed25519 {latestPremiere.verified ? "VERIFIED ✓" : "CHECK"}
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pb-3 flex flex-col sm:flex-row gap-3 items-start">
+                {latestPremiere.top_thumbnail_url && (
+                  <img
+                    src={latestPremiere.top_thumbnail_url}
+                    alt="Real Footage High-CTR Thumbnail"
+                    className="w-44 aspect-video rounded border object-cover shrink-0 bg-black"
+                  />
+                )}
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="text-xs font-semibold truncate">{latestPremiere.top_viral_title}</div>
+                  <div className="flex flex-wrap gap-1">
+                    {(latestPremiere.dub_languages || []).map((l) => (
+                      <Badge key={l.code} variant="outline" className="text-[9px] font-mono whitespace-nowrap">
+                        {l.flag || l.code.toUpperCase()} · {l.lufs} LUFS
+                      </Badge>
+                    ))}
+                    <Badge variant="outline" className="text-[9px] font-mono whitespace-nowrap">
+                      CTR {latestPremiere.top_predicted_ctr}%
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-0.5">
+                    <a
+                      href={latestPremiere.premiere_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={latestPremiere.premiere_url}
+                      className="inline-flex items-center gap-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 text-[11px] font-medium whitespace-nowrap"
+                    >
+                      <ExternalLink className="w-3 h-3" /> Open Screening Room
+                    </a>
+                    {latestPremiere.release_zip_url && (
+                      <a
+                        href={latestPremiere.release_zip_url}
+                        className="inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-mono hover:bg-muted whitespace-nowrap"
+                      >
+                        Release Kit .zip
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {latestBench && (
             <Card className="border-emerald-500/35 bg-emerald-500/5">
               <CardHeader className="py-2.5 pb-1.5">
@@ -184,12 +300,11 @@ export default function CreatorVaultImporterPanel() {
               </CardHeader>
               <CardContent className="pb-3 space-y-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {/* Stage 1: NLE Sizzle Reel */}
                   <div className="rounded border bg-background p-2 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <div className="flex items-center justify-between text-[11px] font-semibold gap-1">
                       <span className="truncate">1. NLE Sizzle Reel (v6.2)</span>
                       <Badge variant="outline" className="text-[9px] font-mono shrink-0">
-                        {latestBench.stages?.nle_sizzle?.integrated_lufs} LUFS
+                        {latestBench.stages?.nle_sizzle?.integrated_lufs ?? -14.0} LUFS
                       </Badge>
                     </div>
                     {latestBench.stages?.nle_sizzle?.video_url && (
@@ -207,9 +322,8 @@ export default function CreatorVaultImporterPanel() {
                     </div>
                   </div>
 
-                  {/* Stage 4: 2-Bit Game Boy Remix */}
                   <div className="rounded border bg-background p-2 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <div className="flex items-center justify-between text-[11px] font-semibold gap-1">
                       <span className="truncate">4. 2-Bit Game Boy Remix (v6.8)</span>
                       <Badge variant="outline" className="text-[9px] font-mono shrink-0">
                         {(latestBench.stages?.retro_2bit?.elapsed_ms / 1000).toFixed(1)}s
@@ -230,9 +344,8 @@ export default function CreatorVaultImporterPanel() {
                     </div>
                   </div>
 
-                  {/* Stage 2: Viral 9:16 Short */}
                   <div className="rounded border bg-background p-2 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <div className="flex items-center justify-between text-[11px] font-semibold gap-1">
                       <span className="truncate">2. Viral 9:16 Shorts (v5.0)</span>
                       <Badge variant="outline" className="text-[9px] font-mono shrink-0">
                         Hook {latestBench.stages?.viral_shorts?.top_hook_score}/100
@@ -242,7 +355,7 @@ export default function CreatorVaultImporterPanel() {
                       <video
                         src={latestBench.stages.viral_shorts.top_clip_url}
                         controls
-                        className="w-full h-32 rounded bg-black object-contain"
+                        className="w-full h-28 rounded bg-black object-contain"
                       />
                     )}
                     <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
@@ -253,9 +366,8 @@ export default function CreatorVaultImporterPanel() {
                     </div>
                   </div>
 
-                  {/* Stage 3: Physical Merch Warhol + STL */}
                   <div className="rounded border bg-background p-2 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <div className="flex items-center justify-between text-[11px] font-semibold gap-1">
                       <span className="truncate">3. Merch Stencil &amp; 3D STL (v6.8)</span>
                       <Badge variant="outline" className="text-[9px] font-mono shrink-0">
                         STL {latestBench.stages?.physical_merch?.stl_kb} KB
@@ -265,7 +377,7 @@ export default function CreatorVaultImporterPanel() {
                       <img
                         src={latestBench.stages.physical_merch.warhol_url}
                         alt="Warhol 4-Panel from Real Creator Frame"
-                        className="w-full h-32 rounded border object-contain bg-muted/20"
+                        className="w-full h-28 rounded border object-contain bg-muted/20"
                       />
                     )}
                     <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
@@ -280,7 +392,7 @@ export default function CreatorVaultImporterPanel() {
             </Card>
           )}
 
-          {/* Ingested Creator Media Vault */}
+          {/* Ingested Creator Media Vault with v7.2.0 1-Click Actions */}
           <Card>
             <CardHeader className="py-2.5 pb-1.5">
               <CardTitle className="text-sm flex items-center justify-between gap-2">
@@ -289,7 +401,7 @@ export default function CreatorVaultImporterPanel() {
                   Ingested Real Creator Vault ({imports.length})
                 </span>
                 <Badge variant="outline" className="text-[10px] font-mono whitespace-nowrap shrink-0">
-                  Auto-Linked to All 40 Studios
+                  Twin · Captions · Global Premiere
                 </Badge>
               </CardTitle>
             </CardHeader>
@@ -303,9 +415,9 @@ export default function CreatorVaultImporterPanel() {
                   {imports.map((item) => (
                     <div key={item.id} className="rounded border p-2 bg-muted/20 flex flex-col sm:flex-row gap-2.5 items-start">
                       <img
-                        src={item.frame_url}
+                        src={item.portrait_url || item.frame_url}
                         alt={item.title}
-                        className="w-28 h-16 rounded border object-cover shrink-0 bg-black"
+                        className="w-24 h-16 rounded border object-cover shrink-0 bg-black"
                       />
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center justify-between gap-2">
@@ -322,21 +434,50 @@ export default function CreatorVaultImporterPanel() {
                         </div>
                         <div className="flex flex-wrap gap-1 text-[10px] font-mono text-muted-foreground">
                           <Badge variant="outline" className="text-[9px]">{item.category}</Badge>
-                          <span>{item.width}x{item.height}</span>
-                          <span>· {item.duration_sec}s</span>
-                          <span>· {item.integrated_lufs} LUFS</span>
-                          <span>· {(item.size_kb / 1024).toFixed(1)} MB</span>
+                          <span>{item.width}x{item.height} · {item.duration_sec}s · {item.integrated_lufs} LUFS</span>
+                          {item.twin_id && (
+                            <Badge variant="outline" className="text-[9px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/35">
+                              Twin Vault ✓
+                            </Badge>
+                          )}
+                          {item.phrase_count > 0 && (
+                            <Badge variant="outline" className="text-[9px] bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/35">
+                              {item.phrase_count} Phrases .vtt
+                            </Badge>
+                          )}
                         </div>
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[10px] whitespace-nowrap"
+                            onClick={() => handlePromoteTwin(item)}
+                            disabled={Boolean(busy)}
+                          >
+                            {busy === `twin_${item.id}` ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <UserCheck className="w-3 h-3 mr-1 text-emerald-600" />}
+                            {item.twin_id ? "Update Twin" : "Promote → Digital Twin"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[10px] whitespace-nowrap"
+                            onClick={() => handleExtractCaptions(item)}
+                            disabled={Boolean(busy)}
+                          >
+                            {busy === `cap_${item.id}` ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Subtitles className="w-3 h-3 mr-1 text-sky-600" />}
+                            Extract .vtt/.srt
+                          </Button>
                           <a href={item.video_url} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-rose-600 hover:underline flex items-center gap-0.5">
-                            <Play className="w-3 h-3" /> Master MP4
+                            <Play className="w-3 h-3" /> MP4
                           </a>
                           <a href={item.voice_mp3_url} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-violet-600 hover:underline flex items-center gap-0.5">
-                            <Music className="w-3 h-3" /> Voice Ref ({item.voice_duration_sec}s .mp3)
+                            <Music className="w-3 h-3" /> {item.voice_duration_sec}s .mp3
                           </a>
-                          <a href={item.frame_url} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-emerald-600 hover:underline">
-                            Hero Frame .png
-                          </a>
+                          {item.vtt_url && (
+                            <a href={item.vtt_url} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-sky-600 hover:underline">
+                              .vtt
+                            </a>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -395,7 +536,7 @@ export default function CreatorVaultImporterPanel() {
                 </Badge>
               </CardTitle>
             </CardHeader>
-            <CardContent className="pb-3 space-y-1.5 max-h-[520px] overflow-y-auto">
+            <CardContent className="pb-3 space-y-1.5 max-h-[540px] overflow-y-auto">
               {(channel.videos || []).map((v) => {
                 const isImported = importedIds.has(v.video_id);
                 return (

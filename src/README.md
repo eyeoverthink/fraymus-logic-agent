@@ -34,7 +34,7 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Component | Studio Tab |
 | :--- | :--- |
-| `CreatorVaultImporterPanel.jsx` | **Creator Vault & Real Test (`v7.1`)** — Pre-loaded `@eyeoverthink4709` 10-video catalog + custom YouTube URL importer (`yt-dlp`), `<=12s` vocal/voice & hero frame viewer, and 1-click 4-Studio Real-Content Benchmark Deck |
+| `CreatorVaultImporterPanel.jsx` | **Creator Vault & Global Launch (`v7.2`)** — Pre-loaded `@eyeoverthink4709` 10-video catalog + custom YouTube URL importer (`yt-dlp`), 1-click **Promote → Digital Twin**, `.vtt`/`.srt` phrase extractor, 4-Studio Real-Content Benchmark & Live Multilingual `/premiere/:slug` Launch Deck |
 | `IntelligenceLoopPanel.jsx` | **Think Loop, Model Pool & RAG (`v7.0` — Wave 4)** — Regression-Gated Think & Self-Repair Loop, Measured Model-Pool Latency Router, Evidence-Citing Goal Engine, Offline Cited Knowledge Base (8s circuit breaker) & Pinned-Key RFC 6962 Merkle Vault |
 | `AgencyFactoryHubPanel.jsx` | **Agency Factory, Leads & ECS (`v6.9` — Wave 3)** — Client Discovery Copilot, Public `/intake` Funnel & Tier A/B/C Lead Promoter, Owned Standalone Node.js Agent `.zip` Factory & Deterministic ECS Mission Audit Board |
 | `CreativeForgeExpansionPanel.jsx` | **Creative Forge, Merch & 2-Bit (`v6.8` — Wave 2)** — Pro Layer Thumbnail Forge (`EXAMPLE - REPLACE` guardrail), Physical Merch & Stencil Studio (Vinyl `.svg`, Mirrored HTV, 4-Panel Warhol, 3D Relief `.stl`) & `2-Bit Game Boy` / Motion Comic Video Recipes |

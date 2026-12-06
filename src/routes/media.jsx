@@ -422,7 +422,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v7.1
+              FORGE Pro Studio · v7.2
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -495,7 +495,7 @@ export default function MediaForgePage() {
 
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           {[
-            { value: "creator-vault", label: "Creator Vault & Real Test (v7.1)", icon: <Film className="w-3.5 h-3.5 text-rose-500" />, bold: true },
+            { value: "creator-vault", label: "Creator Vault & Global Launch (v7.2)", icon: <Film className="w-3.5 h-3.5 text-rose-500" />, bold: true },
             { value: "intelligence-loop", label: "Think Loop, Model Pool & RAG (v7.0)", icon: <Cpu className="w-3.5 h-3.5 text-violet-500" />, bold: true },
             { value: "agency-factory", label: "Discovery, Agent Factory & ECS (v6.9)", icon: <Rocket className="w-3.5 h-3.5 text-sky-500" />, bold: true },
             { value: "creative-forge", label: "Thumb Forge, Merch & 2-Bit (v6.8)", icon: <Wand2 className="w-3.5 h-3.5 text-pink-500" />, bold: true },
