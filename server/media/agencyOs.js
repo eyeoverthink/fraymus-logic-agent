@@ -531,7 +531,7 @@ export function exportTimelineOtioCore({
     OTIO_SCHEMA: "Timeline.1",
     name: cleanTitle,
     metadata: {
-      fraymus_version: "9.6.0",
+      fraymus_version: "9.6.1",
       otio_spec: "0.16",
       fps: rate,
     },

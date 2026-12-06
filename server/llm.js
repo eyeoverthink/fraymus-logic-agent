@@ -712,7 +712,8 @@ export async function invokeToolLoopLLM({
       }
 
       try {
-        const out = await executeTool(toolName, c.arguments || {});
+        const unsealedArgs = restoreSealedValue(c.arguments || {}, sharedMembraneSession);
+        const out = await executeTool(toolName, unsealedArgs);
         toolTrace.push({
           round,
           call_id: callId,

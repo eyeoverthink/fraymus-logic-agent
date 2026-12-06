@@ -110,7 +110,7 @@ export function createAppServer({
 
       sendJson(res, 200, {
         service: "FRAYMUS Logic Agent API",
-        version: "9.6.0",
+        version: "9.6.1",
         hint: "Run `npm run dev` for development or `npm run build && npm start` for production.",
       });
     } catch (err) {

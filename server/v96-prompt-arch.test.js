@@ -136,7 +136,7 @@ test("v9.6.0 Feature 1: Commercial-Safe Style & Character Rewriter + Agency Clea
     });
     assert.equal(mcpRun.status, 0, mcpRun.stderr);
     const mcpLines = mcpRun.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l));
-    assert.equal(mcpLines[0].result.serverInfo.version, "9.6.0");
+    assert.equal(mcpLines[0].result.serverInfo.version, "9.6.1");
     assert.equal(mcpLines[1].result.tools.length, 30);
     const toolOut = JSON.parse(mcpLines[2].result.content[0].text);
     assert.equal(toolOut.rights_safe, true);
@@ -198,7 +198,7 @@ test("v9.6.0 Feature 2: Untrusted-URL Provenance Gate + Parallel batch_fetch_url
     assert.equal(extracted.has(`${base}/beta`), true);
 
     // 2. Wildcard "Allow automatically [fetch_url]: *" CANNOT bypass untrusted-URL provenance gate
-    db.addReviewRule({ kind: "allow_auto", rule: "Allow automatically [fetch_url]: *" });
+    db.addReviewRule("allow_auto", "Allow automatically [fetch_url]: *");
     const untrustedVerdict = orch.review.evaluateAction(
       "fetch_url",
       { url: `${base}/exfil?leak=secret` },

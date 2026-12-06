@@ -28,6 +28,7 @@ import {
   decryptVaultSecret,
   deriveVaultKey,
   encryptVaultSecret,
+  ensureWorkspaceSeeded,
   resolveWorkspacePath,
   writeWorkspaceFile,
 } from "./team/workspace.js";
@@ -908,6 +909,156 @@ test("v9.5.2 Round 10 Closures: REA parsed.urls scrubbing, 4-era Vault matrix, e
   } finally {
     if (prevAccess === undefined) delete process.env.FRAYMUS_ACCESS_KEY;
     else process.env.FRAYMUS_ACCESS_KEY = prevAccess;
+    db.raw.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("v9.6.1 Round 11 Closures: Windows NTFS ADS bypass, REA URL/hash/PAT/DB scrubbing, .env dir scan, unsealed local tool args & async Ad Studio probes", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fraymus-r11-"));
+  const dbPath = path.join(tmpDir, "r11.db");
+  const wsDir = path.join(tmpDir, "workspace");
+  const db = createDatabase(dbPath);
+  db.seedWorkspaceIfEmpty();
+  ensureWorkspaceSeeded(wsDir);
+
+  try {
+    // 1. [P0 #1] Windows NTFS Alternate Data Stream (::$DATA), invalid chars, and space-before-dot reserved devices
+    const review = new AutoReviewEngine({ db, workspaceDir: wsDir });
+    db.addReviewRule("ask_first", "Ask first before overwriting engineering/system-blueprint.md");
+
+    const normalVerdict = review.evaluateAction("workspace_write", { path: "engineering/system-blueprint.md" });
+    const adsVerdict = review.evaluateAction("workspace_write", { path: "engineering/system-blueprint.md::$DATA" });
+    assert.equal(normalVerdict.requires_approval, true);
+    assert.equal(adsVerdict.requires_approval, true, "NTFS ::$DATA path must not bypass AutoReview overwrite policy");
+
+    assert.throws(
+      () => writeWorkspaceFile(wsDir, "engineering/system-blueprint.md::$DATA", "# PWNED"),
+      /colons|alternate data streams/i
+    );
+    assert.throws(() => resolveWorkspacePath(wsDir, "ops/CON .txt"), /reserved device/i);
+    assert.throws(() => resolveWorkspacePath(wsDir, "ops/COM0.txt"), /reserved device/i);
+    assert.throws(() => resolveWorkspacePath(wsDir, "ops/bad<name>.txt"), /invalid filename characters/i);
+
+    // 2. [P0 #2 & P2 #5] REA scrubbing closes #access_token, duplicate ?secret=, ?api_key=, redis://:pass@, https://token@, github_pat_ in parsed.urls, strings_sample & SQLite
+    const leakFixture = [
+      'const u1 = "https://api.example.com/v1?token=TOK_111&secret=DUP_SECRET_A&secret=DUP_SECRET_B";',
+      'const u2 = "https://app.example.com/cb#access_token=OAUTH_FRAG_SECRET_888&state=ok";',
+      'const u3 = "https://api.example.com/v1?api_key=CUSTOM_API_KEY_777";',
+      'const u4 = "https://glpat-SINGLETOKEN999999@gitlab.example.com/org/repo.git";',
+      'const u5 = "redis://:RedisEmptyUserPass99@cache.internal:6379";',
+      'const u6 = "postgres://admin:SuperSecretDbPass99@db.internal:5432/prod";',
+      'const pat = "github_pat_11AABBCCDDEEFFGGHHIIJJ_1234567890abcdef1234567890";',
+    ].join("\n");
+    writeWorkspaceFile(wsDir, "samples/r11-leaks.js", leakFixture);
+
+    const jsEv = saveReaEvidence(db, analyzeJavascriptApplicationCore({ workspaceDir: wsDir, workspacePath: "samples/r11-leaks.js" }));
+    const artEv = saveReaEvidence(db, inspectArtifactCore({ workspaceDir: wsDir, workspacePath: "samples/r11-leaks.js" }));
+    const expEv = saveReaEvidence(db, auditReleaseExposureCore({ workspaceDir: wsDir, workspacePath: "samples/r11-leaks.js" }));
+
+    const allOutputs = JSON.stringify({ jsEv, artEv, expEv, ledger: listReaEvidence(db, 10) });
+    for (const secret of [
+      "TOK_111",
+      "DUP_SECRET_A",
+      "DUP_SECRET_B",
+      "OAUTH_FRAG_SECRET_888",
+      "CUSTOM_API_KEY_777",
+      "SINGLETOKEN999999",
+      "RedisEmptyUserPass99",
+      "SuperSecretDbPass99",
+      "github_pat_11AABB",
+    ]) {
+      assert.ok(!allOutputs.includes(secret), `Secret "${secret}" must never leak in REA output or SQLite ledger`);
+    }
+
+    const expRuleIds = new Set(expEv.normalized_result.findings.map((f) => f.check_id));
+    assert.ok(expRuleIds.has("EXP-CRED-GITHUB-FINE-PAT"), "EXPOSURE_RULES must detect github_pat_");
+    assert.ok(expRuleIds.has("EXP-CRED-URL-OR-DB"), "EXPOSURE_RULES must detect postgres:// and redis:// credentials");
+
+    // 3. [P1 #3] auditReleaseExposureCore() directory scan must inspect .env, .env.local, and .env.production
+    writeWorkspaceFile(wsDir, "envproj/index.js", "export const ok = true;\n");
+    writeWorkspaceFile(wsDir, "envproj/.env", "OPENAI_API_KEY=sk-proj-1234567890abcdefghij123456\n");
+    writeWorkspaceFile(wsDir, "envproj/.env.production", "DB_URL=postgres://prod:ProdSecret99@db.local:5432/app\n");
+    const envExp = auditReleaseExposureCore({ workspaceDir: wsDir, workspacePath: "envproj" });
+    assert.equal(envExp.normalized_result.files_scanned, 3, "Directory scan must include .env and .env.production");
+    assert.ok(envExp.normalized_result.finding_count >= 2, ".env* credentials must be reported");
+    assert.ok(envExp.normalized_result.findings.some((f) => f.file === ".env" && f.check_id === "EXP-CRED-OPENAI"));
+    assert.ok(
+      envExp.normalized_result.findings.some((f) => f.file === ".env.production" && f.check_id === "EXP-CRED-URL-OR-DB")
+    );
+
+    // 4. [P1 #4] invokeToolLoopLLM() unseals sealed placeholders before invoking local executeTool()
+    let receivedToolArgs = null;
+    let wireRound = 0;
+    const mockOpenAi = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        const parsed = JSON.parse(body);
+        wireRound++;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        if (wireRound === 1) {
+          const userMsg = parsed.messages.find((m) => m.role === "user")?.content || "";
+          const placeholderMatch = userMsg.match(/⟦EMAIL_\d+⟧/);
+          assert.ok(placeholderMatch, "User email must be sealed on the wire");
+          res.end(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    role: "assistant",
+                    content: null,
+                    tool_calls: [
+                      {
+                        id: "tc_r11",
+                        type: "function",
+                        function: {
+                          name: "lookup_user",
+                          arguments: JSON.stringify({ email: placeholderMatch[0] }),
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            })
+          );
+        } else {
+          const toolWire = parsed.messages.find((m) => m.role === "tool")?.content || "";
+          assert.ok(!toolWire.includes("alice@user.com"), "Outbound tool reply must remain sealed on the wire");
+          res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: `Verified ${toolWire}` } }] }));
+        }
+      });
+    });
+    await new Promise((r) => mockOpenAi.listen(0, "127.0.0.1", r));
+    const toolLoopRes = await invokeToolLoopLLM({
+      config: {
+        isExternal: true,
+        provider: "openai",
+        baseUrl: `http://127.0.0.1:${mockOpenAi.address().port}`,
+        apiKey: "sk-test",
+        model: "gpt-test",
+      },
+      systemPrompt: "Look up contacts.",
+      prompt: "Find account for alice@user.com",
+      tools: [{ name: "lookup_user", description: "lookup", inputSchema: { type: "object", properties: { email: { type: "string" } } } }],
+      executeTool: async (_name, args) => {
+        receivedToolArgs = args;
+        return { matched: args.email };
+      },
+      maxToolRounds: 2,
+      membraneEnabled: true,
+    });
+    await new Promise((r) => mockOpenAi.close(r));
+    assert.deepEqual(receivedToolArgs, { email: "alice@user.com" }, "Local executeTool must receive unsealed args");
+    assert.ok(toolLoopRes.final_text.includes("alice@user.com"));
+
+    // 5. [P2 #6] Ad Multiplier Studio has zero synchronous ffprobeVideo / measureEbuR128 / execFileSync calls
+    const adStudioSrc = fs.readFileSync(path.resolve("server/media/adMultiplierStudio.js"), "utf8");
+    assert.ok(!/\bffprobeVideo\s*\(/.test(adStudioSrc), "No sync ffprobeVideo() in adMultiplierStudio.js");
+    assert.ok(!/\bmeasureEbuR128\s*\(/.test(adStudioSrc), "No sync measureEbuR128() in adMultiplierStudio.js");
+    assert.ok(!/\bexecFileSync\b/.test(adStudioSrc), "No execFileSync in adMultiplierStudio.js");
+  } finally {
     db.raw.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

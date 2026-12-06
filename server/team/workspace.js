@@ -29,7 +29,17 @@ function normalizeRelWorkspacePath(rawPath) {
   if (segments.some((seg) => seg === ".." || seg === ".")) {
     throw new Error("Path traversal segments are prohibited in /workspace.");
   }
-  const WIN_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i;
+  const WIN_INVALID_CHAR_RE = /[<>:"|?*]/;
+  const hasControlChar = (seg) => {
+    for (let i = 0; i < seg.length; i += 1) {
+      if (seg.charCodeAt(i) < 0x20) return true;
+    }
+    return false;
+  };
+  const WIN_RESERVED_RE = /^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]|CONIN\$|CONOUT\$)(?:\s*\.|$)/i;
+  if (segments.some((seg) => WIN_INVALID_CHAR_RE.test(seg) || hasControlChar(seg))) {
+    throw new Error("Invalid filename characters (including colons and NTFS alternate data streams) are prohibited in /workspace.");
+  }
   if (segments.some((seg) => /[. ]$/.test(seg) || WIN_RESERVED_RE.test(seg))) {
     throw new Error("Trailing dots, trailing spaces, and reserved device names are prohibited in /workspace.");
   }

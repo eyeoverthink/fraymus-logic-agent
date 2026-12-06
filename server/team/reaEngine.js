@@ -488,17 +488,24 @@ function parseAsarHeader(buf) {
   }
 }
 
+const SENSITIVE_URL_PARAM_RE = /(?:key|token|secret|auth|pass|pwd|sig|signature|jwt|session|cred|bearer|code|private)/i;
+
 const STRING_SCRUB_PATTERNS = [
-  { id: "OPENAI", regex: /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/g },
+  { id: "OPENAI", regex: /\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}\b/g },
   { id: "AWS", regex: /\bAKIA[0-9A-Z]{16}\b/g },
   { id: "GITHUB", regex: /\bgh[pousr]_[A-Za-z0-9]{24,}\b/g },
+  { id: "GITHUB_FINE_PAT", regex: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g },
+  { id: "GITLAB_PAT", regex: /\bglpat-[A-Za-z0-9_-]{12,}\b/g },
+  { id: "STRIPE", regex: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g },
+  { id: "SLACK", regex: /\bxox[baprs]-[A-Za-z0-9-]{12,}\b/g },
+  { id: "GOOGLE_API", regex: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   { id: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/g },
   { id: "BEARER", regex: /\bBearer\s+[A-Za-z0-9._-]{16,}\b/gi },
   { id: "JWT", regex: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
-  { id: "URL_CRED", regex: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/gi },
+  { id: "URL_CRED", regex: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s@]+@/gi },
 ];
 
-function scrubExtractedString(str) {
+function scrubRawSecretPatterns(str) {
   let out = String(str || "");
   let redacted = false;
   for (const pat of STRING_SCRUB_PATTERNS) {
@@ -508,6 +515,79 @@ function scrubExtractedString(str) {
     });
   }
   return { value: out, redacted };
+}
+
+function sanitizeExtractedUrl(rawUrl) {
+  let candidate = String(rawUrl || "").slice(0, 260);
+  let redacted = false;
+  try {
+    const u = new URL(candidate);
+    if (u.username || u.password) {
+      u.username = "";
+      u.password = "";
+      redacted = true;
+    }
+    if (u.search) {
+      const uniqueKeys = [...new Set(u.searchParams.keys())];
+      for (const k of uniqueKeys) {
+        const vals = u.searchParams.getAll(k);
+        const shouldRedact =
+          SENSITIVE_URL_PARAM_RE.test(k) || vals.some((v) => scrubRawSecretPatterns(v).redacted);
+        if (shouldRedact) {
+          u.searchParams.set(k, "[REDACTED]");
+          redacted = true;
+        }
+      }
+    }
+    if (u.hash && u.hash.length > 1) {
+      let nextHash = u.hash.replace(
+        /([#?&])([A-Za-z0-9_.-]+)=([^&#\s]+)/g,
+        (full, sep, key, val) => {
+          if (SENSITIVE_URL_PARAM_RE.test(key) || scrubRawSecretPatterns(val).redacted) {
+            redacted = true;
+            return `${sep}${key}=[REDACTED]`;
+          }
+          return full;
+        }
+      );
+      const hashScrub = scrubRawSecretPatterns(nextHash);
+      if (hashScrub.redacted) {
+        nextHash = hashScrub.value;
+        redacted = true;
+      }
+      u.hash = nextHash;
+    }
+    candidate = u.toString();
+  } catch {
+    // Non-URL literal; fall through to regex secret scrub
+  }
+  const scrubbed = scrubRawSecretPatterns(candidate);
+  return { value: scrubbed.value, redacted: redacted || scrubbed.redacted };
+}
+
+function scrubExtractedString(str) {
+  let out = String(str || "");
+  let redacted = false;
+
+  // 1. Scrub embedded URLs (credentials, query params, and OAuth/SPA hash fragments)
+  out = out.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'`<>)]{4,260}/gi, (match) => {
+    const res = sanitizeExtractedUrl(match);
+    if (res.redacted) redacted = true;
+    return res.value;
+  });
+
+  // 2. Scrub standalone or truncated sensitive query/fragment assignments (?api_key=..., #access_token=...)
+  out = out.replace(/([?&#])([A-Za-z0-9_.-]+)=([^&#\s"'`<>]+)/g, (full, sep, key, val) => {
+    if (SENSITIVE_URL_PARAM_RE.test(key) && val !== "[REDACTED]" && val !== "%5BREDACTED%5D") {
+      redacted = true;
+      return `${sep}${key}=[REDACTED]`;
+    }
+    return full;
+  });
+
+  // 3. Scrub token/key/URL credential patterns
+  const patRes = scrubRawSecretPatterns(out);
+  return { value: patRes.value, redacted: redacted || patRes.redacted };
 }
 
 function extractPrintableStrings(buf, minLen = 6, maxCount = MAX_STRINGS) {
@@ -755,33 +835,6 @@ export function inspectArtifactCore({
 // =========================================================================
 // 6. JavaScript / Electron Application & Release Exposure Analyzer
 // =========================================================================
-function sanitizeExtractedUrl(rawUrl) {
-  let candidate = String(rawUrl || "").slice(0, 220);
-  let redacted = false;
-  try {
-    const u = new URL(candidate);
-    if (u.username || u.password) {
-      u.username = "";
-      u.password = "";
-      redacted = true;
-    }
-    if (u.search) {
-      for (const [k, v] of u.searchParams.entries()) {
-        const scrubbedVal = scrubExtractedString(v);
-        if (scrubbedVal.redacted || /(?:key|token|secret|auth|password|sig|jwt)/i.test(k)) {
-          u.searchParams.set(k, "[REDACTED]");
-          redacted = true;
-        }
-      }
-    }
-    candidate = u.toString();
-  } catch {
-    // Non-URL literal; fall through to regex secret scrub
-  }
-  const scrubbed = scrubExtractedString(candidate);
-  return { value: scrubbed.value, redacted: redacted || scrubbed.redacted };
-}
-
 function analyzeJsSourceText(source, relPath) {
   const imports = new Set();
   const ipcChannels = new Set();
@@ -813,7 +866,7 @@ function analyzeJsSourceText(source, relPath) {
     urls.add(sanitized.value);
     try {
       const parsedOrigin = new URL(sanitized.value).origin;
-      const scrubbedOrigin = scrubExtractedString(parsedOrigin);
+      const scrubbedOrigin = scrubRawSecretPatterns(parsedOrigin);
       if (scrubbedOrigin.redacted) redactedTokens++;
       apiOrigins.add(scrubbedOrigin.value);
     } catch {
@@ -855,8 +908,14 @@ function collectFilesRecursive(dirPath, baseDir, { extensions = null } = {}) {
         walk(full);
         if (truncated) return;
       } else if (ent.isFile()) {
-        const ext = path.extname(ent.name).toLowerCase();
-        if (!extensions || extensions.has(ext)) {
+        const lowerName = ent.name.toLowerCase();
+        const ext = path.extname(lowerName);
+        const matchesExt =
+          !extensions ||
+          extensions.has(ext) ||
+          extensions.has(lowerName) ||
+          (extensions.has(".env") && (lowerName === ".env" || lowerName.startsWith(".env.")));
+        if (matchesExt) {
           if (files.length >= MAX_JS_FILES) {
             truncated = true;
             return;
@@ -1011,6 +1070,42 @@ const EXPOSURE_RULES = [
     severity: "high",
     regex: /\bgh[pousr]_[A-Za-z0-9]{24,}\b/,
     remediation: "Revoke and remove embedded GitHub personal/app token from shipped files.",
+  },
+  {
+    id: "EXP-CRED-GITHUB-FINE-PAT",
+    severity: "high",
+    regex: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/,
+    remediation: "Revoke and remove embedded fine-grained GitHub PAT from shipped files.",
+  },
+  {
+    id: "EXP-CRED-GITLAB-PAT",
+    severity: "high",
+    regex: /\bglpat-[A-Za-z0-9_-]{12,}\b/,
+    remediation: "Revoke and remove embedded GitLab personal access token from shipped files.",
+  },
+  {
+    id: "EXP-CRED-STRIPE",
+    severity: "high",
+    regex: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/,
+    remediation: "Rotate and remove embedded Stripe API secret/restricted key from shipped artifacts.",
+  },
+  {
+    id: "EXP-CRED-SLACK",
+    severity: "high",
+    regex: /\bxox[baprs]-[A-Za-z0-9-]{12,}\b/,
+    remediation: "Revoke and remove embedded Slack token from shipped artifacts.",
+  },
+  {
+    id: "EXP-CRED-GOOGLE-API",
+    severity: "high",
+    regex: /\bAIza[0-9A-Za-z_-]{35}\b/,
+    remediation: "Restrict or rotate embedded Google API key and avoid shipping secrets in client files.",
+  },
+  {
+    id: "EXP-CRED-URL-OR-DB",
+    severity: "high",
+    regex: /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqp|amqps|https?|ftp):\/\/[^/\s@]+@/i,
+    remediation: "Remove embedded database/service URL credentials and inject via encrypted server-side secrets.",
   },
   {
     id: "EXP-CRED-PRIVATE-KEY",

@@ -8,11 +8,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { runFfmpegAsync } from "./asyncFfmpeg.js";
+import { ffprobeVideoAsync, measureEbuR128Async, runFfmpegAsync } from "./asyncFfmpeg.js";
 import { generateComfyImage, probeComfyUI } from "./comfyClient.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
-import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { synthesizeNeuralVoiceover } from "./voiceover.js";
 
 export const LOOKBOOK_STYLE_PRESETS = [
@@ -469,7 +468,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
     const candidate = path.join(mediaDir, path.basename(String(opts.source_video_url)));
     if (fs.existsSync(candidate)) {
       sourceVideoPath = candidate;
-      const p = ffprobeVideo(candidate);
+      const p = await ffprobeVideoAsync(candidate);
       const d = Number(p?.format?.duration);
       if (Number.isFinite(d) && d >= 2.0 && d <= 30.0) {
         exactDurSec = Number(d.toFixed(3));
@@ -509,10 +508,10 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
     try { fs.unlinkSync(rawVoPath); } catch { /* ignore */ }
   }
 
-  const masterAudioProbe = ffprobeVideo(masterAudioPath);
+  const masterAudioProbe = await ffprobeVideoAsync(masterAudioPath);
   const exactDurationMs = Math.round((Number(masterAudioProbe?.format?.duration) || exactDurSec) * 1000);
   const trimDurStr = (exactDurationMs / 1000).toFixed(3);
-  const lufsInfo = measureEbuR128(masterAudioPath);
+  const lufsInfo = await measureEbuR128Async(masterAudioPath);
 
   // 3. For each SKU Variant: Render @Image2 Label Close-Up + Silent Trimmed Variant (-an) -> Re-Mux with Master Audio (0ms drift!)
   const skuOutputs = [];
@@ -640,7 +639,7 @@ export async function produceAdMultiplierPackCore(db, mediaDir, opts = {}) {
     );
     try { fs.unlinkSync(silentVarPath); } catch { /* ignore */ }
 
-    const varProbe = ffprobeVideo(finalVarPath);
+    const varProbe = await ffprobeVideoAsync(finalVarPath);
     const varDurMs = Math.round((Number(varProbe?.format?.duration) || exactDurSec) * 1000);
     skuOutputs.push({
       ...sku,

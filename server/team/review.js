@@ -34,6 +34,10 @@ function normalizeRelWorkspacePath(raw) {
     .replace(/^\.\/+/, "")
     .replace(/\/+/g, "/")
     .replace(/\/+$/, "")
+    .split("/")
+    .map((seg) => seg.replace(/:[^/]*$/, "").trim())
+    .filter(Boolean)
+    .join("/")
     .toLowerCase();
 }
 
