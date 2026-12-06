@@ -4,12 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { getOrCreateAgencyKeypair } from "../sva.js";
 
-function normalizeRelWorkspacePath(rawPath) {
+export function normalizeRelWorkspacePath(rawPath) {
   const raw = String(rawPath || "");
   if (raw.includes("\0")) {
     throw new Error("Invalid NUL byte in workspace path.");
   }
-  const normalizedSlashes = raw.trim().replace(/\\/g, "/");
+  const normalizedSlashes = raw.trim().replace(/\\/g, "/").replace(/\/+/g, "/");
   if (
     /^[a-zA-Z]:/.test(normalizedSlashes) ||
     normalizedSlashes.startsWith("//") ||
@@ -19,7 +19,8 @@ function normalizeRelWorkspacePath(rawPath) {
   }
   const cleaned = normalizedSlashes
     .replace(/^\/workspace\/+/, "")
-    .replace(/^\.\/+/, "");
+    .replace(/^(?:\.\/)+/, "")
+    .replace(/\/+/g, "/");
   if (!cleaned || cleaned === ".") {
     throw new Error("A valid relative file path inside /workspace is required.");
   }
@@ -38,14 +39,18 @@ export function resolveWorkspacePath(rootDir, relPath) {
     throw new Error("Access outside /workspace is prohibited.");
   }
 
-  // Ensure existing parent directories do not symlink outside workspace root
-  const parentDir = path.dirname(target);
-  if (fs.existsSync(parentDir)) {
-    const realParent = fs.realpathSync(parentDir);
-    const parentRel = path.relative(resolvedRoot, realParent);
-    if (parentRel.startsWith("..") || path.isAbsolute(parentRel)) {
-      throw new Error("Symlink escape outside /workspace is prohibited.");
-    }
+  // [P0 #1] Walk up to nearest existing ancestor so nested paths under an existing symlink/junction
+  // (e.g. "link_out/new_sub/pwned.txt" before new_sub exists) are still resolved via realpathSync!
+  let cursor = path.dirname(target);
+  while (!fs.existsSync(cursor)) {
+    const next = path.dirname(cursor);
+    if (next === cursor) break;
+    cursor = next;
+  }
+  const realAncestor = fs.realpathSync(cursor);
+  const ancestorRel = path.relative(resolvedRoot, realAncestor);
+  if (ancestorRel.startsWith("..") || path.isAbsolute(ancestorRel)) {
+    throw new Error("Symlink escape outside /workspace is prohibited.");
   }
   if (fs.existsSync(target)) {
     const realTarget = fs.realpathSync(target);
@@ -156,13 +161,20 @@ export function deleteWorkspaceFile(rootDir, relPath) {
 }
 
 // ---------------------------------------------------------------------------
-// AES-256-GCM Encrypted Vault Helpers
+// AES-256-GCM Encrypted Vault Helpers ([P1 #4]: Decoupled Root KEK + Per-Row Salt + AAD)
 // ---------------------------------------------------------------------------
 
-export function deriveVaultKey(db) {
+function canonicalVaultKeyName(rawKeyName) {
+  return String(rawKeyName || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+}
+
+export function deriveVaultKey(db, saltHex = "") {
   const kp = getOrCreateAgencyKeypair(db);
-  const material = `${process.env.FRAYMUS_ACCESS_KEY || ""}|${kp.seedHex || kp.fxId}|fraymus-vault-v1`;
-  return crypto.scryptSync(material, "fraymus-sovereign-vault-salt", 32);
+  // Decoupled from FRAYMUS_ACCESS_KEY so rotating HTTP bearer auth never bricks sealed secrets
+  const master = String(process.env.FRAYMUS_VAULT_MASTER_KEY || "").trim() || kp.seedHex || kp.fxId;
+  const material = `${master}|fraymus-vault-v2`;
+  const salt = saltHex ? Buffer.from(String(saltHex), "hex") : "fraymus-sovereign-vault-salt";
+  return crypto.scryptSync(material, salt, 32);
 }
 
 export function maskSecretHint(rawValue) {
@@ -171,30 +183,40 @@ export function maskSecretHint(rawValue) {
   return `••••••••${s.slice(-4)}`;
 }
 
-export function encryptVaultSecret(db, rawValue) {
-  const key = deriveVaultKey(db);
+export function encryptVaultSecret(db, rawValue, keyName = "") {
+  const cleanKey = canonicalVaultKeyName(keyName);
+  const saltHex = crypto.randomBytes(16).toString("hex");
+  const key = deriveVaultKey(db, saltHex);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  if (cleanKey) {
+    cipher.setAAD(Buffer.from(cleanKey, "utf8"));
+  }
   const enc = Buffer.concat([cipher.update(String(rawValue || ""), "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return {
     encrypted_value: enc.toString("base64"),
     iv_hex: iv.toString("hex"),
     tag_hex: tag.toString("hex"),
+    salt_hex: saltHex,
     masked_hint: maskSecretHint(rawValue),
   };
 }
 
-export function decryptVaultSecret(db, rec) {
+export function decryptVaultSecret(db, rec, expectedKeyName = "") {
   if (!rec || !rec.encrypted_value || !rec.iv_hex || !rec.tag_hex) {
     throw new Error("Corrupted or missing encrypted Vault record.");
   }
-  const key = deriveVaultKey(db);
+  const cleanKey = canonicalVaultKeyName(expectedKeyName || rec.key_name || "");
+  const key = deriveVaultKey(db, rec.salt_hex || "");
   const decipher = crypto.createDecipheriv(
     "aes-256-gcm",
     key,
     Buffer.from(rec.iv_hex, "hex")
   );
+  if (cleanKey && rec.salt_hex) {
+    decipher.setAAD(Buffer.from(cleanKey, "utf8"));
+  }
   decipher.setAuthTag(Buffer.from(rec.tag_hex, "hex"));
   const dec = Buffer.concat([
     decipher.update(Buffer.from(rec.encrypted_value, "base64")),

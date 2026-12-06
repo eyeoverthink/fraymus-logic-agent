@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { createDatabase } from "./db.js";
 import { loadEnv } from "./env.js";
-import { recoverStuckRenderJobs, safeSecretEqual, shutdownActiveFfmpegChildren } from "./media/index.js";
+import { recoverStuckRenderJobs, shutdownActiveFfmpegChildren } from "./media/index.js";
 import { handleCoreRoutes } from "./routes/core.js";
 import { handleMediaRoutes } from "./routes/media.js";
 import { handleMcpRoutes } from "./routes/mcp.js";
@@ -29,6 +29,8 @@ export function createAppServer({
   teamMockTurnHandler = null,
   peerWaitTimeoutMs,
   routineExpiryMs,
+  interactiveExpiryMs,
+  headlessDenyApprovals = false,
   allowLoopbackDispatch = false,
 } = {}) {
   const resolvedDistDir = path.resolve(distDir);
@@ -40,6 +42,8 @@ export function createAppServer({
     workspaceDir: workspaceDir || path.join(path.dirname(path.resolve(dbPath)), "team-workspace"),
     peerWaitTimeoutMs,
     routineExpiryMs,
+    interactiveExpiryMs,
+    headlessDenyApprovals,
     allowLoopbackDispatch,
     mockTurnHandler: teamMockTurnHandler,
   });
@@ -74,11 +78,12 @@ export function createAppServer({
       // 4. API Auth Guard + Authenticated Domain Routers
       if (pathname.startsWith("/api/")) {
         const expectedKey = (process.env.FRAYMUS_ACCESS_KEY || "").trim();
-        const sseQueryAuthorized =
+        const sseTicketAuthorized =
+          Boolean(expectedKey) &&
+          method === "GET" &&
           pathname === "/api/team/events" &&
-          expectedKey &&
-          safeSecretEqual(urlObj.searchParams.get("key") || "", expectedKey);
-        if (!isAuthorized(req) && !sseQueryAuthorized) {
+          teamOrchestrator.consumeSseTicket(urlObj.searchParams.get("ticket") || "");
+        if (!isAuthorized(req) && !sseTicketAuthorized) {
           return sendJson(res, 401, { error: "Unauthorized: valid FRAYMUS_ACCESS_KEY required" });
         }
         if (await handleCoreRoutes(req, res, ctx)) return;
@@ -107,7 +112,7 @@ export function createAppServer({
 
       sendJson(res, 200, {
         service: "FRAYMUS Logic Agent API",
-        version: "9.4.0",
+        version: "9.4.1",
         hint: "Run `npm run dev` for development or `npm run build && npm start` for production.",
       });
     } catch (err) {

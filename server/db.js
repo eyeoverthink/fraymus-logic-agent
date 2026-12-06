@@ -381,9 +381,13 @@ export function createDatabase(dbPath) {
       encrypted_value TEXT NOT NULL,
       iv_hex TEXT NOT NULL,
       tag_hex TEXT NOT NULL,
+      salt_hex TEXT DEFAULT '',
       created_at INTEGER NOT NULL
     );
   `);
+
+  const vsCols = new Set(db.prepare("PRAGMA table_info(vault_secrets)").all().map((c) => c.name));
+  if (!vsCols.has("salt_hex")) db.exec("ALTER TABLE vault_secrets ADD COLUMN salt_hex TEXT DEFAULT '';");
 
   // Ensure normalized studio tables tolerate pre-existing column layouts safely
   const rqCols = new Set(db.prepare("PRAGMA table_info(render_queue_jobs)").all().map((c) => c.name));
@@ -1873,19 +1877,20 @@ export function createDatabase(dbPath) {
       return db.prepare("SELECT * FROM vault_secrets WHERE key_name = ?").get(cleanKey) || null;
     },
 
-    upsertVaultSecret({ id, label, key_name, masked_hint, encrypted_value, iv_hex, tag_hex, created_at }) {
+    upsertVaultSecret({ id, label, key_name, masked_hint, encrypted_value, iv_hex, tag_hex, salt_hex = "", created_at }) {
       const cleanKey = String(key_name || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
       const finalId = id || newId("vt");
       const ts = Number(created_at || Date.now());
       db.prepare(
-        `INSERT INTO vault_secrets (id, label, key_name, masked_hint, encrypted_value, iv_hex, tag_hex, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO vault_secrets (id, label, key_name, masked_hint, encrypted_value, iv_hex, tag_hex, salt_hex, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(key_name) DO UPDATE SET
            label = excluded.label,
            masked_hint = excluded.masked_hint,
            encrypted_value = excluded.encrypted_value,
            iv_hex = excluded.iv_hex,
-           tag_hex = excluded.tag_hex`
+           tag_hex = excluded.tag_hex,
+           salt_hex = excluded.salt_hex`
       ).run(
         finalId,
         String(label || cleanKey).trim(),
@@ -1894,6 +1899,7 @@ export function createDatabase(dbPath) {
         String(encrypted_value || ""),
         String(iv_hex || ""),
         String(tag_hex || ""),
+        String(salt_hex || ""),
         ts
       );
       const row = db
@@ -2204,7 +2210,7 @@ export function createDatabase(dbPath) {
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "9.4.0",
+        version: "9.4.1",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),

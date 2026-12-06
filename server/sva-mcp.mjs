@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.4.0 — Zero-Dependency MCP Server (26 TDQS A-Grade Verification, Agency, Craft, Cache & Team OS Tools)
+// FRAYMUS v9.4.1 — Zero-Dependency MCP Server (26 TDQS A-Grade Verification, Agency, Craft, Cache & Team OS Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -885,7 +885,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.4.0",
+        version: "9.4.1",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -963,7 +963,9 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
       if (live) {
         return await live.sendAndAwaitReply(String(args.agent_key || ""), String(args.message || ""));
       }
-      const tempOrch = createTeamOrchestrator({ db });
+      const dbPath = process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db");
+      const workspaceDir = path.join(path.dirname(path.resolve(dbPath)), "team-workspace");
+      const tempOrch = createTeamOrchestrator({ db, workspaceDir, headlessDenyApprovals: true });
       try {
         return await tempOrch.sendAndAwaitReply(String(args.agent_key || ""), String(args.message || ""));
       } finally {
@@ -982,9 +984,15 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         }
         parseCron(args.cron);
         const slots = db.listAgentSlots();
-        const target =
-          (args.agent_id && (slots.find((s) => s.id === args.agent_id || s.slot_code === args.agent_id))) ||
-          slots[0];
+        let target = null;
+        if (args.agent_id) {
+          target = slots.find((s) => s.id === args.agent_id || s.slot_code === args.agent_id) || null;
+          if (!target) {
+            throw new Error(`Agent "${args.agent_id}" not found`);
+          }
+        } else {
+          target = slots[0] || null;
+        }
         if (!target) throw new Error("No agent slot available");
         const routine = db.addAgentRoutine({
           agent_id: target.id,
@@ -1086,7 +1094,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.4.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.4.1" },
         },
       };
     }

@@ -1,7 +1,7 @@
 // Auto-Review Policy Engine + Durable SQLite Approvals + Ed25519 Signed Decision Receipts
 import crypto from "node:crypto";
 import { getOrCreateAgencyKeypair } from "../sva.js";
-import { readWorkspaceFile } from "./workspace.js";
+import { normalizeRelWorkspacePath, readWorkspaceFile } from "./workspace.js";
 
 const BUILTIN_GATED_TOOLS = new Set(["workspace_delete", "external_dispatch"]);
 const READ_ONLY_TOOLS = new Set([
@@ -12,14 +12,34 @@ const READ_ONLY_TOOLS = new Set([
   "check_rights_clearance",
 ]);
 
-function normalizeRelWorkspacePath(raw) {
-  return String(raw || "")
-    .trim()
-    .replace(/\\/g, "/")
-    .replace(/^\/+/, "")
-    .replace(/^workspace\/+/, "")
-    .replace(/^\.\/+/, "")
-    .toLowerCase();
+function normalizePolicyPath(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  try {
+    return normalizeRelWorkspacePath(s).toLowerCase();
+  } catch {
+    return s
+      .replace(/\\/g, "/")
+      .replace(/\/+/g, "/")
+      .replace(/^\/+/, "")
+      .replace(/^workspace\/+/, "")
+      .replace(/^(?:\.\/)+/, "")
+      .toLowerCase();
+  }
+}
+
+const RULE_PATH_RE =
+  /(?:^|[\s`"'(])(?:\/workspace\/+|\/)?((?:[a-z0-9_.-]+\/)*(?:\.[a-z0-9._-]+|[a-z0-9_-]+(?:\.[a-z0-9_-]+)+))(?=[\s`"'),;:]|$)/gi;
+
+function extractRulePaths(ruleLower) {
+  const out = [];
+  let m;
+  RULE_PATH_RE.lastIndex = 0;
+  while ((m = RULE_PATH_RE.exec(ruleLower)) !== null) {
+    const clean = normalizePolicyPath(m[1]);
+    if (clean) out.push(clean);
+  }
+  return out;
 }
 
 export function signApprovalDecisionReceipt(db, card, decision) {
@@ -72,10 +92,18 @@ export function verifyApprovalDecisionReceipt(receipt) {
 }
 
 export class AutoReviewEngine {
-  constructor({ db, workspaceDir, routineExpiryMs = 30 * 60 * 1000 }) {
+  constructor({
+    db,
+    workspaceDir,
+    routineExpiryMs = 30 * 60 * 1000,
+    interactiveExpiryMs = 10 * 60 * 1000,
+    headlessDenyApprovals = false,
+  }) {
     this.db = db;
     this.workspaceDir = workspaceDir;
     this.routineExpiryMs = routineExpiryMs;
+    this.interactiveExpiryMs = interactiveExpiryMs;
+    this.headlessDenyApprovals = Boolean(headlessDenyApprovals);
     this.pending = new Map();
   }
 
@@ -89,7 +117,8 @@ export class AutoReviewEngine {
     const askRules = rules.filter((r) => r.kind === "ask_first");
     const allowRules = rules.filter((r) => r.kind === "allow_auto");
 
-    // 1. Explicit "Always allow" rules saved from prior cards, unless superseded by a newer ask_first rule
+    // 1. Explicit exact-action "Always allow" saved from prior confirmation, unless superseded
+    //    by a newer ask_first rule. Wildcard (*) allow_auto NEVER bypasses BUILTIN_GATED_TOOLS.
     const explicitAllow = this.findExplicitAlwaysAllow(allowRules, toolName, actionSummary);
     if (explicitAllow) {
       const newerAsk = askRules
@@ -120,9 +149,9 @@ export class AutoReviewEngine {
       return { requires_approval: false, risk_note: "" };
     }
 
-    // 3. Deterministic workspace overwrite check on existing files
+    // 3. Deterministic workspace overwrite check on existing files (canonical path collapse)
     if (toolName === "workspace_write") {
-      const targetPath = normalizeRelWorkspacePath(args.path);
+      const targetPath = normalizePolicyPath(args.path);
       let existing = false;
       if (targetPath) {
         try {
@@ -167,13 +196,16 @@ export class AutoReviewEngine {
   }
 
   findExplicitAlwaysAllow(allowRules, toolName, actionSummary) {
-    const exactStructured = `Allow automatically [${toolName}]: ${actionSummary}`.toLowerCase();
-    const exactLegacy = `Allow automatically: ${actionSummary}`.toLowerCase();
-    const toolWide = `Allow automatically [${toolName}]: *`.toLowerCase();
+    const cleanSummary = String(actionSummary || "").trim().toLowerCase();
+    const exactStructured = cleanSummary ? `allow automatically [${toolName}]: ${cleanSummary}`.toLowerCase() : "";
+    const exactLegacy = cleanSummary ? `allow automatically: ${cleanSummary}`.toLowerCase() : "";
+    const isBuiltinGated = BUILTIN_GATED_TOOLS.has(toolName);
+    const toolWide = isBuiltinGated ? "" : `allow automatically [${toolName}]: *`.toLowerCase();
 
     return allowRules.find((r) => {
       const rl = r.rule.trim().toLowerCase();
-      return rl === exactStructured || rl === exactLegacy || rl === toolWide;
+      if (rl.endsWith(": *") && isBuiltinGated) return false;
+      return (exactStructured && rl === exactStructured) || (exactLegacy && rl === exactLegacy) || (toolWide && rl === toolWide);
     });
   }
 
@@ -183,10 +215,8 @@ export class AutoReviewEngine {
       rl.includes("overwrit") || rl.includes("modif") || rl.includes("replace");
     if (!mentionsOverwriteOrModify) return false;
 
-    const rawPaths = rl.match(/[a-z0-9_/-]+\.[a-z0-9]+/g) || [];
-    for (const rawP of rawPaths) {
-      const cleanRulePath = normalizeRelWorkspacePath(rawP);
-      if (cleanRulePath && normalizedTargetPath === cleanRulePath) {
+    for (const cleanRulePath of extractRulePaths(rl)) {
+      if (normalizedTargetPath === cleanRulePath) {
         return true;
       }
     }
@@ -222,11 +252,9 @@ export class AutoReviewEngine {
       return rl.includes("memory") || rl.includes("memory.md");
     }
     if (toolName === "workspace_write") {
-      const targetPath = normalizeRelWorkspacePath(args.path);
-      const rawPaths = rl.match(/[a-z0-9_/-]+\.[a-z0-9]+/g) || [];
-      for (const rawP of rawPaths) {
-        const cleanRulePath = normalizeRelWorkspacePath(rawP);
-        if (cleanRulePath && targetPath === cleanRulePath) {
+      const targetPath = normalizePolicyPath(args.path);
+      for (const cleanRulePath of extractRulePaths(rl)) {
+        if (targetPath === cleanRulePath) {
           if (rl.includes("overwrit")) continue;
           return true;
         }
@@ -258,7 +286,8 @@ export class AutoReviewEngine {
     onCardExpired,
   }) {
     const now = Date.now();
-    const expiresAt = isRoutineRun ? now + this.routineExpiryMs : undefined;
+    const ttlMs = isRoutineRun ? this.routineExpiryMs : this.interactiveExpiryMs;
+    const expiresAt = ttlMs > 0 ? now + ttlMs : undefined;
     const card = {
       id: `ap_${crypto.randomBytes(5).toString("hex")}`,
       agent_id: agentId,
@@ -267,10 +296,16 @@ export class AutoReviewEngine {
       arguments_json: JSON.stringify(args, null, 2),
       risk_note: riskNote,
       matched_rule: matchedRule || undefined,
-      status: "pending",
+      status: this.headlessDenyApprovals ? "denied" : "pending",
       created_at: now,
       expires_at: expiresAt,
     };
+
+    if (this.headlessDenyApprovals) {
+      this.db.upsertAgentApproval(card);
+      if (onCardCreated) onCardCreated(card);
+      return Promise.resolve("deny");
+    }
 
     this.db.upsertAgentApproval(card);
 
@@ -285,7 +320,7 @@ export class AutoReviewEngine {
           this.db.upsertAgentApproval(item.card);
           if (onCardExpired) onCardExpired(item.card);
           resolve("deny");
-        }, this.routineExpiryMs);
+        }, ttlMs);
         if (typeof timer.unref === "function") timer.unref();
       }
 

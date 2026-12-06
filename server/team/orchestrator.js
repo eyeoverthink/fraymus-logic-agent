@@ -206,6 +206,8 @@ export function createTeamOrchestrator({
   workspaceDir,
   peerWaitTimeoutMs = 120_000,
   routineExpiryMs = 30 * 60 * 1000,
+  interactiveExpiryMs = 10 * 60 * 1000,
+  headlessDenyApprovals = false,
   allowLoopbackDispatch = false,
   mockTurnHandler = null,
 } = {}) {
@@ -214,11 +216,21 @@ export function createTeamOrchestrator({
     path.join(path.dirname(process.env.FRAYMUS_DB_PATH || path.join(process.cwd(), "data", "fraymus.db")), "team-workspace");
   ensureWorkspaceSeeded(resolvedWorkspace);
 
-  const review = new AutoReviewEngine({ db, workspaceDir: resolvedWorkspace, routineExpiryMs });
+  const MAX_SSE_CLIENTS = 64;
+  const MAX_MEMORY_CHARS = 16_000;
+  const SSE_TICKET_TTL_MS = 30_000;
+  const review = new AutoReviewEngine({
+    db,
+    workspaceDir: resolvedWorkspace,
+    routineExpiryMs,
+    interactiveExpiryMs,
+    headlessDenyApprovals,
+  });
   const queues = new Map();
   const peerWaiters = new Map();
   const activePeerEdges = new Set();
   const sseClients = new Set();
+  const sseTickets = new Map();
   const unreadAgents = new Set();
   const agentTurnWaiters = new Map();
   let cronTimer = null;
@@ -239,7 +251,15 @@ export function createTeamOrchestrator({
       db.setSetting("team_user_name", patch.userName.trim().slice(0, 60));
     }
     if (typeof patch.timeZone === "string" && patch.timeZone.trim()) {
-      db.setSetting("team_time_zone", patch.timeZone.trim().slice(0, 80));
+      const cleanTz = patch.timeZone.trim().slice(0, 80);
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: cleanTz });
+      } catch {
+        const err = new Error(`Invalid IANA timeZone: "${cleanTz}"`);
+        err.status = 400;
+        throw err;
+      }
+      db.setSetting("team_time_zone", cleanTz);
     }
     if (typeof patch.autoReviewEnabled === "boolean") {
       db.setSetting("team_auto_review_enabled", patch.autoReviewEnabled);
@@ -304,10 +324,48 @@ export function createTeamOrchestrator({
   };
 
   const addSseClient = (res) => {
+    if (sseClients.size >= MAX_SSE_CLIENTS) return false;
     sseClients.add(res);
     res.on("close", () => {
       sseClients.delete(res);
     });
+    return true;
+  };
+
+  const removeSseClient = (res) => {
+    sseClients.delete(res);
+  };
+
+  const pruneExpiredSseTickets = (now = Date.now()) => {
+    for (const [tk, exp] of sseTickets.entries()) {
+      if (exp <= now) sseTickets.delete(tk);
+    }
+  };
+
+  const issueSseTicket = () => {
+    const now = Date.now();
+    pruneExpiredSseTickets(now);
+    while (sseTickets.size >= 256) {
+      const oldest = sseTickets.keys().next().value;
+      if (!oldest) break;
+      sseTickets.delete(oldest);
+    }
+    const ticket = crypto.randomBytes(24).toString("hex");
+    sseTickets.set(ticket, now + SSE_TICKET_TTL_MS);
+    return { ticket, expires_in_ms: SSE_TICKET_TTL_MS };
+  };
+
+  const consumeSseTicket = (ticket) => {
+    const clean = String(ticket || "").trim();
+    if (!clean) return false;
+    pruneExpiredSseTickets();
+    const exp = sseTickets.get(clean);
+    if (!exp || exp <= Date.now()) {
+      sseTickets.delete(clean);
+      return false;
+    }
+    sseTickets.delete(clean);
+    return true;
   };
 
   const broadcast = (event) => {
@@ -409,6 +467,25 @@ export function createTeamOrchestrator({
       .join("\n");
   };
 
+  const hasActivePeerPath = (startId, goalId) => {
+    const visited = new Set();
+    const stack = [startId];
+    while (stack.length > 0) {
+      const curr = stack.pop();
+      if (curr === goalId) return true;
+      if (visited.has(curr)) continue;
+      visited.add(curr);
+      for (const edge of activePeerEdges) {
+        const sep = edge.indexOf("->");
+        if (sep === -1) continue;
+        const src = edge.slice(0, sep);
+        const dst = edge.slice(sep + 2);
+        if (src === curr && !visited.has(dst)) stack.push(dst);
+      }
+    }
+    return false;
+  };
+
   const askPeer = async (fromAgentId, targetKey, messageText) => {
     const from = db.getAgentSlot(fromAgentId);
     const target = resolveAgentSlot(targetKey);
@@ -420,9 +497,8 @@ export function createTeamOrchestrator({
       throw new Error("An agent cannot call ask_agent on itself.");
     }
 
-    const reverseEdge = `${target.id}->${from.id}`;
-    if (activePeerEdges.has(reverseEdge)) {
-      throw new Error(`Circular delegation prevented: ${target.name} is currently waiting on ${from.name}.`);
+    if (hasActivePeerPath(target.id, from.id)) {
+      throw new Error(`Circular delegation prevented: ${target.name} has an active chain reaching ${from.name}.`);
     }
 
     const edge = `${from.id}->${target.id}`;
@@ -495,6 +571,7 @@ export function createTeamOrchestrator({
     agentId,
     slot,
     isRoutineRun,
+    msgRole = "user",
     signal,
     stateRun,
     toolSteps,
@@ -502,6 +579,9 @@ export function createTeamOrchestrator({
     args = {},
   }) => {
     if (signal?.aborted || isShutDown) throw new Error("ABORTED");
+    if (toolName === "ask_agent" && msgRole === "peer") {
+      throw new Error("Nested P2P delegation from inside a peer turn is disabled.");
+    }
 
     const detail = String(
       args.path || args.url || args.target_agent || args.targetAgent || args.destination || args.name || args.target || ""
@@ -563,12 +643,14 @@ export function createTeamOrchestrator({
     try {
       let output = "";
       if (toolName === "update_memory") {
-        if (args.target === "user") {
-          db.writeTeamUserMemory(String(args.content || ""));
+        const memTarget = String(args.target || "agent").trim().toLowerCase();
+        const cappedContent = String(args.content || "").slice(0, MAX_MEMORY_CHARS);
+        if (memTarget === "user") {
+          db.writeTeamUserMemory(cappedContent);
           broadcast({ type: "memoryChanged", target: "user" });
           output = "Updated shared USER.md successfully.";
         } else {
-          db.writeTeamAgentMemory(agentId, String(args.content || ""));
+          db.writeTeamAgentMemory(agentId, cappedContent);
           broadcast({ type: "memoryChanged", target: "agent", agentId });
           output = `Updated ${slot.name}'s MEMORY.md successfully.`;
         }
@@ -608,13 +690,21 @@ export function createTeamOrchestrator({
           broadcast({ type: "routinesChanged", routines: getBootstrapState().routines });
           output = `Created routine "${created.name}" (${created.id}) [${created.cron}].`;
         } else if (act === "pause" || act === "resume") {
-          const updated = db.updateAgentRoutine(String(args.id || ""), { enabled: act === "resume" });
-          if (!updated) throw new Error(`Routine ${args.id} not found.`);
+          const existing = db.getAgentRoutine(String(args.id || ""));
+          if (!existing) throw new Error(`Routine ${args.id} not found.`);
+          if (existing.agent_id !== agentId) {
+            throw new Error("Forbidden: cannot modify another teammate's routine.");
+          }
+          const updated = db.updateAgentRoutine(existing.id, { enabled: act === "resume" });
           broadcast({ type: "routinesChanged", routines: getBootstrapState().routines });
           output = `${act === "pause" ? "Paused" : "Resumed"} routine "${updated.name}".`;
         } else if (act === "delete") {
-          const ok = db.deleteAgentRoutine(String(args.id || ""));
-          if (!ok) throw new Error(`Routine ${args.id} not found.`);
+          const existing = db.getAgentRoutine(String(args.id || ""));
+          if (!existing) throw new Error(`Routine ${args.id} not found.`);
+          if (existing.agent_id !== agentId) {
+            throw new Error("Forbidden: cannot delete another teammate's routine.");
+          }
+          db.deleteAgentRoutine(existing.id);
           broadcast({ type: "routinesChanged", routines: getBootstrapState().routines });
           output = `Deleted routine ${args.id}.`;
         } else {
@@ -886,6 +976,7 @@ export function createTeamOrchestrator({
               agentId,
               slot,
               isRoutineRun: msg.role === "routine",
+              msgRole: msg.role,
               signal: abortController.signal,
               stateRun: state?.run,
               toolSteps,
@@ -896,7 +987,7 @@ export function createTeamOrchestrator({
             return { result: res.output };
           },
         });
-        finalRawText = String(loopRes.content || "").trim() || "Completed the requested actions.";
+        finalRawText = String(loopRes.final_text || loopRes.content || "").trim() || "Completed the requested actions.";
       } else {
         const offline = await runDeterministicOfflineTurn({
           slot,
@@ -909,6 +1000,7 @@ export function createTeamOrchestrator({
       }
 
       if (state) state.run = null;
+      if (isShutDown) return;
 
       const { text, question } = splitQuestion(finalRawText);
       const replyMsg = db.addTeamMessage({
@@ -924,17 +1016,22 @@ export function createTeamOrchestrator({
       pushMessage(replyMsg);
     } catch (err) {
       if (state) state.run = null;
+      if (isShutDown) return;
       const rawErr = err?.message || String(err);
       const friendly = rawErr === "ABORTED" || abortController.signal.aborted ? "Stopped." : rawErr;
-      const errMsg = db.addTeamMessage({
-        agent_id: agentId,
-        role: "agent",
-        text: friendly,
-        tool_steps: toolSteps,
-        error: true,
-        status: "done",
-      });
-      pushMessage(errMsg);
+      try {
+        const errMsg = db.addTeamMessage({
+          agent_id: agentId,
+          role: "agent",
+          text: friendly,
+          tool_steps: toolSteps,
+          error: true,
+          status: "done",
+        });
+        pushMessage(errMsg);
+      } catch {
+        /* ignore if DB closed concurrently during shutdown */
+      }
     }
   };
 
@@ -953,6 +1050,7 @@ export function createTeamOrchestrator({
 
       const beforeId = db.lastTeamMessageId();
       await runOne(agentId, next);
+      if (isShutDown) break;
       db.updateTeamMessage(next.id, { status: "done" });
 
       if (agentTurnWaiters.has(next.id)) {
@@ -967,8 +1065,10 @@ export function createTeamOrchestrator({
         answerPeer(next, beforeId);
       }
     }
-    broadcast({ type: "status", agentId, working: false, status: "" });
-    pushAgent(agentId);
+    if (!isShutDown) {
+      broadcast({ type: "status", agentId, working: false, status: "" });
+      pushAgent(agentId);
+    }
   };
 
   const enqueue = (msg) => {
@@ -1111,6 +1211,13 @@ export function createTeamOrchestrator({
       clearInterval(cronTimer);
       cronTimer = null;
     }
+    sseTickets.clear();
+    for (const [, waiters] of agentTurnWaiters.entries()) {
+      for (const fn of waiters) {
+        try { fn(null); } catch { /* ignore */ }
+      }
+    }
+    agentTurnWaiters.clear();
     review.shutdown();
     for (const [, state] of queues.entries()) {
       state.queue.length = 0;
@@ -1147,7 +1254,6 @@ export function createTeamOrchestrator({
         agentTurnWaiters.delete(userMsg.id);
         reject(new Error(`Timed out waiting for agent "${slot.name}" after ${timeoutMs}ms`));
       }, timeoutMs);
-      if (typeof t.unref === "function") t.unref();
       agentTurnWaiters.set(userMsg.id, [
         (reply) => {
           clearTimeout(t);
@@ -1178,6 +1284,9 @@ export function createTeamOrchestrator({
     getBootstrapState,
     buildSystemPrompt,
     addSseClient,
+    removeSseClient,
+    issueSseTicket,
+    consumeSseTicket,
     broadcast,
     pushAgent,
     pushMessage,

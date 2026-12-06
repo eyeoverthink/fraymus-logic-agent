@@ -25,8 +25,17 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
     return true;
   }
 
-  // Unified real-time SSE stream
+  // Short-lived single-use SSE ticket & bounded real-time SSE stream ([P1 #7])
+  if (method === "POST" && pathname === "/api/team/events/ticket") {
+    sendJson(res, 201, teamOrchestrator.issueSseTicket());
+    return true;
+  }
+
   if (method === "GET" && pathname === "/api/team/events") {
+    if (!teamOrchestrator.addSseClient(res)) {
+      sendJson(res, 429, { error: "Too many active SSE clients (max 64)" });
+      return true;
+    }
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
@@ -34,18 +43,19 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
       "X-Accel-Buffering": "no",
     });
     res.write(`data: ${JSON.stringify({ type: "connected" })}\n\n`);
-    teamOrchestrator.addSseClient(res);
 
     const heartbeat = setInterval(() => {
       try {
         res.write(": ping\n\n");
       } catch {
+        teamOrchestrator.removeSseClient(res);
         clearInterval(heartbeat);
       }
     }, 20_000);
     if (typeof heartbeat.unref === "function") heartbeat.unref();
 
     req.on("close", () => {
+      teamOrchestrator.removeSseClient(res);
       clearInterval(heartbeat);
     });
     return true;
@@ -369,7 +379,7 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
         sendJson(res, 400, { error: "label, key_name, and raw_value are required" });
         return true;
       }
-      const sealed = encryptVaultSecret(db, raw);
+      const sealed = encryptVaultSecret(db, raw, key);
       const pub = db.upsertVaultSecret({ label, key_name: key, ...sealed });
       teamOrchestrator.broadcast({ type: "vaultChanged", vaultSecrets: db.listVaultSecretsPublic() });
       sendJson(res, 201, pub);

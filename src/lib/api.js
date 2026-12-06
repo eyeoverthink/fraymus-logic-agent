@@ -515,6 +515,7 @@ export const api = {
 
   // FRAYMUS v9.4.0 — Live Autonomous Team OS (/api/team/*)
   getTeamState: () => request("/api/team/state"),
+  createTeamEventTicket: () => request("/api/team/events/ticket", { method: "POST" }),
   updateTeamSettings: (patch) => request("/api/team/settings", { method: "PATCH", body: patch }),
   getTeamMessages: (agentId) => request(`/api/team/agents/${encodeURIComponent(agentId)}/messages`),
   sendTeamMessage: (agentId, text, answer = null) =>

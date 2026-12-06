@@ -354,17 +354,31 @@ export async function fetchSafePinnedText(
         const chunks = [];
         let size = 0;
         res.on("data", (chunk) => {
-          if (size >= maxBytes) return;
+          if (settled) return;
           const remaining = maxBytes - size;
           const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk;
           chunks.push(slice);
           size += slice.length;
+          if (size >= maxBytes) {
+            const body = Buffer.concat(chunks).toString("utf8");
+            try { res.destroy(); } catch { /* ignore */ }
+            try { req.destroy(); } catch { /* ignore */ }
+            done(resolve, {
+              blocked: false,
+              ok: status >= 200 && status < 300,
+              status,
+              truncated: true,
+              contentType: String(res.headers["content-type"] || ""),
+              body,
+            });
+          }
         });
         res.on("end", () => {
           done(resolve, {
             blocked: false,
             ok: status >= 200 && status < 300,
             status,
+            truncated: false,
             contentType: String(res.headers["content-type"] || ""),
             body: Buffer.concat(chunks).toString("utf8"),
           });

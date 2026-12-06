@@ -153,14 +153,13 @@ export default function TeamOsPage() {
       .catch(() => {});
   }, [selectedFilePath]);
 
-  // Unified real-time EventSource SSE subscription
+  // Unified real-time EventSource SSE subscription via single-use ticket ([P1 #7])
   useEffect(() => {
-    const keyParam = typeof window !== "undefined" ? window.localStorage.getItem("fraymus_access_key") : "";
-    const url = keyParam ? `/api/team/events?key=${encodeURIComponent(keyParam)}` : "/api/team/events";
-    const es = new EventSource(url);
+    let closed = false;
+    let es = null;
     let connectedBefore = false;
 
-    es.onmessage = (ev) => {
+    const handleSseMessage = (ev) => {
       let data;
       try {
         data = JSON.parse(ev.data);
@@ -264,8 +263,23 @@ export default function TeamOsPage() {
       }
     };
 
+    const connectSse = async () => {
+      try {
+        const res = await api.createTeamEventTicket();
+        if (closed) return;
+        const url = res?.ticket ? `/api/team/events?ticket=${encodeURIComponent(res.ticket)}` : "/api/team/events";
+        es = new EventSource(url);
+      } catch {
+        if (closed) return;
+        es = new EventSource("/api/team/events");
+      }
+      es.onmessage = handleSseMessage;
+    };
+    void connectSse();
+
     return () => {
-      es.close();
+      closed = true;
+      es?.close();
     };
   }, [loadBootstrap]);
 
