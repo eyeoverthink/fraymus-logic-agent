@@ -204,6 +204,7 @@ import {
   resolvePrivateBackupsDir,
   restoreStudioSnapshotCore,
   retryRenderJobCore,
+  rewriteRightsSafePromptCore,
   runAll14AdversarialAttacks,
   runAutonomousFilmAgentCore,
   runBlindJudgeAuditCore,
@@ -2239,6 +2240,11 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, urlObj, pathna
   if (method === "POST" && pathname === "/api/media/director-craft/lint") {
     const body = await readJsonBody(req);
     sendJson(res, 200, lintDirectorPrompt(body?.prompt || ""));
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/director-craft/rights-rewrite") {
+    const body = await readJsonBody(req);
+    sendJson(res, 200, rewriteRightsSafePromptCore(body || {}));
     return true;
   }
 

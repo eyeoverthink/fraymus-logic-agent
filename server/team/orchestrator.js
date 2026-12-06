@@ -17,7 +17,7 @@ import {
   inspectByteEntropyCore,
   saveReaEvidence,
 } from "./reaEngine.js";
-import { AutoReviewEngine } from "./review.js";
+import { AutoReviewEngine, canonicalizeUrlForProvenance } from "./review.js";
 import {
   decryptVaultSecret,
   deleteWorkspaceFile,
@@ -56,10 +56,28 @@ export function splitQuestion(rawText) {
   }
 }
 
+export function extractAuthorizedUrls(text = "") {
+  const urls = new Set();
+  const re = /https?:\/\/[^\s"'<>`]+/gi;
+  for (const m of String(text || "").matchAll(re)) {
+    const cleaned = m[0].replace(/[.,;:!?)'"\]]+$/g, "");
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        urls.add(canonicalizeUrlForProvenance(parsed.toString()));
+      }
+    } catch {
+      /* ignore invalid url tokens */
+    }
+  }
+  return urls;
+}
+
 export function toolLabel(name, detail = "") {
   const n = String(name || "").toLowerCase();
   let verb = `Using ${name}`;
   if (n === "fetch_url") verb = "Reading URL";
+  else if (n === "batch_fetch_urls") verb = "Batch reading URLs";
   else if (n.includes("read") || n.includes("list")) verb = "Reading";
   else if (n.includes("write") || n.includes("memory")) verb = "Editing";
   else if (n.includes("delete")) verb = "Deleting";
@@ -145,6 +163,22 @@ export function buildTeamToolDefinitions({ enablePeerDelegation = true } = {}) {
         type: "object",
         properties: { url: { type: "string" } },
         required: ["url"],
+      },
+    },
+    {
+      name: "batch_fetch_urls",
+      description:
+        "Fetch 1 to 5 public HTTP/HTTPS URLs in parallel via pinned-IP SSRF validation with partial-failure resilience and grounded 【index†source】 citations.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          urls: {
+            type: "array",
+            items: { type: "string" },
+            description: "1 to 5 public http(s) URLs to fetch in parallel.",
+          },
+        },
+        required: ["urls"],
       },
     },
     {
@@ -465,7 +499,8 @@ export function createTeamOrchestrator({
       "",
       "## Shared Computer (/workspace) & Safe Networking",
       "- All agents share `/workspace`. Read/list/write files safely and keep artifacts under `research/`, `engineering/`, or `ops/`.",
-      "- Use `fetch_url` or `external_dispatch` only on public URLs; SSRF pinning blocks private/metadata hosts.",
+      "- Use `fetch_url` or `batch_fetch_urls` (1-5 URLs in parallel) only on public URLs; SSRF pinning blocks private/metadata hosts.",
+      "- URLs not explicitly supplied by the operator require Auto-Review approval before fetching. Cite fetched facts inline with `【index†source】`.",
       "",
       "## Two-Tier Persistent Memory",
       "<memory>",
@@ -595,6 +630,7 @@ export function createTeamOrchestrator({
     slot,
     isRoutineRun,
     isPeerRun = false,
+    authorizedUrls = null,
     signal,
     stateRun,
     toolSteps,
@@ -607,7 +643,15 @@ export function createTeamOrchestrator({
     }
 
     const detail = String(
-      args.path || args.url || args.target_agent || args.targetAgent || args.destination || args.name || args.target || ""
+      args.path ||
+        args.url ||
+        (Array.isArray(args.urls) ? args.urls.slice(0, 3).join(", ") : "") ||
+        args.target_agent ||
+        args.targetAgent ||
+        args.destination ||
+        args.name ||
+        args.target ||
+        ""
     );
     const label = toolLabel(toolName, detail);
     const stepItem = {
@@ -622,7 +666,7 @@ export function createTeamOrchestrator({
     broadcast({ type: "status", agentId, working: true, status: label });
     broadcast({ type: "draft", agentId, text: stateRun?.draft || "", toolSteps: [...toolSteps] });
 
-    const verdict = review.evaluateAction(toolName, args, label);
+    const verdict = review.evaluateAction(toolName, args, label, { authorizedUrls });
     if (verdict.requires_approval) {
       if (headlessDenyApprovals) {
         stepItem.status = "denied";
@@ -752,6 +796,57 @@ export function createTeamOrchestrator({
         output = fetched.contentType.includes("json") || fetched.contentType.includes("text/plain")
           ? fetched.body.slice(0, 12_000)
           : htmlToText(fetched.body);
+      } else if (toolName === "batch_fetch_urls") {
+        const rawUrls = (Array.isArray(args.urls) ? args.urls : [])
+          .map((u) => String(u || "").trim())
+          .filter(Boolean)
+          .slice(0, 5);
+        if (rawUrls.length === 0) {
+          throw new Error("batch_fetch_urls requires 1 to 5 public URLs.");
+        }
+        const settled = await Promise.allSettled(
+          rawUrls.map(async (u, idx) => {
+            let host = "source";
+            try {
+              host = new URL(u).hostname || "source";
+            } catch {
+              /* fallback host */
+            }
+            const citation = `【${idx + 1}†${host}】`;
+            const fetched = await fetchSafePinnedText(u, { allowLoopback: allowLoopbackDispatch });
+            if (fetched.blocked) {
+              return { index: idx + 1, citation, url: u, ok: false, error: `SSRF Guard blocked: ${fetched.reason}` };
+            }
+            if (!fetched.ok) {
+              return { index: idx + 1, citation, url: u, ok: false, status: fetched.status, error: `HTTP ${fetched.status}` };
+            }
+            const text =
+              fetched.contentType.includes("json") || fetched.contentType.includes("text/plain")
+                ? fetched.body.slice(0, 3_500)
+                : htmlToText(fetched.body).slice(0, 3_500);
+            return { index: idx + 1, citation, url: u, ok: true, status: fetched.status, text };
+          })
+        );
+        const rows = settled.map((res, idx) => {
+          if (res.status === "fulfilled") return res.value;
+          const u = rawUrls[idx];
+          return {
+            index: idx + 1,
+            citation: `【${idx + 1}†source】`,
+            url: u,
+            ok: false,
+            error: res.reason?.message || String(res.reason || "Fetch failed"),
+          };
+        });
+        const okCount = rows.filter((r) => r.ok).length;
+        output = [
+          `### Parallel Batch Fetch (${okCount}/${rows.length} sources succeeded)`,
+          ...rows.map((r) =>
+            r.ok
+              ? `\n${r.citation} ${r.url} — OK (HTTP ${r.status})\n${r.text}`
+              : `\n${r.citation} ${r.url} — FAILED (${r.error})`
+          ),
+        ].join("\n");
       } else if (toolName === "external_dispatch") {
         const dest = String(args.destination || "").trim();
         const payloadSummary = String(args.payload_summary || args.payloadSummary || "").trim();
@@ -840,9 +935,45 @@ export function createTeamOrchestrator({
     }
   };
 
-  const runDeterministicOfflineTurn = async ({ slot, msg, signal, stateRun, toolSteps }) => {
+  const runDeterministicOfflineTurn = async ({ slot, msg, authorizedUrls = null, signal, stateRun, toolSteps }) => {
     const raw = String(msg.text || "").trim();
     const lower = raw.toLowerCase();
+
+    // Parallel batch-fetch intent: "batch-fetch https://... https://..."
+    if (/^(?:batch[-_]?fetch|fetch-all)\s+/i.test(raw)) {
+      const urls = [...extractAuthorizedUrls(raw)].slice(0, 5);
+      const res = await gateAndExecuteTool({
+        agentId: slot.id,
+        slot,
+        isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
+        authorizedUrls,
+        signal,
+        stateRun,
+        toolSteps,
+        toolName: "batch_fetch_urls",
+        args: { urls },
+      });
+      return { text: res.ok ? res.output : `Batch fetch cancelled: ${res.error}` };
+    }
+
+    // Single URL fetch intent: "fetch https://..."
+    const singleFetchMatch = raw.match(/^fetch\s+(https?:\/\/[^\s]+)$/i);
+    if (singleFetchMatch) {
+      const res = await gateAndExecuteTool({
+        agentId: slot.id,
+        slot,
+        isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
+        authorizedUrls,
+        signal,
+        stateRun,
+        toolSteps,
+        toolName: "fetch_url",
+        args: { url: singleFetchMatch[1] },
+      });
+      return { text: res.ok ? res.output : `Fetch cancelled: ${res.error}` };
+    }
 
     // Support direct @Agent or "delegate to Agent: ..." commands deterministically
     const delegateMatch = raw.match(/^(?:@([A-Za-z0-9_-]+)|(?:ask|delegate\s+to)\s+([A-Za-z0-9_-]+))\s*[:,-]?\s+([\s\S]+)$/i);
@@ -1064,6 +1195,9 @@ export function createTeamOrchestrator({
         ? resolveSlotProviderConfig(dbSettings, `${slot.provider || ""}:${slot.model_name}`)
         : resolveProviderConfig(dbSettings);
 
+      const authorizedUrls =
+        msg.role === "user" || msg.role === "routine" ? extractAuthorizedUrls(msg.text) : new Set();
+
       let finalRawText = "";
       if (typeof mockTurnHandler === "function" || slotCfg?.isExternal) {
         const systemPrompt = buildSystemPrompt(agentId);
@@ -1085,6 +1219,7 @@ export function createTeamOrchestrator({
               slot,
               isRoutineRun: msg.role === "routine",
               isPeerRun: msg.role === "peer",
+              authorizedUrls,
               signal: abortController.signal,
               stateRun: state?.run,
               toolSteps,
@@ -1100,6 +1235,7 @@ export function createTeamOrchestrator({
         const offline = await runDeterministicOfflineTurn({
           slot,
           msg,
+          authorizedUrls,
           signal: abortController.signal,
           stateRun: state?.run,
           toolSteps,

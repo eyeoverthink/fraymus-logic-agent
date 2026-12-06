@@ -6,6 +6,7 @@
 
 import crypto from "node:crypto";
 import { getOrCreateAgencyKeypair } from "../sva.js";
+import { rewriteRightsSafePromptCore } from "./directorCraftCompiler.js";
 
 function readSettingList(db, key) {
   if (db?.getSetting) {
@@ -352,6 +353,7 @@ export function auditRightsClearanceCore(
     music_source = "procedural",
     third_party_assets = [],
     c2pa_ready = false,
+    prompt = "",
   } = {}
 ) {
   const warnings = [];
@@ -426,8 +428,23 @@ export function auditRightsClearanceCore(
     });
   }
 
+  const safePromptRewrite = prompt ? rewriteRightsSafePromptCore({ prompt }) : null;
+  if (safePromptRewrite && safePromptRewrite.rewrite_count > 0) {
+    const msg = `Prompt contained ${safePromptRewrite.rewrite_count} protected style/character reference(s); auto-generated commercial-safe rewrite.`;
+    warnings.push({ code: "PROMPT_IP_REWRITE_REQUIRED", severity: "warn", message: msg });
+    checks.push({ id: "prompt_ip_clearance", passed: false, status: "WARN", detail: msg });
+  } else if (prompt) {
+    checks.push({
+      id: "prompt_ip_clearance",
+      passed: true,
+      status: "PASS",
+      detail: "Prompt passed post-1912 artist & copyrighted character clearance.",
+    });
+  }
+
   const status = blockers.length > 0 ? "BLOCK" : warnings.length > 0 ? "WARN" : "ALLOW";
   const core = {
+    ...(safePromptRewrite ? { safe_prompt_rewrite: safePromptRewrite } : {}),
     title: String(title || "Untitled Production"),
     status,
     ok: status !== "BLOCK",
@@ -514,7 +531,7 @@ export function exportTimelineOtioCore({
     OTIO_SCHEMA: "Timeline.1",
     name: cleanTitle,
     metadata: {
-      fraymus_version: "9.5.2",
+      fraymus_version: "9.6.0",
       otio_spec: "0.16",
       fps: rate,
     },

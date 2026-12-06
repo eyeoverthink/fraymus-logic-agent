@@ -57,10 +57,10 @@ export async function handleCoreRoutes(req, res, { db, mediaDir, urlObj, pathnam
     sendJson(res, 200, {
       ok: true,
       app: "fraymus-logic-agent",
-      version: "9.5.2",
+      version: "9.6.0",
       sva_gate: "@eyeoverthink/sva-gate",
       fx_id: kp.fxId,
-      mcp_tools: 29,
+      mcp_tools: 30,
       async_ffmpeg: getAsyncFfmpegStats(),
       membrane_enabled: saved.membrane_enabled !== false,
       provider: provider.provider,

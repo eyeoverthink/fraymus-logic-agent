@@ -1,4 +1,11 @@
-import { createMembraneSession, MEMBRANE_NOTE, restoreSealedValue, screenAndSealText } from "./sva.js";
+import {
+  createMembraneSession,
+  detectPromptExtractionAttempt,
+  MEMBRANE_NOTE,
+  restoreSealedValue,
+  screenAndSealText,
+  scrubSystemPromptLeakage,
+} from "./sva.js";
 import { runFreeFirstImageCascade } from "./media/imageCascade.js";
 import { estimateCachePrefixMetrics } from "./media/promptCacheDoctor.js";
 
@@ -395,6 +402,7 @@ export async function invokeToolLoopLLM({
   previousPrefixHash = "",
   mockTurnHandler = null,
 } = {}) {
+  const extractionCheck = detectPromptExtractionAttempt(prompt);
   const maxRounds = Math.min(3, Math.max(1, Number(maxToolRounds) || 3));
   // Single unified Privacy Membrane session across systemPrompt, prompt, and all Round 2+ tool outputs
   // prevents cross-session token collisions (e.g. two separate ⟦EMAIL_1⟧ entries) and unrestored tokens.
@@ -748,12 +756,19 @@ export async function invokeToolLoopLLM({
     }
   }
 
+  const unsealedFinal = restoreSealedValue(finalText, sharedMembraneSession);
+  const leakAudit = scrubSystemPromptLeakage(unsealedFinal, systemPrompt);
+
   return {
     ok: true,
-    final_text: restoreSealedValue(finalText, sharedMembraneSession),
+    final_text: leakAudit.text,
     rounds_used: roundsUsed,
     max_rounds_cap: maxRounds,
     max_rounds_reached: maxRoundsReached,
+    extraction_attempt_detected: extractionCheck.detected,
+    extraction_reasons: extractionCheck.reasons,
+    system_leak_blocked: leakAudit.leaked,
+    system_leak_matches: leakAudit.matchCount,
     tool_trace: toolTrace,
     cache_metrics: cacheTurnMetrics,
   };

@@ -8,6 +8,7 @@ const READ_ONLY_TOOLS = new Set([
   "workspace_list",
   "workspace_read",
   "fetch_url",
+  "batch_fetch_urls",
   "scan_security",
   "check_rights_clearance",
   "rea_inspect_artifact",
@@ -15,6 +16,14 @@ const READ_ONLY_TOOLS = new Set([
   "rea_analyze_javascript",
   "rea_audit_release_exposure",
 ]);
+
+export function canonicalizeUrlForProvenance(raw) {
+  try {
+    return new URL(String(raw || "").trim()).toString();
+  } catch {
+    return String(raw || "").trim();
+  }
+}
 
 function normalizeRelWorkspacePath(raw) {
   return String(raw || "")
@@ -101,7 +110,7 @@ export class AutoReviewEngine {
     return val !== false && val !== "false" && val !== 0;
   }
 
-  evaluateAction(toolName, args = {}, actionSummary = "") {
+  evaluateAction(toolName, args = {}, actionSummary = "", { authorizedUrls = null } = {}) {
     const rules = this.db.listReviewRules();
     const askRules = rules.filter((r) => r.kind === "ask_first");
     const allowRules = rules.filter((r) => r.kind === "allow_auto");
@@ -131,6 +140,26 @@ export class AutoReviewEngine {
             : "External webhook dispatch leaves the sandbox.",
         matched_rule: "Built-in irreversible action safeguard",
       };
+    }
+
+    // 2b. Built-in untrusted-URL provenance gate (prevents indirect prompt-injection exfiltration via fetched pages)
+    if ((toolName === "fetch_url" || toolName === "batch_fetch_urls") && authorizedUrls instanceof Set) {
+      const requestedUrls =
+        toolName === "fetch_url"
+          ? [args.url].filter(Boolean)
+          : Array.isArray(args.urls)
+          ? args.urls.filter(Boolean)
+          : [];
+      const untrusted = requestedUrls
+        .map(canonicalizeUrlForProvenance)
+        .filter((u) => u && !authorizedUrls.has(u));
+      if (untrusted.length > 0) {
+        return {
+          requires_approval: true,
+          risk_note: `URL not explicitly provided by operator (${untrusted[0].slice(0, 90)}); approval required to block indirect prompt-injection exfiltration.`,
+          matched_rule: "Built-in untrusted-URL provenance gate",
+        };
+      }
     }
 
     if (!this.isAutoReviewEnabled()) {
@@ -187,7 +216,8 @@ export class AutoReviewEngine {
     const exactStructured = `Allow automatically [${toolName}]: ${actionSummary}`.toLowerCase();
     const exactLegacy = `Allow automatically: ${actionSummary}`.toLowerCase();
     const toolWide = `Allow automatically [${toolName}]: *`.toLowerCase();
-    const allowWildcard = !BUILTIN_GATED_TOOLS.has(toolName);
+    const allowWildcard =
+      !BUILTIN_GATED_TOOLS.has(toolName) && toolName !== "fetch_url" && toolName !== "batch_fetch_urls";
 
     return allowRules.find((r) => {
       const rl = r.rule.trim().toLowerCase();

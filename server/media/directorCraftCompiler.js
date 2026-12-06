@@ -228,3 +228,268 @@ export function compileDirectorCraftPackCore({
     compiled_prompt_pack: masterBlockLines,
   };
 }
+
+// =========================================================================
+// Commercial-Safe Style & Character Rewriter + Edit-by-Refactor Lineage (v9.6.0)
+//   - Post-1912 artists/studios -> (3 style adjectives + movement/era + primary medium)
+//   - Pre-1912 public-domain masters -> preserved cleanly
+//   - Copyrighted characters -> visually distinct original character descriptors
+//   - Iterative edits -> refactored cleanly (not blindly appended) with referenced_asset_ids
+// =========================================================================
+const PUBLIC_DOMAIN_MASTERS = [
+  "van gogh",
+  "vincent van gogh",
+  "goya",
+  "francisco goya",
+  "rembrandt",
+  "vermeer",
+  "johannes vermeer",
+  "hokusai",
+  "caravaggio",
+  "da vinci",
+  "leonardo da vinci",
+  "michelangelo",
+  "turner",
+  "j.m.w. turner",
+  "botticelli",
+  "durer",
+];
+
+const POST_1912_STYLE_MAP = [
+  {
+    name: "Studio Ghibli",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?(?:studio\s+ghibli|hayao\s+miyazaki|miyazaki)\b/gi,
+    adjectives: ["pastoral", "hand-painted", "luminous"],
+    movement: "late-20th-century Japanese theatrical animation",
+    medium: "gouache watercolor backgrounds with expressive ink cel linework",
+  },
+  {
+    name: "Pixar / Disney 3D",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?(?:pixar|disney(?:\s+animation)?|walt\s+disney)\b/gi,
+    adjectives: ["tactile", "warm-lit", "expressive"],
+    movement: "contemporary stylized 3D feature animation",
+    medium: "subsurface-scattered CGI renders with soft global illumination",
+  },
+  {
+    name: "Pablo Picasso",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?(?:pablo\s+)?picasso\b/gi,
+    adjectives: ["geometric", "fractured", "boldly-contoured"],
+    movement: "early-20th-century analytical Cubist movement",
+    medium: "layered oil on canvas with angular flattened planes",
+  },
+  {
+    name: "Frida Kahlo",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?(?:frida\s+)?kahlo\b/gi,
+    adjectives: ["botanical", "intimate", "richly-saturated"],
+    movement: "mid-20th-century Mexican folk-surrealist portraiture",
+    medium: "detailed oil on masonite with symbolic organic motifs",
+  },
+  {
+    name: "Andy Warhol",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?(?:andy\s+)?warhol\b/gi,
+    adjectives: ["high-contrast", "halftone", "electric-hued"],
+    movement: "1960s American Pop Art movement",
+    medium: "offset silkscreen ink print on vibrant flat-color panels",
+  },
+  {
+    name: "Salvador Dali",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?(?:salvador\s+)?dal[ií]\b/gi,
+    adjectives: ["dreamlike", "hyper-crisp", "impossible-scale"],
+    movement: "1930s European Surrealist painting",
+    medium: "fine glazed oil painting with stark desert horizon shadows",
+  },
+  {
+    name: "Wes Anderson",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?wes\s+anderson\b/gi,
+    adjectives: ["deadpan-symmetrical", "pastel-curated", "planimetric"],
+    movement: "21st-century indie auteur live-action cinema",
+    medium: "35mm anamorphic film photography with center-framed production design",
+  },
+  {
+    name: "Tim Burton",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?tim\s+burton\b/gi,
+    adjectives: ["spindly", "gothic-whimsical", "chiaroscuro"],
+    movement: "late-20th-century expressionist dark fantasy cinema",
+    medium: "stop-motion claymation miniatures with twisted architectural silhouettes",
+  },
+  {
+    name: "Banksy",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?banksy\b/gi,
+    adjectives: ["gritty", "satirical", "high-contrast"],
+    movement: "contemporary urban street-art stenciling",
+    medium: "layered aerosol spray-paint stencil on weathered brick wall",
+  },
+  {
+    name: "Makoto Shinkai",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?makoto\s+shinkai\b/gi,
+    adjectives: ["radiant", "hyper-detailed", "melancholic"],
+    movement: "modern Japanese digital anime filmmaking",
+    medium: "high-dynamic-range digital sky-painting with dramatic lens flare",
+  },
+  {
+    name: "Greg Rutkowski",
+    re: /\b(?:in\s+the\s+style\s+of\s+)?greg\s+rutkowski\b/gi,
+    adjectives: ["painterly", "dramatic", "atmospheric"],
+    movement: "contemporary high-fantasy concept illustration",
+    medium: "textured digital oil brushwork with rim-lit volumetric haze",
+  },
+];
+
+const COPYRIGHTED_CHARACTER_MAP = [
+  {
+    name: "Mickey Mouse",
+    re: /\bmickey\s+mouse\b/gi,
+    original: "an original cheerful vintage ink-drawn field mouse wearing a cobalt vest, brass button suspenders, and canvas boots",
+  },
+  {
+    name: "Spider-Man",
+    re: /\bspider[- ]?man\b/gi,
+    original: "an original agile rooftop acrobat hero in an emerald-and-obsidian carbon-weave suit with amber visor lenses and mechanical grappling cables",
+  },
+  {
+    name: "Batman",
+    re: /\bbatman\b/gi,
+    original: "an original nocturnal urban vigilante in a slate-armored trench cape with an angular owl-crested cowl silhouette",
+  },
+  {
+    name: "Superman",
+    re: /\bsuperman\b/gi,
+    original: "an original soaring solar-powered guardian in a deep teal flight tunic with a silver starburst crest and flowing ochre cloak",
+  },
+  {
+    name: "Iron Man",
+    re: /\biron\s+man\b/gi,
+    original: "an original powered-exoskeleton engineer in brushed titanium and burnt-copper modular flight armor with a glowing cyan chest core",
+  },
+  {
+    name: "Darth Vader",
+    re: /\bdarth\s+vader\b/gi,
+    original: "an original towering obsidian-armored starfleet commander wearing a matte angular respirator helm and heavy woven cloak",
+  },
+  {
+    name: "Pikachu",
+    re: /\bpikachu\b/gi,
+    original: "an original nimble electric lynx-kit creature with coral-orange fur, copper-tipped tufted ears, and crackling blue cheek sparks",
+  },
+  {
+    name: "Super Mario",
+    re: /\b(?:super\s+)?mario\b/gi,
+    original: "an original upbeat retro platformer mechanic wearing a forest-green newsboy cap, waxed-canvas overalls, and a thick silver mustache",
+  },
+  {
+    name: "SpongeBob",
+    re: /\bspongebob(?:\s+squarepants)?\b/gi,
+    original: "an original cheerful sea-coral reef character with rounded turquoise geometry, a striped sailor neckerchief, and wooden deck clogs",
+  },
+  {
+    name: "Goku",
+    re: /\b(?:son\s+)?goku\b/gi,
+    original: "an original martial-arts sky-monk with windswept silver-streaked hair wearing a crimson-and-indigo sash gi and wrapped wrist guards",
+  },
+  {
+    name: "Naruto",
+    re: /\bnaruto(?:\s+uzumaki)?\b/gi,
+    original: "an original agile shinobi courier with spiky copper hair wearing a charcoal utility jacket, bronze headband plate, and twin scroll pouches",
+  },
+  {
+    name: "Barbie",
+    re: /\bbarbie\b/gi,
+    original: "an original fashion-studio runway icon with platinum bobbed hair wearing a tailored tangerine-and-ivory mod blazer",
+  },
+];
+
+const CONFLICTING_EDIT_AXES = [
+  { axis: "time_of_day", re: /\b(?:night|nighttime|midnight|dawn|sunrise|sunset|golden\s+hour|midday|noon|daylight|dusk|twilight)\b/gi },
+  { axis: "weather", re: /\b(?:rain|rainy|pouring|snow|snowy|blizzard|sunny|clear\s+sky|foggy|misty|stormy|overcast)\b/gi },
+  { axis: "framing", re: /\b(?:extreme\s+close[- ]?up|close[- ]?up|wide\s+shot|wide\s+angle|medium\s+shot|aerial\s+view|bird'?s[- ]?eye)\b/gi },
+];
+
+export function rewriteRightsSafePromptCore({
+  prompt = "",
+  previous_prompt = "",
+  edit_instruction = "",
+  referenced_asset_ids = [],
+} = {}) {
+  const rawInput = String(prompt || previous_prompt || "").trim();
+  const editNote = String(edit_instruction || "").trim();
+  let working = rawInput;
+  const rewrites = [];
+  const publicDomainPreserved = [];
+
+  // 1. If editing a previous prompt, refactor conflicting axes instead of blind concatenation
+  if (previous_prompt && editNote) {
+    let base = String(previous_prompt).trim();
+    const replacedAxes = [];
+    for (const ax of CONFLICTING_EDIT_AXES) {
+      const probeRe = new RegExp(ax.re.source, "i");
+      if (probeRe.test(editNote) && probeRe.test(base)) {
+        base = base.replace(new RegExp(ax.re.source, "gi"), "").replace(/\s{2,}/g, " ").replace(/,\s*,/g, ",");
+        replacedAxes.push(ax.axis);
+      }
+    }
+    working = `${base.replace(/[.,;\s]+$/, "")}, refactored with ${editNote}`.trim();
+    rewrites.push({
+      type: "prompt_refactor",
+      original: editNote,
+      replacement: `Refactored base prompt cleanly (replaced conflicting axes: ${replacedAxes.join(", ") || "none"})`,
+    });
+  }
+
+  // 2. Preserve pre-1912 public-domain masters explicitly
+  const lowerCheck = working.toLowerCase();
+  for (const master of PUBLIC_DOMAIN_MASTERS) {
+    if (lowerCheck.includes(master)) {
+      publicDomainPreserved.push(master);
+    }
+  }
+
+  // 3. Substitute post-1912 artists/studios -> (3 adjectives + movement/era + primary medium)
+  for (const rule of POST_1912_STYLE_MAP) {
+    const re = new RegExp(rule.re.source, "gi");
+    if (re.test(working)) {
+      const replacement = `${rule.adjectives.join(", ")} aesthetic rooted in ${rule.movement}, rendered via ${rule.medium}`;
+      working = working.replace(new RegExp(rule.re.source, "gi"), replacement);
+      rewrites.push({
+        type: "post_1912_style_substitution",
+        original: rule.name,
+        adjectives: rule.adjectives,
+        movement: rule.movement,
+        medium: rule.medium,
+        replacement,
+      });
+    }
+  }
+
+  // 4. Substitute copyrighted characters -> visually distinct original characters
+  for (const charRule of COPYRIGHTED_CHARACTER_MAP) {
+    const re = new RegExp(charRule.re.source, "gi");
+    if (re.test(working)) {
+      working = working.replace(new RegExp(charRule.re.source, "gi"), charRule.original);
+      rewrites.push({
+        type: "character_substitution",
+        original: charRule.name,
+        replacement: charRule.original,
+      });
+    }
+  }
+
+  // 5. Run semantic homonym disambiguation pass
+  const lint = lintDirectorPrompt(working);
+  const finalPrompt = lint.rewritten_prompt.replace(/\s{2,}/g, " ").trim();
+  const refIds = Array.isArray(referenced_asset_ids)
+    ? referenced_asset_ids.map((id) => String(id || "").trim()).filter(Boolean).slice(0, 12)
+    : [];
+
+  return {
+    ok: true,
+    rights_safe: true,
+    original_prompt: rawInput,
+    refactored_prompt: finalPrompt,
+    word_count: finalPrompt ? finalPrompt.split(/\s+/).length : 0,
+    rewrite_count: rewrites.length,
+    rewrites,
+    public_domain_masters_preserved: publicDomainPreserved,
+    referenced_asset_ids: refIds,
+    disambiguation_bans: lint.bans,
+  };
+}

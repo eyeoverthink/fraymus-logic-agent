@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.5.2 — Zero-Dependency MCP Server (29 TDQS A-Grade Verification, Agency, Craft, Cache, Team OS & REA Tools)
+// FRAYMUS v9.6.0 — Zero-Dependency MCP Server (30 TDQS A-Grade Verification, Agency, Craft, Cache, Team OS & REA Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -20,7 +20,7 @@ import {
   sanitizePremierePortalForPublicList,
   verifyPremierePortalCore,
 } from "./media/premierePortal.js";
-import { compileDirectorCraftPackCore } from "./media/directorCraftCompiler.js";
+import { compileDirectorCraftPackCore, rewriteRightsSafePromptCore } from "./media/directorCraftCompiler.js";
 import { auditRulesCacheStabilityCore, cleanRulesFileCore } from "./media/promptCacheDoctor.js";
 import { auditGeminiMdCore, auditWorkspaceGeminiMdCore } from "./media/tokenCacheDoctor.js";
 import { parseCron } from "./team/cron.js";
@@ -930,6 +930,38 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_rewrite_rights_safe_prompt",
+    title: "Commercial-Safe Style & Character Prompt Rewriter",
+    description: "Rewrite post-1912 living-artist/studio styles into (3 adjectives + movement/era + primary medium), substitute copyrighted characters with original designs, preserve pre-1912 public-domain masters, and refactor iterative prompt edits with referenced_asset_ids lineage.",
+    annotations: {
+      title: "Commercial-Safe Style & Character Prompt Rewriter",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        prompt: { type: "string", description: "Prompt to audit and rewrite into commercial-safe form." },
+        previous_prompt: { type: "string", description: "Optional previous prompt to refactor cleanly." },
+        edit_instruction: { type: "string", description: "Optional iterative edit instruction to merge without contradictions." },
+        referenced_asset_ids: { type: "array", items: { type: "string" }, description: "Optional prior asset/generation IDs for lineage." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        rights_safe: { type: "boolean" },
+        refactored_prompt: { type: "string" },
+        rewrite_count: { type: "number" },
+        rewrites: { type: "array", items: { type: "object" } },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator } = {}) {
@@ -961,6 +993,9 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_compile_director_craft") {
       return compileDirectorCraftPackCore(args || {});
     }
+    if (name === "fraymus_rewrite_rights_safe_prompt") {
+      return rewriteRightsSafePromptCore(args || {});
+    }
     if (name === "fraymus_audit_prompt_cache_doctor") {
       const audit = auditRulesCacheStabilityCore(args || {});
       const cleaned = args?.auto_clean ? cleanRulesFileCore({ rules_text: args.rules_text }) : null;
@@ -983,7 +1018,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.5.2",
+        version: "9.6.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -1238,7 +1273,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.5.2" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.6.0" },
         },
       };
     }
