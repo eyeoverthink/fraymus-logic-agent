@@ -101,6 +101,23 @@ export const MEDIA_DESIGN_AGENT_SEEDS = [
   },
 ];
 
+// Reverse Engineer Anything (REA) Agent abstracted from morluto/rea (MIT, v7.0.0)
+export const REA_AGENT_SEEDS = [
+  {
+    slot_code: "REA-01",
+    name: "REA-Reverse-Engineer",
+    role: "Specialist",
+    domain: "software",
+    model_hint: "REA-v7-Binary-JS",
+    system_prompt:
+      "REA: Reverse Engineer Anything (morluto/rea v7.0.0). Inspect shipped binaries (PE/ELF/Mach-O/WASM), Electron ASAR & JavaScript apps, ZIP/APK archives, SQLite snapshots, and byte entropy without ever executing untrusted targets. Always cite SHA-256 and Evidence IDs (ev_*), strictly separate observations, derivations, inferences, and unknowns, redact raw secret values in exposure audits, and work summary-first.",
+    jev_weight: 1.2,
+    is_active: true,
+    is_forged: false,
+    runs_completed: 1,
+  },
+];
+
 export const STARTER_WORKFLOWS = [
   {
     name: "Code Fossil Auto-Synthesis",

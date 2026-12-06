@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.4.0 — Zero-Dependency MCP Server (26 TDQS A-Grade Verification, Agency, Craft, Cache & Team OS Tools)
+// FRAYMUS v9.5.0 — Zero-Dependency MCP Server (29 TDQS A-Grade Verification, Agency, Craft, Cache, Team OS & REA Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -25,6 +25,12 @@ import { auditRulesCacheStabilityCore, cleanRulesFileCore } from "./media/prompt
 import { auditGeminiMdCore, auditWorkspaceGeminiMdCore } from "./media/tokenCacheDoctor.js";
 import { parseCron } from "./team/cron.js";
 import { createTeamOrchestrator } from "./team/orchestrator.js";
+import {
+  analyzeJavascriptApplicationCore,
+  inspectArtifactCore,
+  inspectByteEntropyCore,
+  saveReaEvidence,
+} from "./team/reaEngine.js";
 import { AutoReviewEngine } from "./team/review.js";
 import {
   applyCustomVocabularyCore,
@@ -832,6 +838,98 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_rea_inspect_artifact",
+    title: "REA Inspect Artifact (Binary/ASAR/ZIP/JS)",
+    description: "Reverse Engineer Anything (morluto/rea v7.0.0): statically inspect a file inside /workspace or base64 payload for format magic, PE/ELF/WASM/ASAR/ZIP headers, hardening flags, strings, SHA-256 & Evidence ID.",
+    annotations: {
+      title: "REA Inspect Artifact",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        workspace_path: { type: "string", description: "Relative path inside /workspace." },
+        base64_content: { type: "string", description: "Optional base64-encoded artifact bytes (never executed)." },
+        filename: { type: "string", description: "Optional filename hint when using base64_content." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        evidence_id: { type: "string" },
+        operation: { type: "string" },
+        subject: { type: "object" },
+        observations: { type: "array", items: { type: "string" } },
+        unknowns: { type: "array", items: { type: "string" } },
+        normalized_result: { type: "object" },
+      },
+    },
+  },
+  {
+    name: "fraymus_rea_analyze_javascript",
+    title: "REA Analyze JavaScript & Electron App",
+    description: "Statically analyze a JavaScript/TypeScript file, directory, or Electron ASAR inside /workspace for imports, exports, Electron IPC channels, API origins, and source maps.",
+    annotations: {
+      title: "REA Analyze JavaScript & Electron App",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        workspace_path: { type: "string", description: "Relative file or directory path inside /workspace." },
+        base64_content: { type: "string", description: "Optional base64-encoded JS/ASAR payload." },
+        filename: { type: "string", description: "Optional filename hint." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        evidence_id: { type: "string" },
+        subject: { type: "object" },
+        observations: { type: "array", items: { type: "string" } },
+        normalized_result: { type: "object" },
+      },
+    },
+  },
+  {
+    name: "fraymus_rea_byte_entropy",
+    title: "REA Windowed Byte Entropy Scanner",
+    description: "Compute SHA-256 and windowed Shannon byte entropy (high/low entropy ranges) for a file inside /workspace or base64 payload.",
+    annotations: {
+      title: "REA Windowed Byte Entropy Scanner",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        workspace_path: { type: "string", description: "Relative path inside /workspace." },
+        base64_content: { type: "string", description: "Optional base64-encoded artifact bytes." },
+        filename: { type: "string", description: "Optional filename hint." },
+        block_size: { type: "number", description: "Window size in bytes (256..65536, default 4096)." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        evidence_id: { type: "string" },
+        subject: { type: "object" },
+        normalized_result: { type: "object" },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator } = {}) {
@@ -885,7 +983,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.4.0",
+        version: "9.5.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -963,7 +1061,11 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
       if (live) {
         return await live.sendAndAwaitReply(String(args.agent_key || ""), String(args.message || ""));
       }
-      const tempOrch = createTeamOrchestrator({ db });
+      const workspaceDir = path.join(
+        path.dirname(process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db")),
+        "team-workspace"
+      );
+      const tempOrch = createTeamOrchestrator({ db, workspaceDir, interactiveApprovalTimeoutMs: 2500 });
       try {
         return await tempOrch.sendAndAwaitReply(String(args.agent_key || ""), String(args.message || ""));
       } finally {
@@ -982,9 +1084,13 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         }
         parseCron(args.cron);
         const slots = db.listAgentSlots();
-        const target =
-          (args.agent_id && (slots.find((s) => s.id === args.agent_id || s.slot_code === args.agent_id))) ||
-          slots[0];
+        let target = slots[0];
+        if (args.agent_id) {
+          target = slots.find((s) => s.id === args.agent_id || s.slot_code === args.agent_id || s.name === args.agent_id);
+          if (!target) {
+            throw new Error(`Agent "${args.agent_id}" not found`);
+          }
+        }
         if (!target) throw new Error("No agent slot available");
         const routine = db.addAgentRoutine({
           agent_id: target.id,
@@ -1018,6 +1124,52 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         String(args.tool_name || ""),
         args.args || {},
         String(args.action_summary || args.tool_name || "")
+      );
+    }
+    if (name === "fraymus_rea_inspect_artifact") {
+      const live = getTeamOrchestrator ? getTeamOrchestrator() : null;
+      const workspaceDir =
+        live?.workspaceDir ||
+        path.join(path.dirname(process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db")), "team-workspace");
+      return saveReaEvidence(
+        db,
+        inspectArtifactCore({
+          workspaceDir,
+          workspacePath: args.workspace_path || "",
+          base64Content: args.base64_content || "",
+          filename: args.filename || "",
+        })
+      );
+    }
+    if (name === "fraymus_rea_analyze_javascript") {
+      const live = getTeamOrchestrator ? getTeamOrchestrator() : null;
+      const workspaceDir =
+        live?.workspaceDir ||
+        path.join(path.dirname(process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db")), "team-workspace");
+      return saveReaEvidence(
+        db,
+        analyzeJavascriptApplicationCore({
+          workspaceDir,
+          workspacePath: args.workspace_path || "",
+          base64Content: args.base64_content || "",
+          filename: args.filename || "",
+        })
+      );
+    }
+    if (name === "fraymus_rea_byte_entropy") {
+      const live = getTeamOrchestrator ? getTeamOrchestrator() : null;
+      const workspaceDir =
+        live?.workspaceDir ||
+        path.join(path.dirname(process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db")), "team-workspace");
+      return saveReaEvidence(
+        db,
+        inspectByteEntropyCore({
+          workspaceDir,
+          workspacePath: args.workspace_path || "",
+          base64Content: args.base64_content || "",
+          filename: args.filename || "",
+          blockSize: args.block_size,
+        })
       );
     }
 
@@ -1086,7 +1238,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.4.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.5.0" },
         },
       };
     }

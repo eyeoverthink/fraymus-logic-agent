@@ -10,6 +10,13 @@ import { auditRightsClearanceCore } from "../media/agencyOs.js";
 import { runUnifiedSecurityScanCore } from "../media/svaSecurityHub.js";
 import { fetchSafePinnedText, postSafePinnedJsonWebhook } from "../media/webhookSecurity.js";
 import { describeCron, matchesCron, parseCron } from "./cron.js";
+import {
+  analyzeJavascriptApplicationCore,
+  auditReleaseExposureCore,
+  inspectArtifactCore,
+  inspectByteEntropyCore,
+  saveReaEvidence,
+} from "./reaEngine.js";
 import { AutoReviewEngine } from "./review.js";
 import {
   decryptVaultSecret,
@@ -61,6 +68,10 @@ export function toolLabel(name, detail = "") {
   else if (n.includes("dispatch")) verb = "Dispatching";
   else if (n.includes("scan")) verb = "Scanning security";
   else if (n.includes("rights")) verb = "Checking rights";
+  else if (n === "rea_inspect_artifact") verb = "REA inspecting";
+  else if (n === "rea_byte_entropy") verb = "REA entropy";
+  else if (n === "rea_analyze_javascript") verb = "REA JS analysis";
+  else if (n === "rea_audit_release_exposure") verb = "REA exposure audit";
 
   const cleanDetail = String(detail || "").replace(/\s+/g, " ").trim().slice(0, 90);
   return cleanDetail ? `${verb}: ${cleanDetail}` : verb;
@@ -169,6 +180,51 @@ export function buildTeamToolDefinitions({ enablePeerDelegation = true } = {}) {
         },
       },
     },
+    {
+      name: "rea_inspect_artifact",
+      description: "REA (Reverse Engineer Anything): statically inspect a binary, archive, ASAR, SQLite, or JS file inside /workspace with SHA-256 & Evidence ID provenance.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "Relative file path inside /workspace." },
+        },
+        required: ["path"],
+      },
+    },
+    {
+      name: "rea_byte_entropy",
+      description: "REA: compute windowed Shannon byte entropy and high/low entropy ranges for a file inside /workspace.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "Relative file path inside /workspace." },
+          block_size: { type: "number", description: "Window size in bytes (default 4096)." },
+        },
+        required: ["path"],
+      },
+    },
+    {
+      name: "rea_analyze_javascript",
+      description: "REA: analyze a JavaScript/Electron file, ASAR, or directory inside /workspace for imports, IPC channels, API origins, and source maps.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "Relative file or directory path inside /workspace." },
+        },
+        required: ["path"],
+      },
+    },
+    {
+      name: "rea_audit_release_exposure",
+      description: "REA: audit shipped files inside /workspace for redacted credential markers, Electron webPreferences flags, and source-map exposure.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "Relative file or directory path inside /workspace." },
+        },
+        required: ["path"],
+      },
+    },
   ];
 
   if (enablePeerDelegation) {
@@ -201,11 +257,15 @@ function htmlToText(html) {
     .slice(0, 12_000);
 }
 
+const MAX_SSE_CLIENTS = 64;
+const MAX_MEMORY_CHARS = 16_000;
+
 export function createTeamOrchestrator({
   db,
   workspaceDir,
   peerWaitTimeoutMs = 120_000,
   routineExpiryMs = 30 * 60 * 1000,
+  interactiveApprovalTimeoutMs = 10 * 60 * 1000,
   allowLoopbackDispatch = false,
   mockTurnHandler = null,
 } = {}) {
@@ -214,7 +274,12 @@ export function createTeamOrchestrator({
     path.join(path.dirname(process.env.FRAYMUS_DB_PATH || path.join(process.cwd(), "data", "fraymus.db")), "team-workspace");
   ensureWorkspaceSeeded(resolvedWorkspace);
 
-  const review = new AutoReviewEngine({ db, workspaceDir: resolvedWorkspace, routineExpiryMs });
+  const review = new AutoReviewEngine({
+    db,
+    workspaceDir: resolvedWorkspace,
+    routineExpiryMs,
+    interactiveExpiryMs: interactiveApprovalTimeoutMs,
+  });
   const queues = new Map();
   const peerWaiters = new Map();
   const activePeerEdges = new Set();
@@ -239,7 +304,15 @@ export function createTeamOrchestrator({
       db.setSetting("team_user_name", patch.userName.trim().slice(0, 60));
     }
     if (typeof patch.timeZone === "string" && patch.timeZone.trim()) {
-      db.setSetting("team_time_zone", patch.timeZone.trim().slice(0, 80));
+      const candidateTz = patch.timeZone.trim().slice(0, 80);
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: candidateTz }).format(new Date());
+      } catch {
+        const err = new Error(`Invalid IANA timeZone: "${candidateTz}"`);
+        err.status = 400;
+        throw err;
+      }
+      db.setSetting("team_time_zone", candidateTz);
     }
     if (typeof patch.autoReviewEnabled === "boolean") {
       db.setSetting("team_auto_review_enabled", patch.autoReviewEnabled);
@@ -304,10 +377,18 @@ export function createTeamOrchestrator({
   };
 
   const addSseClient = (res) => {
+    if (sseClients.size >= MAX_SSE_CLIENTS) {
+      return false;
+    }
     sseClients.add(res);
     res.on("close", () => {
       sseClients.delete(res);
     });
+    return true;
+  };
+
+  const removeSseClient = (res) => {
+    sseClients.delete(res);
   };
 
   const broadcast = (event) => {
@@ -420,9 +501,26 @@ export function createTeamOrchestrator({
       throw new Error("An agent cannot call ask_agent on itself.");
     }
 
-    const reverseEdge = `${target.id}->${from.id}`;
-    if (activePeerEdges.has(reverseEdge)) {
-      throw new Error(`Circular delegation prevented: ${target.name} is currently waiting on ${from.name}.`);
+    // Transitive DFS cycle detection across activePeerEdges (blocks 2-hop A<->B and N-hop A->B->C->A)
+    const hasPathToOrigin = (startId, goalId) => {
+      const visited = new Set([startId]);
+      const stack = [startId];
+      while (stack.length > 0) {
+        const curr = stack.pop();
+        for (const e of activePeerEdges) {
+          const [src, dst] = e.split("->");
+          if (src !== curr) continue;
+          if (dst === goalId) return true;
+          if (!visited.has(dst)) {
+            visited.add(dst);
+            stack.push(dst);
+          }
+        }
+      }
+      return false;
+    };
+    if (hasPathToOrigin(target.id, from.id)) {
+      throw new Error(`Circular delegation prevented: ${target.name} is already waiting in a cycle involving ${from.name}.`);
     }
 
     const edge = `${from.id}->${target.id}`;
@@ -495,6 +593,7 @@ export function createTeamOrchestrator({
     agentId,
     slot,
     isRoutineRun,
+    isPeerRun = false,
     signal,
     stateRun,
     toolSteps,
@@ -502,6 +601,9 @@ export function createTeamOrchestrator({
     args = {},
   }) => {
     if (signal?.aborted || isShutDown) throw new Error("ABORTED");
+    if (toolName === "ask_agent" && isPeerRun) {
+      return { ok: false, error: "Nested peer delegation (ask_agent inside a peer turn) is prohibited." };
+    }
 
     const detail = String(
       args.path || args.url || args.target_agent || args.targetAgent || args.destination || args.name || args.target || ""
@@ -563,12 +665,14 @@ export function createTeamOrchestrator({
     try {
       let output = "";
       if (toolName === "update_memory") {
-        if (args.target === "user") {
-          db.writeTeamUserMemory(String(args.content || ""));
+        const memTarget = String(args.target || "agent").trim().toLowerCase();
+        const safeContent = String(args.content || "").slice(0, MAX_MEMORY_CHARS);
+        if (memTarget === "user") {
+          db.writeTeamUserMemory(safeContent);
           broadcast({ type: "memoryChanged", target: "user" });
           output = "Updated shared USER.md successfully.";
         } else {
-          db.writeTeamAgentMemory(agentId, String(args.content || ""));
+          db.writeTeamAgentMemory(agentId, safeContent);
           broadcast({ type: "memoryChanged", target: "agent", agentId });
           output = `Updated ${slot.name}'s MEMORY.md successfully.`;
         }
@@ -608,13 +712,21 @@ export function createTeamOrchestrator({
           broadcast({ type: "routinesChanged", routines: getBootstrapState().routines });
           output = `Created routine "${created.name}" (${created.id}) [${created.cron}].`;
         } else if (act === "pause" || act === "resume") {
-          const updated = db.updateAgentRoutine(String(args.id || ""), { enabled: act === "resume" });
-          if (!updated) throw new Error(`Routine ${args.id} not found.`);
+          const existing = db.getAgentRoutine(String(args.id || ""));
+          if (!existing) throw new Error(`Routine ${args.id} not found.`);
+          if (existing.agent_id !== agentId) {
+            throw new Error(`Permission denied: routine ${args.id} belongs to another teammate.`);
+          }
+          const updated = db.updateAgentRoutine(existing.id, { enabled: act === "resume" });
           broadcast({ type: "routinesChanged", routines: getBootstrapState().routines });
           output = `${act === "pause" ? "Paused" : "Resumed"} routine "${updated.name}".`;
         } else if (act === "delete") {
-          const ok = db.deleteAgentRoutine(String(args.id || ""));
-          if (!ok) throw new Error(`Routine ${args.id} not found.`);
+          const existing = db.getAgentRoutine(String(args.id || ""));
+          if (!existing) throw new Error(`Routine ${args.id} not found.`);
+          if (existing.agent_id !== agentId) {
+            throw new Error(`Permission denied: routine ${args.id} belongs to another teammate.`);
+          }
+          db.deleteAgentRoutine(existing.id);
           broadcast({ type: "routinesChanged", routines: getBootstrapState().routines });
           output = `Deleted routine ${args.id}.`;
         } else {
@@ -672,6 +784,34 @@ export function createTeamOrchestrator({
       } else if (toolName === "check_rights_clearance") {
         const clearance = auditRightsClearanceCore(db, args || {});
         output = JSON.stringify(clearance);
+      } else if (toolName === "rea_inspect_artifact") {
+        const ev = saveReaEvidence(
+          db,
+          inspectArtifactCore({ workspaceDir: resolvedWorkspace, workspacePath: String(args.path || "") })
+        );
+        output = JSON.stringify(ev);
+      } else if (toolName === "rea_byte_entropy") {
+        const ev = saveReaEvidence(
+          db,
+          inspectByteEntropyCore({
+            workspaceDir: resolvedWorkspace,
+            workspacePath: String(args.path || ""),
+            blockSize: args.block_size,
+          })
+        );
+        output = JSON.stringify(ev);
+      } else if (toolName === "rea_analyze_javascript") {
+        const ev = saveReaEvidence(
+          db,
+          analyzeJavascriptApplicationCore({ workspaceDir: resolvedWorkspace, workspacePath: String(args.path || "") })
+        );
+        output = JSON.stringify(ev);
+      } else if (toolName === "rea_audit_release_exposure") {
+        const ev = saveReaEvidence(
+          db,
+          auditReleaseExposureCore({ workspaceDir: resolvedWorkspace, workspacePath: String(args.path || "") })
+        );
+        output = JSON.stringify(ev);
       } else {
         throw new Error(`Disallowed or unknown tool: ${toolName}`);
       }
@@ -745,6 +885,46 @@ export function createTeamOrchestrator({
       });
       if (!res.ok) return { text: `Write blocked: ${res.error}` };
       return { text: `${res.output} Inspect \`/workspace/${writeMatch[1]}\` in the Workspace tab.` };
+    }
+
+    // REA Reverse Engineering deterministic intents: "rea inspect <path>", "rea entropy <path>", "rea js <path>", "rea exposure <path>"
+    const reaCmdMatch = raw.match(/^(?:rea\s+)?(inspect-artifact|inspect|entropy|analyze-js|js|audit-exposure|exposure)\s+\/?(?:workspace\/)?([^\s]+)$/i);
+    if (reaCmdMatch && (slot.slot_code === "REA-01" || raw.toLowerCase().startsWith("rea ") || reaCmdMatch[1].toLowerCase() !== "inspect")) {
+      const sub = reaCmdMatch[1].toLowerCase();
+      const targetRel = reaCmdMatch[2];
+      const toolName =
+        sub === "entropy"
+          ? "rea_byte_entropy"
+          : sub === "analyze-js" || sub === "js"
+          ? "rea_analyze_javascript"
+          : sub === "audit-exposure" || sub === "exposure"
+          ? "rea_audit_release_exposure"
+          : "rea_inspect_artifact";
+      const res = await gateAndExecuteTool({
+        agentId: slot.id,
+        slot,
+        isRoutineRun: msg.role === "routine",
+        signal,
+        stateRun,
+        toolSteps,
+        toolName,
+        args: { path: targetRel },
+      });
+      if (!res.ok) return { text: `REA \`${toolName}\` failed on \`${targetRel}\`: ${res.error}` };
+      const ev = JSON.parse(res.output);
+      return {
+        text: [
+          `### REA Evidence Report · \`${ev.evidence_id}\``,
+          `- **Target:** \`${ev.subject?.label}\` · **Format:** \`${ev.subject?.format}\` · **SHA-256:** \`${ev.subject?.sha256}\``,
+          `- **Coverage:** \`${ev.coverage?.scope}\` (${ev.coverage?.status})`,
+          "",
+          "**Observations**",
+          ...(ev.observations || []).map((o) => `- ${o}`),
+          ...(ev.derivations?.length ? ["", "**Derivations**", ...ev.derivations.map((d) => `- ${d}`)] : []),
+          ...(ev.inferences?.length ? ["", "**Inferences**", ...ev.inferences.map((i) => `- ${i}`)] : []),
+          ...(ev.unknowns?.length ? ["", "**Unknowns**", ...ev.unknowns.map((u) => `- ${u}`)] : []),
+        ].join("\n"),
+      };
     }
 
     // Read file intent
@@ -886,6 +1066,7 @@ export function createTeamOrchestrator({
               agentId,
               slot,
               isRoutineRun: msg.role === "routine",
+              isPeerRun: msg.role === "peer",
               signal: abortController.signal,
               stateRun: state?.run,
               toolSteps,
@@ -896,7 +1077,7 @@ export function createTeamOrchestrator({
             return { result: res.output };
           },
         });
-        finalRawText = String(loopRes.content || "").trim() || "Completed the requested actions.";
+        finalRawText = String(loopRes.final_text || loopRes.content || "").trim() || "Completed the requested actions.";
       } else {
         const offline = await runDeterministicOfflineTurn({
           slot,
@@ -909,6 +1090,7 @@ export function createTeamOrchestrator({
       }
 
       if (state) state.run = null;
+      if (isShutDown) return;
 
       const { text, question } = splitQuestion(finalRawText);
       const replyMsg = db.addTeamMessage({
@@ -924,6 +1106,7 @@ export function createTeamOrchestrator({
       pushMessage(replyMsg);
     } catch (err) {
       if (state) state.run = null;
+      if (isShutDown) return;
       const rawErr = err?.message || String(err);
       const friendly = rawErr === "ABORTED" || abortController.signal.aborted ? "Stopped." : rawErr;
       const errMsg = db.addTeamMessage({
@@ -953,6 +1136,7 @@ export function createTeamOrchestrator({
 
       const beforeId = db.lastTeamMessageId();
       await runOne(agentId, next);
+      if (isShutDown) break;
       db.updateTeamMessage(next.id, { status: "done" });
 
       if (agentTurnWaiters.has(next.id)) {
@@ -967,8 +1151,10 @@ export function createTeamOrchestrator({
         answerPeer(next, beforeId);
       }
     }
-    broadcast({ type: "status", agentId, working: false, status: "" });
-    pushAgent(agentId);
+    if (!isShutDown) {
+      broadcast({ type: "status", agentId, working: false, status: "" });
+      pushAgent(agentId);
+    }
   };
 
   const enqueue = (msg) => {
@@ -1130,6 +1316,16 @@ export function createTeamOrchestrator({
         /* ignore */
       }
     }
+    for (const [, waiters] of agentTurnWaiters.entries()) {
+      for (const fn of waiters) {
+        try {
+          fn(null, new Error("Team orchestrator shut down"));
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    agentTurnWaiters.clear();
     sseClients.clear();
   };
 
@@ -1147,10 +1343,13 @@ export function createTeamOrchestrator({
         agentTurnWaiters.delete(userMsg.id);
         reject(new Error(`Timed out waiting for agent "${slot.name}" after ${timeoutMs}ms`));
       }, timeoutMs);
-      if (typeof t.unref === "function") t.unref();
       agentTurnWaiters.set(userMsg.id, [
-        (reply) => {
+        (reply, err) => {
           clearTimeout(t);
+          if (err) {
+            reject(err);
+            return;
+          }
           resolve({
             agent_id: slot.id,
             agent_name: slot.name,
@@ -1178,6 +1377,7 @@ export function createTeamOrchestrator({
     getBootstrapState,
     buildSystemPrompt,
     addSseClient,
+    removeSseClient,
     broadcast,
     pushAgent,
     pushMessage,

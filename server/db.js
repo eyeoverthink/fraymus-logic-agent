@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { CHANDRA_FLEET_SEEDS, MEDIA_DESIGN_AGENT_SEEDS, STARTER_WORKFLOWS } from "../src/lib/fleetSeeds.js";
+import { CHANDRA_FLEET_SEEDS, MEDIA_DESIGN_AGENT_SEEDS, REA_AGENT_SEEDS, STARTER_WORKFLOWS } from "../src/lib/fleetSeeds.js";
 import { SAMPLE_CHAIN_RUN } from "../src/lib/sampleChainData.js";
 import { crystallizeSkill, evaluateSvaJevCompliance, mintRunSvaReceipt, scanArtifactFactualDrift } from "./sva.js";
 
@@ -1970,13 +1970,13 @@ export function createDatabase(dbPath) {
         seeded = true;
       }
 
-      // Ensure the 5 Media & Design Studio agents (MD-01..MD-05) are present even on existing v2.2 DBs
+      // Ensure the 5 Media & Design Studio agents (MD-01..MD-05) and REA-01 (Reverse Engineer Anything) are present on existing DBs
       const existingCodes = new Set(
         db.prepare("SELECT slot_code FROM agent_slots").all().map((r) => r.slot_code)
       );
-      for (const mdSeed of MEDIA_DESIGN_AGENT_SEEDS) {
-        if (!existingCodes.has(mdSeed.slot_code)) {
-          repo.createAgentSlot(mdSeed);
+      for (const extraSeed of [...MEDIA_DESIGN_AGENT_SEEDS, ...REA_AGENT_SEEDS]) {
+        if (!existingCodes.has(extraSeed.slot_code)) {
+          repo.createAgentSlot(extraSeed);
           seeded = true;
         }
       }
@@ -2204,7 +2204,7 @@ export function createDatabase(dbPath) {
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "9.4.0",
+        version: "9.5.0",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),

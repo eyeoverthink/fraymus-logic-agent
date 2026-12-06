@@ -10,7 +10,7 @@ import {
   readWorkspaceFile,
   writeWorkspaceFile,
 } from "../team/workspace.js";
-import { readJsonBody, sendJson } from "./shared.js";
+import { issueSseTicket, readJsonBody, sendJson } from "./shared.js";
 
 export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj, pathname, method }) {
   if (!pathname.startsWith("/api/team")) return false;
@@ -25,8 +25,19 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
     return true;
   }
 
-  // Unified real-time SSE stream
+  // Issue short-lived single-use SSE ticket (keeps master FRAYMUS_ACCESS_KEY out of URLs/logs)
+  if (method === "POST" && pathname === "/api/team/events/ticket") {
+    const issued = issueSseTicket();
+    sendJson(res, 200, { ok: true, ...issued });
+    return true;
+  }
+
+  // Unified real-time SSE stream (capped at MAX_SSE_CLIENTS to prevent connection exhaustion)
   if (method === "GET" && pathname === "/api/team/events") {
+    if (!teamOrchestrator.addSseClient(res)) {
+      sendJson(res, 429, { error: "Too many concurrent SSE connections" });
+      return true;
+    }
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
@@ -34,19 +45,20 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
       "X-Accel-Buffering": "no",
     });
     res.write(`data: ${JSON.stringify({ type: "connected" })}\n\n`);
-    teamOrchestrator.addSseClient(res);
 
     const heartbeat = setInterval(() => {
       try {
         res.write(": ping\n\n");
       } catch {
         clearInterval(heartbeat);
+        teamOrchestrator.removeSseClient?.(res);
       }
     }, 20_000);
     if (typeof heartbeat.unref === "function") heartbeat.unref();
 
     req.on("close", () => {
       clearInterval(heartbeat);
+      teamOrchestrator.removeSseClient?.(res);
     });
     return true;
   }
@@ -65,7 +77,7 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
   }
   if (method === "PUT" && pathname === "/api/team/user-memory") {
     const body = await readJsonBody(req);
-    const content = typeof body?.content === "string" ? body.content : "";
+    const content = typeof body?.content === "string" ? body.content.slice(0, 16_000) : "";
     db.writeTeamUserMemory(content);
     teamOrchestrator.broadcast({ type: "memoryChanged", target: "user" });
     sendJson(res, 200, { ok: true, content });
@@ -143,7 +155,7 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
     }
     if (method === "PUT") {
       const body = await readJsonBody(req);
-      const content = typeof body?.content === "string" ? body.content : "";
+      const content = typeof body?.content === "string" ? body.content.slice(0, 16_000) : "";
       db.writeTeamAgentMemory(slot.id, content);
       teamOrchestrator.broadcast({ type: "memoryChanged", target: "agent", agentId: slot.id });
       sendJson(res, 200, { ok: true, content });
@@ -369,7 +381,7 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
         sendJson(res, 400, { error: "label, key_name, and raw_value are required" });
         return true;
       }
-      const sealed = encryptVaultSecret(db, raw);
+      const sealed = encryptVaultSecret(db, raw, key);
       const pub = db.upsertVaultSecret({ label, key_name: key, ...sealed });
       teamOrchestrator.broadcast({ type: "vaultChanged", vaultSecrets: db.listVaultSecretsPublic() });
       sendJson(res, 201, pub);

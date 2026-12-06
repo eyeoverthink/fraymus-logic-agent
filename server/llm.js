@@ -397,15 +397,21 @@ export async function invokeToolLoopLLM({
 } = {}) {
   const maxRounds = Math.min(3, Math.max(1, Number(maxToolRounds) || 3));
   const sealedPromptPack = screenAndSealText(String(prompt || ""), { enabled: membraneEnabled });
-  if (membraneEnabled && !sealedPromptPack.stats.auditClean && config?.isExternal && !mockTurnHandler) {
-    throw new Error(
-      `Privacy Membrane blocked outbound tool loop: residual leak (${sealedPromptPack.stats.leaks.length})`
-    );
+  const sealedSystemPack = screenAndSealText(String(systemPrompt || "").trim(), { enabled: membraneEnabled });
+  if (
+    membraneEnabled &&
+    config?.isExternal &&
+    !mockTurnHandler &&
+    (!sealedPromptPack.stats.auditClean || !sealedSystemPack.stats.auditClean)
+  ) {
+    const leakCount = sealedPromptPack.stats.leaks.length + sealedSystemPack.stats.leaks.length;
+    throw new Error(`Privacy Membrane blocked outbound tool loop: residual leak (${leakCount})`);
   }
 
   const allowedTools = Array.isArray(tools) ? tools : [];
   const allowedNames = new Set(allowedTools.map((t) => String(t?.name || "")).filter(Boolean));
-  const staticSystem = String(systemPrompt || "").trim();
+  const staticSystem =
+    config?.isExternal && !mockTurnHandler ? sealedSystemPack.sealedText : String(systemPrompt || "").trim();
   const toolsJson = JSON.stringify(allowedTools);
   const messages = [{ role: "user", content: sealedPromptPack.sealedText }];
 
@@ -445,14 +451,28 @@ export async function invokeToolLoopLLM({
               description: t.description || "",
               input_schema: t.inputSchema || { type: "object", properties: {} },
             })),
-            messages: messages.map((m) =>
-              m.role === "tool"
-                ? {
-                    role: "user",
-                    content: [{ type: "tool_result", tool_use_id: m.tool_call_id || "tool_0", content: String(m.content || "") }],
-                  }
-                : { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") }
-            ),
+            messages: messages.map((m) => {
+              if (m.role === "tool") {
+                return {
+                  role: "user",
+                  content: [{ type: "tool_result", tool_use_id: m.tool_call_id || "tool_0", content: String(m.content || "") }],
+                };
+              }
+              if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+                const blocks = [];
+                if (m.content) blocks.push({ type: "text", text: String(m.content) });
+                for (const tc of m.tool_calls) {
+                  blocks.push({
+                    type: "tool_use",
+                    id: tc.id,
+                    name: tc.function?.name || tc.name || "",
+                    input: tc._parsedArgs && typeof tc._parsedArgs === "object" ? tc._parsedArgs : {},
+                  });
+                }
+                return { role: "assistant", content: blocks };
+              }
+              return { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") };
+            }),
           }),
         });
         if (!res.ok) throw new Error(`Anthropic tool loop HTTP ${res.status}`);
@@ -483,22 +503,59 @@ export async function invokeToolLoopLLM({
               parameters: t.inputSchema || { type: "object", properties: {} },
             },
           })),
-          messages: [{ role: "system", content: staticSystem }, ...messages],
+          messages: [
+            { role: "system", content: staticSystem },
+            ...messages.map((m) => {
+              if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+                return {
+                  role: "assistant",
+                  content: m.content || null,
+                  tool_calls: m.tool_calls.map((tc) => ({
+                    id: tc.id,
+                    type: "function",
+                    function: {
+                      name: tc.function?.name || tc.name || "",
+                      arguments: tc.function?.arguments || JSON.stringify(tc._parsedArgs || {}),
+                    },
+                  })),
+                };
+              }
+              return m;
+            }),
+          ],
         }),
       });
       if (!res.ok) throw new Error(`LLM tool loop HTTP ${res.status}`);
       const data = await res.json();
       const msg = data?.choices?.[0]?.message || {};
-      const toolCalls = (msg.tool_calls || []).map((tc) => {
-        let parsedArgs = tc?.function?.arguments || {};
-        if (typeof parsedArgs === "string") {
-          try {
-            parsedArgs = JSON.parse(parsedArgs);
-          } catch {
-            parsedArgs = {};
+      const toolCalls = (msg.tool_calls || []).map((tc, idx) => {
+        const rawArgs = tc?.function?.arguments;
+        let parsedArgs = {};
+        let parseError = "";
+        if (typeof rawArgs === "string") {
+          const trimmed = rawArgs.trim();
+          if (trimmed) {
+            try {
+              const obj = JSON.parse(trimmed);
+              if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+                parsedArgs = obj;
+              } else {
+                parseError = "Tool arguments JSON must be an object";
+              }
+            } catch (err) {
+              parseError = err?.message || "Malformed JSON tool arguments";
+            }
           }
+        } else if (rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs)) {
+          parsedArgs = rawArgs;
         }
-        return { id: tc.id || `tc_${round}`, name: tc?.function?.name || "", arguments: parsedArgs };
+        return {
+          id: tc.id || `tc_${round}_${idx}`,
+          name: tc?.function?.name || "",
+          arguments: parsedArgs,
+          raw_arguments: typeof rawArgs === "string" ? rawArgs : JSON.stringify(parsedArgs),
+          parse_error: parseError,
+        };
       });
       return { content: msg.content || "", tool_calls: toolCalls };
     } finally {
@@ -530,14 +587,59 @@ export async function invokeToolLoopLLM({
 
     messages.push({
       role: "assistant",
-      content: finalText || JSON.stringify(calls),
+      content: finalText || null,
+      tool_calls: calls.map((c, idx) => ({
+        id: String(c?.id || `tc_${round}_${idx}`),
+        type: "function",
+        function: {
+          name: String(c?.name || "").trim(),
+          arguments:
+            typeof c?.raw_arguments === "string"
+              ? c.raw_arguments
+              : JSON.stringify(c?.arguments && typeof c.arguments === "object" ? c.arguments : {}),
+        },
+        _parsedArgs: c?.arguments && typeof c.arguments === "object" ? c.arguments : {},
+      })),
     });
+
+    const sealOutboundToolPayload = (payloadObj) => {
+      const rawJson = JSON.stringify(payloadObj);
+      if (!membraneEnabled || !config?.isExternal || mockTurnHandler) return rawJson;
+      return screenAndSealText(rawJson, { enabled: true }).sealedText;
+    };
 
     for (let i = 0; i < calls.length; i++) {
       const c = calls[i] || {};
       const toolName = String(c.name || "").trim();
       const callId = String(c.id || `tc_${round}_${i}`);
       const tStart = Date.now();
+
+      if (c.parse_error) {
+        const badArgsPayload = {
+          ok: false,
+          blocked: true,
+          error: "tool_arguments_invalid_json",
+          detail: c.parse_error,
+          tool: toolName,
+        };
+        toolTrace.push({
+          round,
+          call_id: callId,
+          tool: toolName,
+          allowed: allowedNames.has(toolName),
+          blocked: true,
+          failed: true,
+          duration_ms: Date.now() - tStart,
+          result: badArgsPayload,
+        });
+        messages.push({
+          role: "tool",
+          tool_call_id: callId,
+          name: toolName,
+          content: sealOutboundToolPayload(badArgsPayload),
+        });
+        continue;
+      }
 
       if (!allowedNames.has(toolName)) {
         const blockedPayload = { ok: false, blocked: true, error: "tool_not_in_allowlist", tool: toolName };
@@ -554,7 +656,7 @@ export async function invokeToolLoopLLM({
           role: "tool",
           tool_call_id: callId,
           name: toolName,
-          content: JSON.stringify(blockedPayload),
+          content: sealOutboundToolPayload(blockedPayload),
         });
         continue;
       }
@@ -575,7 +677,7 @@ export async function invokeToolLoopLLM({
           role: "tool",
           tool_call_id: callId,
           name: toolName,
-          content: JSON.stringify(out),
+          content: sealOutboundToolPayload(out),
         });
       } catch (err) {
         const errPayload = { ok: false, error: err?.message || "Tool execution failed" };
@@ -594,7 +696,7 @@ export async function invokeToolLoopLLM({
           role: "tool",
           tool_call_id: callId,
           name: toolName,
-          content: JSON.stringify(errPayload),
+          content: sealOutboundToolPayload(errPayload),
         });
       }
     }

@@ -37,6 +37,7 @@ const NAV_ITEMS = [
   { to: "/ledger", label: "Ledger", badge: "Evidence", icon: BookMarked },
   { to: "/fleet", label: "Agent Fleet", badge: "Slots", icon: Bot },
   { to: "/team", label: "Team OS", badge: "Live", icon: MessageSquare },
+  { to: "/rea", label: "REA Reverse Eng", badge: "Binary/JS", icon: Search },
   { to: "/bus", label: "Live Bus", badge: "chain.*", icon: Activity },
   { to: "/stack", label: "Chandra Stack", badge: "Forge", icon: Layers },
   { to: "/settings", label: "Engine & Keys", badge: "Local", icon: Settings },

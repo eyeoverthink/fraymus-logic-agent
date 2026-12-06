@@ -19,7 +19,9 @@ function normalizeRelWorkspacePath(rawPath) {
   }
   const cleaned = normalizedSlashes
     .replace(/^\/workspace\/+/, "")
-    .replace(/^\.\/+/, "");
+    .replace(/^\.\/+/, "")
+    .replace(/\/+/g, "/")
+    .replace(/\/+$/, "");
   if (!cleaned || cleaned === ".") {
     throw new Error("A valid relative file path inside /workspace is required.");
   }
@@ -38,12 +40,17 @@ export function resolveWorkspacePath(rootDir, relPath) {
     throw new Error("Access outside /workspace is prohibited.");
   }
 
-  // Ensure existing parent directories do not symlink outside workspace root
-  const parentDir = path.dirname(target);
-  if (fs.existsSync(parentDir)) {
-    const realParent = fs.realpathSync(parentDir);
-    const parentRel = path.relative(resolvedRoot, realParent);
-    if (parentRel.startsWith("..") || path.isAbsolute(parentRel)) {
+  // Walk up to the nearest existing ancestor so nested paths under a symlink/junction cannot escape /workspace
+  let ancestor = path.dirname(target);
+  while (!fs.existsSync(ancestor)) {
+    const up = path.dirname(ancestor);
+    if (up === ancestor) break;
+    ancestor = up;
+  }
+  if (fs.existsSync(ancestor)) {
+    const realAncestor = fs.realpathSync(ancestor);
+    const ancRel = path.relative(resolvedRoot, realAncestor);
+    if (ancRel.startsWith("..") || path.isAbsolute(ancRel)) {
       throw new Error("Symlink escape outside /workspace is prohibited.");
     }
   }
@@ -159,10 +166,16 @@ export function deleteWorkspaceFile(rootDir, relPath) {
 // AES-256-GCM Encrypted Vault Helpers
 // ---------------------------------------------------------------------------
 
-export function deriveVaultKey(db) {
+export function deriveVaultKey(db, { legacyAccessKey = false } = {}) {
   const kp = getOrCreateAgencyKeypair(db);
-  const material = `${process.env.FRAYMUS_ACCESS_KEY || ""}|${kp.seedHex || kp.fxId}|fraymus-vault-v1`;
-  return crypto.scryptSync(material, "fraymus-sovereign-vault-salt", 32);
+  // Decoupled from HTTP auth key (FRAYMUS_ACCESS_KEY) rotation so enabling/rotating LAN auth never bricks Vault rows
+  const rootSecret = legacyAccessKey
+    ? `${process.env.FRAYMUS_ACCESS_KEY || ""}|${kp.seedHex || kp.fxId}|fraymus-vault-v1`
+    : `${process.env.FRAYMUS_VAULT_MASTER_KEY || ""}|${kp.seedHex || kp.fxId}|fraymus-vault-v2`;
+  const salt = legacyAccessKey
+    ? "fraymus-sovereign-vault-salt"
+    : `fraymus-sovereign-vault-v2:${kp.fxId || "local"}`;
+  return crypto.scryptSync(rootSecret, salt, 32);
 }
 
 export function maskSecretHint(rawValue) {
@@ -171,10 +184,14 @@ export function maskSecretHint(rawValue) {
   return `••••••••${s.slice(-4)}`;
 }
 
-export function encryptVaultSecret(db, rawValue) {
+export function encryptVaultSecret(db, rawValue, keyName = "") {
   const key = deriveVaultKey(db);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+  const aadKey = String(keyName || "").trim();
+  if (aadKey) {
+    cipher.setAAD(Buffer.from(`vault:${aadKey}`, "utf8"));
+  }
   const enc = Buffer.concat([cipher.update(String(rawValue || ""), "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return {
@@ -189,16 +206,36 @@ export function decryptVaultSecret(db, rec) {
   if (!rec || !rec.encrypted_value || !rec.iv_hex || !rec.tag_hex) {
     throw new Error("Corrupted or missing encrypted Vault record.");
   }
-  const key = deriveVaultKey(db);
-  const decipher = crypto.createDecipheriv(
-    "aes-256-gcm",
-    key,
-    Buffer.from(rec.iv_hex, "hex")
-  );
-  decipher.setAuthTag(Buffer.from(rec.tag_hex, "hex"));
-  const dec = Buffer.concat([
-    decipher.update(Buffer.from(rec.encrypted_value, "base64")),
-    decipher.final(),
-  ]);
-  return dec.toString("utf8");
+  const tryDecrypt = (key, aadStr) => {
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(rec.iv_hex, "hex"));
+    if (aadStr) {
+      decipher.setAAD(Buffer.from(aadStr, "utf8"));
+    }
+    decipher.setAuthTag(Buffer.from(rec.tag_hex, "hex"));
+    const dec = Buffer.concat([
+      decipher.update(Buffer.from(rec.encrypted_value, "base64")),
+      decipher.final(),
+    ]);
+    return dec.toString("utf8");
+  };
+
+  const keyV2 = deriveVaultKey(db);
+  const aadKey = String(rec.key_name || "").trim();
+  if (aadKey) {
+    try {
+      return tryDecrypt(keyV2, `vault:${aadKey}`);
+    } catch {
+      // Fall through only for legacy pre-v9.5 rows created without AAD
+    }
+  }
+  try {
+    return tryDecrypt(keyV2, "");
+  } catch (errV2) {
+    // Legacy v9.4 rows encrypted with FRAYMUS_ACCESS_KEY mixed into scrypt
+    try {
+      return tryDecrypt(deriveVaultKey(db, { legacyAccessKey: true }), "");
+    } catch {
+      throw errV2;
+    }
+  }
 }

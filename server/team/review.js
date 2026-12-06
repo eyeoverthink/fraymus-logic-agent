@@ -19,7 +19,19 @@ function normalizeRelWorkspacePath(raw) {
     .replace(/^\/+/, "")
     .replace(/^workspace\/+/, "")
     .replace(/^\.\/+/, "")
+    .replace(/\/+/g, "/")
+    .replace(/\/+$/, "")
     .toLowerCase();
+}
+
+function extractRulePathCandidates(rl) {
+  const candidates = [];
+  const re = /(?:^|[\s`"'(])(\/?(?:[a-z0-9_.-]+\/)*(?:\.[a-z0-9][a-z0-9._-]*|[a-z0-9_-]+(?:\.[a-z0-9_-]+)+))(?=$|[\s`"'(),;:!?])/gi;
+  for (const m of String(rl || "").matchAll(re)) {
+    const clean = normalizeRelWorkspacePath(m[1]);
+    if (clean) candidates.push(clean);
+  }
+  return candidates;
 }
 
 export function signApprovalDecisionReceipt(db, card, decision) {
@@ -72,10 +84,11 @@ export function verifyApprovalDecisionReceipt(receipt) {
 }
 
 export class AutoReviewEngine {
-  constructor({ db, workspaceDir, routineExpiryMs = 30 * 60 * 1000 }) {
+  constructor({ db, workspaceDir, routineExpiryMs = 30 * 60 * 1000, interactiveExpiryMs = 10 * 60 * 1000 }) {
     this.db = db;
     this.workspaceDir = workspaceDir;
     this.routineExpiryMs = routineExpiryMs;
+    this.interactiveExpiryMs = interactiveExpiryMs;
     this.pending = new Map();
   }
 
@@ -170,10 +183,12 @@ export class AutoReviewEngine {
     const exactStructured = `Allow automatically [${toolName}]: ${actionSummary}`.toLowerCase();
     const exactLegacy = `Allow automatically: ${actionSummary}`.toLowerCase();
     const toolWide = `Allow automatically [${toolName}]: *`.toLowerCase();
+    const allowWildcard = !BUILTIN_GATED_TOOLS.has(toolName);
 
     return allowRules.find((r) => {
       const rl = r.rule.trim().toLowerCase();
-      return rl === exactStructured || rl === exactLegacy || rl === toolWide;
+      if (rl === exactStructured || rl === exactLegacy) return true;
+      return allowWildcard && rl === toolWide;
     });
   }
 
@@ -183,9 +198,8 @@ export class AutoReviewEngine {
       rl.includes("overwrit") || rl.includes("modif") || rl.includes("replace");
     if (!mentionsOverwriteOrModify) return false;
 
-    const rawPaths = rl.match(/[a-z0-9_/-]+\.[a-z0-9]+/g) || [];
-    for (const rawP of rawPaths) {
-      const cleanRulePath = normalizeRelWorkspacePath(rawP);
+    const pathCandidates = extractRulePathCandidates(rl);
+    for (const cleanRulePath of pathCandidates) {
       if (cleanRulePath && normalizedTargetPath === cleanRulePath) {
         return true;
       }
@@ -223,9 +237,8 @@ export class AutoReviewEngine {
     }
     if (toolName === "workspace_write") {
       const targetPath = normalizeRelWorkspacePath(args.path);
-      const rawPaths = rl.match(/[a-z0-9_/-]+\.[a-z0-9]+/g) || [];
-      for (const rawP of rawPaths) {
-        const cleanRulePath = normalizeRelWorkspacePath(rawP);
+      const pathCandidates = extractRulePathCandidates(rl);
+      for (const cleanRulePath of pathCandidates) {
         if (cleanRulePath && targetPath === cleanRulePath) {
           if (rl.includes("overwrit")) continue;
           return true;
@@ -258,7 +271,8 @@ export class AutoReviewEngine {
     onCardExpired,
   }) {
     const now = Date.now();
-    const expiresAt = isRoutineRun ? now + this.routineExpiryMs : undefined;
+    const ttlMs = isRoutineRun ? this.routineExpiryMs : this.interactiveExpiryMs;
+    const expiresAt = ttlMs > 0 ? now + ttlMs : undefined;
     const card = {
       id: `ap_${crypto.randomBytes(5).toString("hex")}`,
       agent_id: agentId,
@@ -285,7 +299,7 @@ export class AutoReviewEngine {
           this.db.upsertAgentApproval(item.card);
           if (onCardExpired) onCardExpired(item.card);
           resolve("deny");
-        }, this.routineExpiryMs);
+        }, ttlMs);
         if (typeof timer.unref === "function") timer.unref();
       }
 

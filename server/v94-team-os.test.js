@@ -275,7 +275,7 @@ test("v9.4 Crash Recovery, Interactive Approvals + Ed25519 Receipt, P2P Delegati
     assert.equal(webhookHits[0].auth, `Bearer ${secretVal}`);
 
     // 6. Piped Stdio 26-Tool MCP Check for new v9.4 tools
-    assert.equal(TOOLS.length, 26);
+    assert.equal(TOOLS.length, 29);
     const mcpIn =
       [
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
@@ -306,8 +306,8 @@ test("v9.4 Crash Recovery, Interactive Approvals + Ed25519 Receipt, P2P Delegati
       env: { ...process.env, FRAYMUS_DB_PATH: env.dbPath },
     });
     const mcpLines = mcpOut.trim().split(/\r?\n/).map((l) => JSON.parse(l));
-    assert.equal(mcpLines[0].result.serverInfo.version, "9.4.0");
-    assert.equal(mcpLines[1].result.tools.length, 26);
+    assert.equal(mcpLines[0].result.serverInfo.version, "9.5.0");
+    assert.equal(mcpLines[1].result.tools.length, 29);
     assert.equal(mcpLines[2].result.structuredContent.ok, true);
     assert.equal(mcpLines[3].result.structuredContent.requires_approval, true);
   } finally {

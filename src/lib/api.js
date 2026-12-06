@@ -515,6 +515,7 @@ export const api = {
 
   // FRAYMUS v9.4.0 — Live Autonomous Team OS (/api/team/*)
   getTeamState: () => request("/api/team/state"),
+  createTeamSseTicket: () => request("/api/team/events/ticket", { method: "POST" }),
   updateTeamSettings: (patch) => request("/api/team/settings", { method: "PATCH", body: patch }),
   getTeamMessages: (agentId) => request(`/api/team/agents/${encodeURIComponent(agentId)}/messages`),
   sendTeamMessage: (agentId, text, answer = null) =>
@@ -566,4 +567,13 @@ export const api = {
   addTeamVaultSecret: (payload) => request("/api/team/vault", { method: "POST", body: payload }),
   deleteTeamVaultSecret: (id) =>
     request(`/api/team/vault/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
+  // FRAYMUS v9.5.0 — REA (Reverse Engineer Anything) Agent & Workbench (/api/rea/*)
+  getReaStatus: () => request("/api/rea/status"),
+  listReaEvidence: (limit = 30) => request("/api/rea/evidence", { query: { limit } }),
+  reaInspectArtifact: (payload) => request("/api/rea/inspect", { method: "POST", body: payload }),
+  reaByteEntropy: (payload) => request("/api/rea/entropy", { method: "POST", body: payload }),
+  reaAnalyzeJs: (payload) => request("/api/rea/analyze-js", { method: "POST", body: payload }),
+  reaAuditExposure: (payload) => request("/api/rea/audit-exposure", { method: "POST", body: payload }),
+  reaCompareArtifacts: (payload) => request("/api/rea/compare", { method: "POST", body: payload }),
 };

@@ -5,13 +5,14 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { createDatabase } from "./db.js";
 import { loadEnv } from "./env.js";
-import { recoverStuckRenderJobs, safeSecretEqual, shutdownActiveFfmpegChildren } from "./media/index.js";
+import { recoverStuckRenderJobs, shutdownActiveFfmpegChildren } from "./media/index.js";
 import { handleCoreRoutes } from "./routes/core.js";
 import { handleMediaRoutes } from "./routes/media.js";
 import { handleMcpRoutes } from "./routes/mcp.js";
 import { handlePortalRoutes } from "./routes/portals.js";
+import { handleReaRoutes } from "./routes/rea.js";
 import { handleTeamRoutes } from "./routes/team.js";
-import { isAuthorized, MIME_TYPES, sendJson } from "./routes/shared.js";
+import { consumeSseTicket, isAuthorized, MIME_TYPES, sendJson } from "./routes/shared.js";
 import { createFraymusMcpHandler } from "./sva-mcp.mjs";
 import { createTeamOrchestrator } from "./team/orchestrator.js";
 
@@ -73,16 +74,17 @@ export function createAppServer({
 
       // 4. API Auth Guard + Authenticated Domain Routers
       if (pathname.startsWith("/api/")) {
-        const expectedKey = (process.env.FRAYMUS_ACCESS_KEY || "").trim();
-        const sseQueryAuthorized =
+        // Short-lived single-use SSE ticket avoids exposing master FRAYMUS_ACCESS_KEY in URL query strings
+        const sseTicketAuthorized =
+          method === "GET" &&
           pathname === "/api/team/events" &&
-          expectedKey &&
-          safeSecretEqual(urlObj.searchParams.get("key") || "", expectedKey);
-        if (!isAuthorized(req) && !sseQueryAuthorized) {
+          consumeSseTicket(urlObj.searchParams.get("ticket") || "");
+        if (!isAuthorized(req) && !sseTicketAuthorized) {
           return sendJson(res, 401, { error: "Unauthorized: valid FRAYMUS_ACCESS_KEY required" });
         }
         if (await handleCoreRoutes(req, res, ctx)) return;
         if (await handleTeamRoutes(req, res, ctx)) return;
+        if (await handleReaRoutes(req, res, ctx)) return;
         if (await handleMediaRoutes(req, res, ctx)) return;
         return sendJson(res, 404, { error: `Unknown API endpoint: ${method} ${pathname}` });
       }
@@ -107,7 +109,7 @@ export function createAppServer({
 
       sendJson(res, 200, {
         service: "FRAYMUS Logic Agent API",
-        version: "9.4.0",
+        version: "9.5.0",
         hint: "Run `npm run dev` for development or `npm run build && npm start` for production.",
       });
     } catch (err) {
