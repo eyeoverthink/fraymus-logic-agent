@@ -58,6 +58,8 @@ export * from "./agencyOs.js";
 export * from "./asyncFfmpeg.js";
 export * from "./showCartridges.js";
 export * from "./studioV91Engine.js";
+export * from "./promptCacheDoctor.js";
+export * from "./directorCraftCompiler.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

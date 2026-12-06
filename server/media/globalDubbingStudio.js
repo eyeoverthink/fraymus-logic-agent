@@ -10,7 +10,12 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { getPreferredVideoEncodeArgs, runFfmpegAsync } from "./asyncFfmpeg.js";
+import {
+  ffprobeVideoAsync,
+  getPreferredVideoEncodeArgs,
+  measureEbuR128Async,
+  runFfmpegAsync,
+} from "./asyncFfmpeg.js";
 import {
   buildCircularAlphaPipAssets,
   buildSpeechActivityExpression,
@@ -21,7 +26,6 @@ import { runFraymusBandSession } from "./fraymusBand.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
 import { listAvailableBackdropVideos } from "./showrunnerStudio.js";
-import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { synthesizeNeuralVoiceover } from "./voiceover.js";
 
 export const DUB_LANGUAGES = [
@@ -332,7 +336,7 @@ export async function dubVideoMultiLanguageCore(
     srcPath = tempSlatePath;
   }
 
-  const vProbe = ffprobeVideo(srcPath);
+  const vProbe = await ffprobeVideoAsync(srcPath);
   const srcDur = Math.max(1, Number(vProbe?.format?.duration) || 4);
   const vStream = (vProbe?.streams || []).find((s) => s.codec_type === "video") || {};
   const outW = Number(vStream.width) || 1280;
@@ -381,10 +385,10 @@ export async function dubVideoMultiLanguageCore(
       });
       if (nRes?.neural_loop_path && fs.existsSync(nRes.neural_loop_path)) {
         neuralLoopPath = nRes.neural_loop_path;
-        neuralLoopDur = Math.max(0.5, Number(ffprobeVideo(neuralLoopPath)?.format?.duration) || 4.0);
+        neuralLoopDur = Math.max(0.5, Number((await ffprobeVideoAsync(neuralLoopPath))?.format?.duration) || 4.0);
         if (nRes.neural_idle_path && fs.existsSync(nRes.neural_idle_path)) {
           neuralIdlePath = nRes.neural_idle_path;
-          neuralIdleDur = Math.max(0.5, Number(ffprobeVideo(neuralIdlePath)?.format?.duration) || 4.0);
+          neuralIdleDur = Math.max(0.5, Number((await ffprobeVideoAsync(neuralIdlePath))?.format?.duration) || 4.0);
         }
         const pipSize = Math.max(160, Math.round(Math.min(outW, outH) * 0.28) & ~1);
         neuralPipAssets = buildCircularAlphaPipAssets(mediaDir, {
@@ -614,7 +618,7 @@ export async function dubVideoMultiLanguageCore(
         try { fs.unlinkSync(assPath); } catch { /* ignore */ }
       }
 
-      const ebu = measureEbuR128(dubMp4Path);
+      const ebu = await measureEbuR128Async(dubMp4Path);
       const mp4Buf = fs.readFileSync(dubMp4Path);
       const sha256 = crypto.createHash("sha256").update(mp4Buf).digest("hex");
 

@@ -18,7 +18,7 @@ import { stampProvenanceGlyph, verifyProvenanceGlyph } from "./glyphsmith.js";
 import { listLaunchEmpireRuns } from "./launchEmpireAutopilot.js";
 import { buildZipBuffer, listPremierePortals } from "./premierePortal.js";
 
-const SECRET_KEY_RE = /(api_key|provider_keys|webhook_secret|access_key|secret|token|password|private_key|seed_hex|authorization|credential)/i;
+const SECRET_KEY_RE = /(api_key|provider_keys|webhook_secret|access_key|secret|token|password|private_key|seed_hex|authorization|credential|signed_client_url)/i;
 
 export function resolvePrivateBackupsDir(mediaDir) {
   const dir = path.resolve(mediaDir || "./data/media", "..", "backups");

@@ -398,7 +398,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     nanda_agent_facts: "MIT-NANDA-AGENTFACTS/0.3",
     oaw_profile: "open-agentic-web-mvp-0.3",
     name: "FRAYMUS Sovereign Logic & Media Studio",
-    version: "9.2.0",
+    version: "9.3.0",
     publisher: "eyeoverthink",
     agency_fx_id: kp.fxId,
     public_key_ed25519_hex: kp.publicKeyHex,
@@ -441,6 +441,8 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
       rights_clearance: `${origin}/api/agency/clearance`,
       cartridges: `${origin}/api/media/cartridges`,
       ag_ui_stream: `${origin}/api/ag-ui/stream`,
+      director_craft: `${origin}/api/media/director-craft/compile`,
+      cache_doctor: `${origin}/api/system/cache-doctor`,
     },
   };
 }
@@ -449,7 +451,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
   const kp = getOrCreateAgencyKeypair(db);
   return {
     schema: "OAW-MANIFEST/0.3",
-    version: "9.2.0",
+    version: "9.3.0",
     id: "fraymus_sovereign_hub",
     fx_id: kp.fxId,
     origin,
@@ -476,6 +478,8 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "fraymus_compile_task_dag", effect: "read", description: "Compile dependent tasks into parallel execution waves & Mermaid DAG" },
       { name: "fraymus_recommend_model_fit", effect: "read", description: "Hardware, NVENC & geo-license model fit recommender" },
       { name: "fraymus_build_redacted_error_report", effect: "read", description: "Scrub secrets/PII from stack traces for external AI troubleshooting" },
+      { name: "fraymus_compile_director_craft", effect: "read", description: "Compile Typed Ref Isolation locks, semantic disambiguation & LOOK A/B vector match-cuts" },
+      { name: "fraymus_audit_prompt_cache_doctor", effect: "read", description: "Audit & clean prefix-cache breaking timestamps/TODOs/conflicts in rules files" },
     ],
   };
 }

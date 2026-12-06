@@ -11,11 +11,15 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { getPreferredVideoEncodeArgs, runFfmpegAsync } from "./asyncFfmpeg.js";
+import {
+  ffprobeVideoAsync,
+  getPreferredVideoEncodeArgs,
+  measureEbuR128Async,
+  runFfmpegAsync,
+} from "./asyncFfmpeg.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
 import { listAvailableBackdropVideos } from "./showrunnerStudio.js";
-import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 
 export const REFRAME_MODES = [
   {
@@ -321,7 +325,7 @@ export async function extractViralClipsCore(
     srcPath = tempSlatePath;
   }
 
-  const probe = ffprobeVideo(srcPath);
+  const probe = await ffprobeVideoAsync(srcPath);
   const srcDur = Math.max(3.0, Number(probe?.format?.duration) || 9.0);
   const hasAudio = Boolean((probe?.streams || []).some((s) => s.codec_type === "audio"));
   const validMode = reframe_mode === "center-crop" ? "center-crop" : "blurred-pillars";
@@ -405,7 +409,7 @@ export async function extractViralClipsCore(
         try { fs.unlinkSync(assPath); } catch { /* ignore */ }
       }
 
-      const ebu = hasAudio ? measureEbuR128(clipPath) : null;
+      const ebu = hasAudio ? await measureEbuR128Async(clipPath) : null;
       const buf = fs.readFileSync(clipPath);
       const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
 

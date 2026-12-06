@@ -1,21 +1,19 @@
-# FRAYMUS Logic Agent (`v9.2.0` — 5 Studio Modules, Inline Plan Annotations, AG-UI SSE & 20-Tool MCP)
+# FRAYMUS Logic Agent (`v9.3.0` — Modular Routers, `<500 kB` Bundle, Native Tool-Calling Loop, Director Craft Compiler & Prompt Cache Doctor)
 
-[![Release: v9.2.0](https://img.shields.io/badge/release-v9.2.0%20Studio%20%2B%20AG--UI-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v9.3.0](https://img.shields.io/badge/release-v9.3.0%20Round%207%20Upgraded-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: RTX ComfyUI · Blender 5.3 · Whisper · Ollama · FFmpeg](https://img.shields.io/badge/local%20stack-RTX%20ComfyUI%20%C2%B7%20Blender%205.3%20%C2%B7%20Whisper%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#3-system-architecture)
-[![Yin/Yang Audit Loop](https://img.shields.io/badge/Yin%2FYang%20Protocol-Round%207%20Open-10b981.svg)](YIN_YANG_PROTOCOL.md)
+[![Yin/Yang Audit Loop](https://img.shields.io/badge/Yin%2FYang%20Protocol-Round%208%20Open-10b981.svg)](YIN_YANG_PROTOCOL.md)
 [![Visual Proofs: 89 Live Verified](https://img.shields.io/badge/live%20proofs-89%20screenshots-f59e0b.svg)](#5-flagship-live-visual-proofs)
 
-> **What's New in `v9.2.0` (Atop `v9.1.0`'s Async FFmpeg Engine, 3 Normalized SQLite Tables & Dual-Mode Premiere Tokens):**
-> - **5 Abstracted Studio & Agentic Modules (`server/media/studioV91Engine.js`, `server/index.js`):**
->   1. **Two-Stage Motion-Transfer Swap (`POST /api/media/swap/check-mask` → `POST /api/media/swap/generate`):** Geo/license/biometric-consent preflight before gated async FFmpeg compositing (`fix_faces`, `no_lip_sync`, NVENC -> `libx264` fallback).
->   2. **Offline Custom Vocabulary (`GET`/`PUT /api/media/vocab`, `POST /api/media/vocab/apply`):** Deterministic longest-match term normalization with optional SVA StreamSeal PII/secret redaction.
->   3. **Inline Plan Annotations + Parallel Task DAG Compiler (`server/db.js`, `/approve`, `POST /api/planner/compile-dag`):** Indexed `run_annotations` SQLite table + Kahn topological wave compiler surfaced on `/approve`.
->   4. **Self-Healing Watchdog & Secret-Scrubbed Error Report (`POST /api/system/watchdog`, `POST /api/system/error-report`):** Stale render-queue recovery + regex/SVA credential scrubber (`Bearer`, `whsec_`, `sk-`, `AIza`, `ghp_`, `?token=`).
->   5. **Hardware + Geo-License Model Fit Recommender (`GET /api/system/model-fit`):** Scores local runtimes against host RAM/VRAM, `h264_nvenc` readiness, regional policies, and commercial licenses.
-> - **AG-UI SSE Stream & 20-Tool MCP (`POST /api/ag-ui/stream`, `server/sva-mcp.mjs`, `svaSecurityHub.js`):** Live `text/event-stream` execution lifecycle (`RUN_STARTED` → `STEP_STARTED` → `TEXT_MESSAGE_*` → `STATE_SNAPSHOT` → `RUN_FINISHED`) plus 4 new TDQS A-grade MCP tools (`20` total).
+> **What's New in `v9.3.0` (Round 7 Cross-Audit Closures + Part B Architecture + Prompt Cache Doctor):**
+> - **Modular Router Decomposition & `174 kB` Main Bundle (`server/routes/{shared,mcp,portals,core,media}.js`, `src/router.jsx`, `vite.config.js`):** Split `server/index.js` (`~3,240` LOC -> `115` LOC) into 4 domain routers and lazy-loaded all 10 non-primary SPA routes + `vendor-react`/`vendor-markdown` chunks, slashing `dist/assets/index-*.js` from `696 kB` down to **`174.2 kB`** (`49 kB` gzip).
+> - **Native Fail-Closed Tool-Calling Loop (`server/llm.js`, `server/chain/engine.js`):** Added `invokeToolLoopLLM()` + `INTERNAL_CHAIN_TOOLS` (`verify_receipt`, `recall_memory`, `scan_security`, `check_rights_clearance`, `maxToolRounds <= 3`) with ledger & `SVA-ER/1` Ed25519 audit provenance.
+> - **Director's Prompt & VFX Craft Compiler (`server/media/directorCraftCompiler.js`):** Typed Reference Isolation locks (`style_only`, `place_only`, `identity_only`, `start_end_pin`), Semantic Disambiguation Linter (`crane`, `pan`, `shoot`, `shot`, `dolly` + `[Bans] Fail if...`), and `LOOK A / LOOK B` directional vector match-cut compiler.
+> - **Prompt Cache Doctor & Live Cache Meter (`server/media/promptCacheDoctor.js`):** Audits and cleans prefix-cache-busting timestamps, volatile TODOs, domain bloat & contradictory rules (`after_issues = 0`), plus `GET /api/system/cache-meter` & **22-tool MCP** (`server/sva-mcp.mjs`).
+> - **Round 7 Part A Security & Async Closures:** Stripped `client_token`/`signed_client_url` from public MCP/backup lists, added expiring/revocable Premiere tokens, `AbortSignal` queue cleanup + async FFprobe/LUFS across all 5 async hotspots, and hard deadline sockets on `postSafePinnedJsonWebhook()`.
 
 **FRAYMUS** is a local-first, single-operator sovereign AI workstation, logic-chain execution engine, multi-studio media/3D/merch production factory, cryptographic governance lab, and client-delivery portal built on **zero-framework Node.js 22.5+ (`node:http`, `node:sqlite`, `node:crypto`)** and **React 19 + Vite 6**.
 
@@ -25,18 +23,18 @@ It is designed so one creator or independent studio can ideate, reason, audit, s
 
 ---
 
-## Verified Repository Snapshot (`v9.2.0`)
+## Verified Repository Snapshot (`v9.3.0`)
 
 | Metric | Verified Ground Truth | Source Location |
 | :--- | :--- | :--- |
-| **Version / License** | `9.2.0` · `Apache-2.0` · ESM (`"type": "module"`) | [`package.json`](package.json) |
+| **Version / License** | `9.3.0` · `Apache-2.0` · ESM (`"type": "module"`) | [`package.json`](package.json) |
 | **Database Engine** | **17 SQLite WAL tables** (`13` core + `premiere_portals`, `render_queue_jobs`, `premiere_revisions`, `run_annotations`) via `node:sqlite` | [`server/db.js`](server/db.js) |
-| **Async Media & AI Engines** | **55 runtime engines** (including `asyncFfmpeg.js`, `studioV91Engine.js`, `agencyOs.js`, `showCartridges.js`, `webhookSecurity.js`) | [`server/media/`](server/media/) |
-| **Frontend SPA Surface** | **11 top-level routes** (with `/approve` Inline Plan Annotations & Parallel Wave DAG preview) + **36 lazy-split studio chunks** across **41 studios** | [`src/routes/`](src/routes/) · [`vite.config.js`](vite.config.js) |
-| **Public Zero-Login Portals** | **4 public portals** (`/showcase`, `/premiere/:slug` + dual-mode `?token=`, `/intake`, `/phone-cam`) + **AG-UI SSE** + **Open Agentic Web** | [`server/media/apexCockpitEngine.js`](server/media/apexCockpitEngine.js) · [`server/media/premierePortal.js`](server/media/premierePortal.js) |
-| **MCP (`2025-11-25`) & A2A** | **20 schema-validated tools** over both stdio (`node server/sva-mcp.mjs`) & Streamable HTTP (`POST /mcp`) + persistent `POST /a2a` | [`server/sva-mcp.mjs`](server/sva-mcp.mjs) |
-| **Seeded Agent Fleet** | **29 specialist agents** (`24` Chandra roles + `MD-01..MD-05` Media Studio directors; Stage-0 + Stage 2.5 Specialist Counsel active) | [`server/db.js`](server/db.js) · [`server/chain/engine.js`](server/chain/engine.js) |
-| **Automated Test Suite** | **28 offline deterministic tests** across **7 test files** (`e2e`, `engine`, `media`, `security_phase0`, `v9-hardening`, `v91-engine`, `v92-studio-agui`) on Ubuntu + Windows CI | `npm test` |
+| **Async Media & AI Engines** | **57 runtime engines** (adding `directorCraftCompiler.js` & `promptCacheDoctor.js`) across **5 modular router files** | [`server/media/`](server/media/) · [`server/routes/`](server/routes/) |
+| **Frontend SPA Surface** | **11 lazy-split top-level routes** + **36 lazy studio chunks** (`174.2 kB` main chunk, `<500 kB` gate passed!) | [`src/router.jsx`](src/router.jsx) · [`vite.config.js`](vite.config.js) |
+| **Public Zero-Login Portals** | **4 public portals** (`/showcase`, `/premiere/:slug` + expiring/revocable `?token=`, `/intake`, `/phone-cam`) + **AG-UI SSE** + **OAW** | [`server/routes/portals.js`](server/routes/portals.js) · [`server/media/premierePortal.js`](server/media/premierePortal.js) |
+| **MCP (`2025-11-25`) & A2A** | **22 schema-validated tools** over both stdio (`node server/sva-mcp.mjs`) & Streamable HTTP (`POST /mcp`) + persistent `POST /a2a` | [`server/sva-mcp.mjs`](server/sva-mcp.mjs) |
+| **Seeded Agent Fleet** | **29 specialist agents** (`24` Chandra roles + `MD-01..MD-05`; Stage-0 + Stage 2.5 Counsel + Fail-Closed Tool Loop active) | [`server/db.js`](server/db.js) · [`server/chain/engine.js`](server/chain/engine.js) |
+| **Automated Test Suite** | **30+ offline deterministic tests** across **8 test files** (`e2e`, `engine`, `media`, `security_phase0`, `v9-hardening`, `v91-engine`, `v92-studio-agui`, `v93-round7`) | `npm test` |
 | **Live Visual Verification** | **89 verified browser screenshots** documenting `v1.0.0` → `v8.3.0` | [`docs/screenshots/`](docs/screenshots/) |
 
 ---

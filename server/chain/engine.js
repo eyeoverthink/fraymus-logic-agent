@@ -6,19 +6,146 @@
 // - Reactive chain_event WorkflowNode dispatching with cycle guard
 
 import { skillPromptPack, skillsForDomain } from "../../src/lib/skills.js";
-import { invokeStructuredLLM, resolveProviderConfig, resolveSlotProviderConfig } from "../llm.js";
+import { invokeStructuredLLM, invokeToolLoopLLM, resolveProviderConfig, resolveSlotProviderConfig } from "../llm.js";
+import { auditRightsClearanceCore } from "../media/agencyOs.js";
+import { recordCacheMeterTurnCore } from "../media/promptCacheDoctor.js";
+import { runUnifiedSecurityScanCore } from "../media/svaSecurityHub.js";
 import {
   evaluateSvaJevCompliance,
   mintRunSvaReceipt,
   routeWithCrystallizedSkill,
   scanArtifactFactualDrift,
   screenAndSealText,
+  verifyStoredRunReceipt,
 } from "../sva.js";
 import { computeJevConsensus } from "./consensus.js";
 import { deduplicateLedgerEntries } from "./ledger.js";
 import { recallRelevantContext } from "./memory.js";
 
 const STAGE_ROLES = ["Architect", "Algorithm", "Critic", "Integrator"];
+
+export const INTERNAL_CHAIN_TOOLS = [
+  {
+    name: "verify_receipt",
+    description: "Verify the Ed25519 signature and Merkle inclusion proofs of a stored FRAYMUS ChainRun receipt.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        run_id: { type: "string", description: "ChainRun ID to verify." },
+      },
+      required: ["run_id"],
+    },
+  },
+  {
+    name: "recall_memory",
+    description: "Query local Chandra IntelligenceStack memories and locked never-drop warnings.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Topic or constraint query." },
+        domain: { type: "string", description: "Domain filter (code, media, agentic)." },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    name: "scan_security",
+    description: "Run SVA v2.1 Privacy Membrane, Unicode stego quarantine & L0 exploit scan on text.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "Text or prompt draft to inspect." },
+      },
+      required: ["text"],
+    },
+  },
+  {
+    name: "check_rights_clearance",
+    description: "Evaluate commercial rights, TTS licensing, Digital Twin consent & C2PA readiness.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Production title." },
+        commercial_use: { type: "boolean", description: "Whether release is commercial." },
+        voice_engine: { type: "string", description: "Voice engine ID." },
+        uses_digital_twin: { type: "boolean", description: "Whether human twin appears." },
+        twin_consent_verified: { type: "boolean", description: "Whether biometric consent is verified." },
+      },
+    },
+  },
+];
+
+export async function executeAgentToolLoopCore(
+  db,
+  {
+    prompt = "",
+    requested_tools = null,
+    maxToolRounds = 3,
+    effort = "medium",
+    mockTurnHandler = null,
+  } = {}
+) {
+  const settings = db?.getSettings ? db.getSettings() : {};
+  const config = resolveProviderConfig(settings);
+  const allowedSet = Array.isArray(requested_tools)
+    ? new Set(requested_tools.map((t) => String(t)))
+    : null;
+  const tools = allowedSet
+    ? INTERNAL_CHAIN_TOOLS.filter((t) => allowedSet.has(t.name))
+    : INTERNAL_CHAIN_TOOLS;
+
+  const executeTool = async (toolName, args = {}) => {
+    if (toolName === "verify_receipt") {
+      const run = db?.getChainRun ? db.getChainRun(String(args.run_id || "")) : null;
+      if (!run) return { ok: false, error: `ChainRun "${args.run_id}" not found` };
+      return verifyStoredRunReceipt(run);
+    }
+    if (toolName === "recall_memory") {
+      return recallRelevantContext(db, {
+        prompt: String(args.query || prompt || ""),
+        domain: String(args.domain || "software"),
+        limit: 5,
+      });
+    }
+    if (toolName === "scan_security") {
+      return runUnifiedSecurityScanCore(db, { text: String(args.text || "") });
+    }
+    if (toolName === "check_rights_clearance") {
+      return auditRightsClearanceCore(db, args || {});
+    }
+    throw new Error(`Disallowed internal chain tool: ${toolName}`);
+  };
+
+  const res = await invokeToolLoopLLM({
+    config,
+    systemPrompt:
+      "You are the FRAYMUS Verification Tool-Loop Agent. Keep tool inputs concise and call only allowed tools.",
+    prompt: String(prompt || ""),
+    tools,
+    executeTool,
+    maxToolRounds: Math.min(3, Math.max(1, Number(maxToolRounds) || 3)),
+    effort,
+    membraneEnabled: settings.membrane_enabled !== false,
+    mockTurnHandler,
+  });
+
+  if (db && Array.isArray(res.cache_metrics)) {
+    for (const cm of res.cache_metrics) {
+      recordCacheMeterTurnCore(db, {
+        systemPrompt: "FRAYMUS_STATIC_TOOL_LOOP_PREFIX",
+        toolsJson: JSON.stringify(tools),
+        userPrompt: String(prompt || ""),
+        model: cm.model,
+        effort,
+      });
+    }
+  }
+
+  return {
+    ...res,
+    allowed_tools: tools.map((t) => t.name),
+  };
+}
 
 const MODE_GUIDANCE = {
   software:
@@ -711,6 +838,7 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
   const specialistMemos = [];
   let title = summarizeTitle(safePrompt, mode);
   let integratorOutput = {};
+  let toolLoopResult = null;
 
   if (stage0Crystallized) {
     rawLedger.push({
@@ -769,6 +897,29 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
           provenance: `${spec.name} · Stage 2.5 Counsel`,
           dedup_key: `spec-${spec.slot_code}-${slugToken(title)}`,
           never_drop: false,
+        });
+      }
+    }
+    if (role === "Critic" && (data.enable_tool_loop || typeof data.mock_tool_turn === "function")) {
+      const toolLoopRes = await executeAgentToolLoopCore(db, {
+        prompt: safePrompt,
+        requested_tools: data.requested_tools || null,
+        maxToolRounds: data.max_tool_rounds || 3,
+        effort: data.effort || "medium",
+        mockTurnHandler: data.mock_tool_turn || null,
+      });
+      toolLoopResult = toolLoopRes;
+      for (const t of toolLoopRes.tool_trace || []) {
+        rawLedger.push({
+          entry_type: t.blocked ? "warning" : "evidence",
+          source_stage: `ToolLoop:R${t.round}`,
+          pass_number: 1,
+          content: t.blocked
+            ? `BLOCKED unknown tool "${t.tool}" (${t.result?.error || "denied"}).`
+            : `Tool "${t.tool}" executed (${t.duration_ms}ms): ${JSON.stringify(t.result).slice(0, 220)}`,
+          provenance: `ToolLoop:${t.tool}`,
+          dedup_key: `toolloop-r${t.round}-${t.tool}-${slugToken(title)}`,
+          never_drop: Boolean(t.blocked),
         });
       }
     }
@@ -911,6 +1062,7 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
       domain: s.domain,
     })),
     specialist_memos: specialistMemos,
+    tool_audit_trail: toolLoopResult,
     jevCompliance,
     factualDrift,
     recalled: {

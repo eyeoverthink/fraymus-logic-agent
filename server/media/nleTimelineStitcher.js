@@ -8,12 +8,17 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { getPreferredVideoEncodeArgs, runFfmpegAsync } from "./asyncFfmpeg.js";
+import {
+  ffprobeVideoAsync,
+  getPreferredVideoEncodeArgs,
+  measureEbuR128Async,
+  runFfmpegAsync,
+} from "./asyncFfmpeg.js";
 import { buildCircularAlphaPipAssets, generateTwinNeuralLoopCore, listDigitalTwins } from "./avatarEngine.js";
 import { jamFraymusBand } from "./fraymusBand.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
-import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
+import { ffprobeVideo } from "./videoProducer.js";
 
 export const NLE_TRANSITIONS = [
   { id: "hard-cut", name: "Hard Cut (Instant)", fade_sec: 0 },
@@ -96,9 +101,9 @@ function listVaultMedia(mediaDir) {
   return { videos, audios };
 }
 
-function hasAudioStream(filePath) {
+async function hasAudioStream(filePath) {
   try {
-    const p = ffprobeVideo(filePath);
+    const p = await ffprobeVideoAsync(filePath);
     return Array.isArray(p?.streams) && p.streams.some((s) => s.codec_type === "audio");
   } catch {
     return false;
@@ -141,7 +146,7 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
       throw err;
     }
 
-    const probe = ffprobeVideo(srcPath);
+    const probe = await ffprobeVideoAsync(srcPath);
     const srcDur = Math.max(0.5, Number(probe?.format?.duration) || 4.0);
     const inSec = Math.max(0, Math.min(srcDur - 0.5, Number(c.in_sec) || 0));
     const requestedOut = Number(c.out_sec);
@@ -151,7 +156,7 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
         : Math.min(srcDur, inSec + Math.min(srcDur - inSec, 15));
     const clipDur = Number((outSec - inSec).toFixed(2));
     const normPath = path.join(mediaDir, `${renderId}_norm_${String(i + 1).padStart(2, "0")}.mp4`);
-    const audioPresent = hasAudioStream(srcPath);
+    const audioPresent = await hasAudioStream(srcPath);
 
     // Optional dip-to-black fade-in/out on clip boundaries
     const fadeSec = transition.id === "dip-black" ? Math.min(0.35, clipDur / 4) : 0;
@@ -270,7 +275,7 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
     try { fs.unlinkSync(n.path); } catch { /* ignore */ }
   }
 
-  const stitchProbe = ffprobeVideo(stitchedPath);
+  const stitchProbe = await ffprobeVideoAsync(stitchedPath);
   const totalDur = Math.max(1.0, Number((Number(stitchProbe?.format?.duration) || cursor).toFixed(2)));
 
   // 3. Extract V1 Audio + Optional A2 Sidechain Music Bed -> -14 LUFS Master Audio
@@ -321,7 +326,7 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
     );
   }
   try { fs.unlinkSync(v1AudioPath); } catch { /* ignore */ }
-  const lufsInfo = measureEbuR128(masterAudioPath);
+  const lufsInfo = await measureEbuR128Async(masterAudioPath);
 
   // 4. Optional V2 Corner Digital Twin PiP + Finish Grade LUT + Master Audio Mux
   const masterVideoFile = `${renderId}_nle_master_${resolution}.mp4`;
@@ -357,7 +362,7 @@ export async function renderNleTimelineCore(db, mediaDir, opts = {}) {
       accentRgb: [56, 189, 248],
       activeRgb: [245, 158, 11],
     });
-    const tProbe = ffprobeVideo(twinLoopPath);
+    const tProbe = await ffprobeVideoAsync(twinLoopPath);
     const tDur = Math.max(1, Number(tProbe?.format?.duration) || 6);
     const tLoops = Math.min(25, Math.ceil(totalDur / tDur));
     const px = outW - pipSize - 28;

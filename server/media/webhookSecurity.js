@@ -226,24 +226,40 @@ export async function postSafePinnedJsonWebhook(
   const payload = String(body || "");
 
   return new Promise((resolve, reject) => {
+    let settled = false;
+    let deadlineTimer = null;
+    const done = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      if (deadlineTimer) clearTimeout(deadlineTimer);
+      fn(val);
+    };
+
     const req = transport.request(
       {
         hostname: bareHost,
         port: u.port || (u.protocol === "https:" ? 443 : 80),
         path: `${u.pathname}${u.search}`,
         method: "POST",
+        agent: false,
         headers: {
           ...headers,
+          Connection: "close",
           "Content-Length": Buffer.byteLength(payload, "utf8"),
         },
         // Pin DNS resolution strictly to pre-verified safe IPs (dual-stack Happy Eyeballs + Node 20/22+ `{ all: true }`!)
         lookup: (_hostname, opts, cb) => {
           const callback = typeof opts === "function" ? opts : cb;
+          const reqFamily = opts && typeof opts === "object" && opts.family ? Number(opts.family) : 0;
+          const filtered = reqFamily
+            ? verifiedEntries.filter((e) => e.family === reqFamily)
+            : verifiedEntries;
+          const pool = filtered.length > 0 ? filtered : verifiedEntries;
           if (opts && typeof opts === "object" && opts.all) {
-            callback(null, verifiedEntries);
+            callback(null, pool);
             return;
           }
-          callback(null, pinnedEntry.address, pinnedEntry.family);
+          callback(null, pool[0].address, pool[0].family);
         },
         servername: net.isIP(bareHost) ? undefined : bareHost,
         timeout: timeoutMs,
@@ -253,16 +269,23 @@ export async function postSafePinnedJsonWebhook(
         const status = res.statusCode || 0;
         // Fail closed on redirects rather than following to another host
         if (status >= 300 && status < 400) {
-          resolve({ blocked: true, ok: false, status, reason: "Redirect rejected by SSRF guard" });
+          done(resolve, { blocked: true, ok: false, status, reason: "Redirect rejected by SSRF guard" });
           return;
         }
-        resolve({ blocked: false, ok: status >= 200 && status < 300, status });
+        done(resolve, { blocked: false, ok: status >= 200 && status < 300, status });
       }
     );
+    deadlineTimer =
+      timeoutMs > 0
+        ? setTimeout(() => {
+            req.destroy(new Error(`Webhook request exceeded hard deadline of ${timeoutMs}ms`));
+          }, timeoutMs + 50)
+        : null;
+    if (deadlineTimer && typeof deadlineTimer.unref === "function") deadlineTimer.unref();
     req.on("timeout", () => {
       req.destroy(new Error(`Webhook request timed out after ${timeoutMs}ms`));
     });
-    req.on("error", reject);
+    req.on("error", (err) => done(reject, err));
     req.end(payload);
   });
 }

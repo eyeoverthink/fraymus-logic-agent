@@ -197,21 +197,52 @@ function updateSavedDubRun(db, dubId, patch) {
   }
 }
 
-// ========================================================================= Dual-Mode Signed Client Capability Token (v9.1.0)
-export function signPremiereClientToken(db, slug) {
+// ========================================================================= Dual-Mode Signed Client Capability Token (v9.1.0 + v9.3.0 Expiry & Revocation)
+export function signPremiereClientToken(db, slug, { ttlDays = 30 } = {}) {
   const secret = getOrCreatePrivateWebhookSecret(db);
-  return crypto
+  const cleanSlug = String(slug || "").trim();
+  const expMs = Date.now() + Math.max(1, Number(ttlDays) || 30) * 86_400_000;
+  const sig = crypto
     .createHmac("sha256", secret)
-    .update(`premiere-client:${String(slug || "").trim()}`, "utf8")
+    .update(`premiere-client:${cleanSlug}:${expMs}`, "utf8")
     .digest("hex")
     .slice(0, 32);
+  return `${expMs}.${sig}`;
 }
 
-export function verifyPremiereClientToken(db, slug, suppliedToken) {
+export function verifyPremiereClientToken(db, slug, suppliedToken, { revokedBeforeMs = 0 } = {}) {
   const token = String(suppliedToken || "").trim();
-  if (!token || !slug) return false;
-  const expected = signPremiereClientToken(db, slug);
-  return safeSecretEqual(token, expected);
+  const cleanSlug = String(slug || "").trim();
+  if (!token || !cleanSlug) return false;
+  const secret = getOrCreatePrivateWebhookSecret(db);
+  const dot = token.indexOf(".");
+  if (dot > 0) {
+    const expStr = token.slice(0, dot);
+    const sig = token.slice(dot + 1);
+    const expMs = Number(expStr);
+    if (!Number.isFinite(expMs) || expMs <= 0 || Date.now() > expMs) return false;
+    if (revokedBeforeMs > 0 && expMs <= revokedBeforeMs) return false;
+    const expected = crypto
+      .createHmac("sha256", secret)
+      .update(`premiere-client:${cleanSlug}:${expStr}`, "utf8")
+      .digest("hex")
+      .slice(0, 32);
+    return safeSecretEqual(sig, expected);
+  }
+  const legacyExpected = crypto
+    .createHmac("sha256", secret)
+    .update(`premiere-client:${cleanSlug}`, "utf8")
+    .digest("hex")
+    .slice(0, 32);
+  return safeSecretEqual(token, legacyExpected);
+}
+
+export function sanitizePremierePortalForPublicList(portal) {
+  if (!portal || typeof portal !== "object") return portal;
+  const copy = { ...portal };
+  delete copy.client_token;
+  delete copy.signed_client_url;
+  return copy;
 }
 
 // ========================================================================= Persistence (Normalized v9.1.0 SQLite Table + Legacy Fallback)
@@ -675,7 +706,9 @@ export function recordPremiereFeedbackCore(
     throw err;
   }
   const cleanVerdict = verdict === "revision_requested" ? "revision_requested" : "approved_for_launch";
-  const verifiedClient = verifyPremiereClientToken(db, portal.slug, client_token);
+  const verifiedClient = verifyPremiereClientToken(db, portal.slug, client_token, {
+    revokedBeforeMs: Number(portal.client_token_revoked_before_ms || 0),
+  });
   const entry = {
     id: `fb_${crypto.randomBytes(3).toString("hex")}`,
     reviewer_name: String(reviewer_name || "Client Reviewer").trim().slice(0, 80),

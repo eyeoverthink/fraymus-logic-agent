@@ -18,17 +18,33 @@ function getConcurrencyLimit() {
   return Number.isFinite(n) && n >= 1 ? Math.min(n, 8) : 2;
 }
 
-function acquireSlot() {
+function acquireSlot(signal = null) {
   const limit = getConcurrencyLimit();
+  if (signal?.aborted) {
+    return Promise.reject(new Error("ffmpeg semaphore acquire aborted before start"));
+  }
   if (activeCount < limit) {
     activeCount += 1;
     return Promise.resolve();
   }
-  return new Promise((resolve) => {
-    waitQueue.push(() => {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      const idx = waitQueue.indexOf(grant);
+      if (idx >= 0) waitQueue.splice(idx, 1);
+      reject(new Error("ffmpeg semaphore acquire aborted while queued"));
+    };
+    const grant = () => {
+      if (settled) return;
+      settled = true;
+      if (signal) signal.removeEventListener("abort", onAbort);
       activeCount += 1;
       resolve();
-    });
+    };
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+    waitQueue.push(grant);
   });
 }
 
@@ -54,6 +70,17 @@ function killChildSafely(child) {
   }
   const timer = setTimeout(() => {
     if (child.exitCode === null) {
+      if (process.platform === "win32" && child.pid) {
+        try {
+          const tk = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+            stdio: "ignore",
+            windowsHide: true,
+          });
+          tk.unref();
+        } catch {
+          /* ignore */
+        }
+      }
       try {
         child.kill("SIGKILL");
       } catch {
@@ -142,7 +169,7 @@ function spawnTracked(bin, args, { timeoutMs = 180_000, signal = null, label = b
 }
 
 export async function runFfmpegAsync(args, { timeoutMs = 180_000, signal = null, label = "ffmpeg" } = {}) {
-  await acquireSlot();
+  await acquireSlot(signal);
   try {
     const res = await spawnTracked("ffmpeg", args, { timeoutMs, signal, label });
     totalCompleted += 1;
@@ -157,6 +184,42 @@ export async function runFfmpegAsync(args, { timeoutMs = 180_000, signal = null,
 
 export async function runFfprobeAsync(args, { timeoutMs = 15_000, signal = null } = {}) {
   return spawnTracked("ffprobe", args, { timeoutMs, signal, label: "ffprobe" });
+}
+
+export async function ffprobeVideoAsync(videoPath, { timeoutMs = 15_000, signal = null } = {}) {
+  const res = await runFfprobeAsync(
+    [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration,size,bit_rate:stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate",
+      "-of",
+      "json",
+      videoPath,
+    ],
+    { timeoutMs, signal }
+  );
+  return JSON.parse(res.stdout || "{}");
+}
+
+export async function measureEbuR128Async(videoPath, { timeoutMs = 30_000, signal = null } = {}) {
+  const res = await spawnTracked(
+    "ffmpeg",
+    ["-hide_banner", "-i", videoPath, "-af", "ebur128=peak=true", "-f", "null", "-"],
+    { timeoutMs, signal, label: "ffmpeg-ebur128" }
+  ).catch((err) => ({ stderr: err?.stderr || "" }));
+  const stderr = res?.stderr || "";
+  const summary = stderr.includes("Summary:") ? stderr.split("Summary:").pop() : stderr;
+  const iMatch = summary.match(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/);
+  const lraMatch = summary.match(/LRA:\s*(-?\d+(?:\.\d+)?)\s*LU/);
+  const peakMatch = summary.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/);
+  const peakVal = peakMatch ? Number(peakMatch[1]) : null;
+  return {
+    integrated_lufs: iMatch ? Number(iMatch[1]) : null,
+    lra_lu: lraMatch ? Number(lraMatch[1]) : null,
+    true_peak_dbfs: peakVal,
+    true_peak_dbtp: peakVal,
+  };
 }
 
 export function resetEncoderProbeCache() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.2.0 — Zero-Dependency MCP Server (20 TDQS A-Grade Verification, Agency & Studio Tools)
+// FRAYMUS v9.3.0 — Zero-Dependency MCP Server (22 TDQS A-Grade Verification, Agency, Craft & Cache Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -15,7 +15,13 @@ import {
   generateAgencyQuoteCore,
   triagePremiereRevisionCore,
 } from "./media/agencyOs.js";
-import { listPremierePortals, verifyPremierePortalCore } from "./media/premierePortal.js";
+import {
+  listPremierePortals,
+  sanitizePremierePortalForPublicList,
+  verifyPremierePortalCore,
+} from "./media/premierePortal.js";
+import { compileDirectorCraftPackCore } from "./media/directorCraftCompiler.js";
+import { auditRulesCacheStabilityCore, cleanRulesFileCore } from "./media/promptCacheDoctor.js";
 import {
   applyCustomVocabularyCore,
   buildRedactedErrorReportCore,
@@ -630,6 +636,74 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_compile_director_craft",
+    title: "Compile Director Craft & VFX Sequence",
+    description: "Compile Typed Reference Isolation locks, semantic disambiguation [Bans] & LOOK A/B vector match-cuts.",
+    annotations: {
+      title: "Compile Director Craft & VFX Sequence",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        title: { type: "string", description: "Sequence title." },
+        prompt: { type: "string", description: "Director prompt to disambiguate and compile." },
+        references: { type: "array", items: { type: "object" }, description: "Typed references ({ role, tag, url })." },
+        look_a: { type: "object", description: "Primary film stock grammar override." },
+        look_b: { type: "object", description: "Contrasting secondary film stock grammar override." },
+        cuts: { type: "array", items: { type: "object" }, description: "Sequence cut vector definitions." },
+      },
+      required: ["prompt"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        craft_digest: { type: "string" },
+        reference_locks: { type: "array", items: { type: "object" } },
+        lint: { type: "object" },
+        cuts: { type: "array", items: { type: "object" } },
+        compiled_prompt_pack: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "fraymus_audit_prompt_cache_doctor",
+    title: "Audit & Clean Prompt Prefix Cache Rules",
+    description: "Detect timestamps, volatile TODOs & contradictory instructions in gemini.md/rules files and emit a clean cache-stable core.",
+    annotations: {
+      title: "Audit & Clean Prompt Prefix Cache Rules",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        rules_text: { type: "string", description: "Contents of gemini.md or system rules file to audit." },
+        skills_tokens: { type: "number", description: "Estimated token footprint of preloaded skills." },
+        auto_clean: { type: "boolean", description: "Return refactored cache-stable core_rules_md & extracted domain/todo files." },
+      },
+      required: ["rules_text"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        cache_health_score: { type: "number" },
+        issue_count: { type: "number" },
+        issues: { type: "array", items: { type: "object" } },
+        cleaned: { type: "object" },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
@@ -658,6 +732,15 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     if (name === "sva_run_14_attacks") return runAll14AdversarialAttacks({ replayProtection: args.replayProtection !== false });
     if (name === "fraymus_export_otio") return exportTimelineOtioCore(args || {});
 
+    if (name === "fraymus_compile_director_craft") {
+      return compileDirectorCraftPackCore(args || {});
+    }
+    if (name === "fraymus_audit_prompt_cache_doctor") {
+      const audit = auditRulesCacheStabilityCore(args || {});
+      const cleaned = args?.auto_clean ? cleanRulesFileCore({ rules_text: args.rules_text }) : null;
+      return { ...audit, cleaned };
+    }
+
     // DB-backed FRAYMUS tools
     const db = resolveDb();
 
@@ -667,7 +750,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.2.0",
+        version: "9.3.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -719,7 +802,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
       return generateAgencyQuoteCore(db, args || {});
     }
     if (name === "fraymus_list_premieres") {
-      const items = listPremierePortals(db);
+      const items = listPremierePortals(db).map(sanitizePremierePortalForPublicList);
       return { count: items.length, items };
     }
     if (name === "fraymus_verify_premiere") {
@@ -806,7 +889,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.2.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.3.0" },
         },
       };
     }

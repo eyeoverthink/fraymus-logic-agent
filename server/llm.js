@@ -1,5 +1,6 @@
 import { MEMBRANE_NOTE, restoreSealedValue, screenAndSealText } from "./sva.js";
 import { runFreeFirstImageCascade } from "./media/imageCascade.js";
+import { estimateCachePrefixMetrics } from "./media/promptCacheDoctor.js";
 
 const PROVIDER_DEFAULTS = {
   openai: {
@@ -374,5 +375,242 @@ export async function testProviderConnection(config) {
     model: config.model,
     latency_ms: Date.now() - started,
     message: `Connected to ${config.provider} (${config.model}) in ${Date.now() - started}ms.`,
+  };
+}
+
+/**
+ * Native Structured Tool-Calling Loop (capped at maxToolRounds <= 3, fail-closed allowlist).
+ * Keeps systemPrompt + serialized tool schemas byte-identical across turns for Gemini/OpenAI prefix caching.
+ */
+export async function invokeToolLoopLLM({
+  config = { isExternal: false, provider: "local", model: "fraymus-deterministic-v2" },
+  systemPrompt = "You are a precise reasoning agent with verified local tools. Only call explicitly provided tools.",
+  prompt = "",
+  tools = [],
+  executeTool,
+  maxToolRounds = 3,
+  effort = "medium",
+  timeoutMs = 60_000,
+  membraneEnabled = true,
+  previousPrefixHash = "",
+  mockTurnHandler = null,
+} = {}) {
+  const maxRounds = Math.min(3, Math.max(1, Number(maxToolRounds) || 3));
+  const sealedPromptPack = screenAndSealText(String(prompt || ""), { enabled: membraneEnabled });
+  if (membraneEnabled && !sealedPromptPack.stats.auditClean && config?.isExternal && !mockTurnHandler) {
+    throw new Error(
+      `Privacy Membrane blocked outbound tool loop: residual leak (${sealedPromptPack.stats.leaks.length})`
+    );
+  }
+
+  const allowedTools = Array.isArray(tools) ? tools : [];
+  const allowedNames = new Set(allowedTools.map((t) => String(t?.name || "")).filter(Boolean));
+  const staticSystem = String(systemPrompt || "").trim();
+  const toolsJson = JSON.stringify(allowedTools);
+  const messages = [{ role: "user", content: sealedPromptPack.sealedText }];
+
+  const toolTrace = [];
+  const cacheTurnMetrics = [];
+  let lastPrefixHash = String(previousPrefixHash || "");
+  let roundsUsed = 0;
+  let finalText = "";
+  let maxRoundsReached = false;
+
+  const callModelTurn = async (round) => {
+    if (typeof mockTurnHandler === "function") {
+      return await mockTurnHandler({ round, systemPrompt: staticSystem, messages: [...messages], tools: allowedTools, effort });
+    }
+    if (!config?.isExternal) {
+      return { content: "Deterministic local summary without external LLM credentials.", tool_calls: [] };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      if (config.provider === "anthropic") {
+        const res = await fetch(`${config.baseUrl}/messages`, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": config.apiKey,
+            "anthropic-version": "2023-06-01",
+          },
+          body: JSON.stringify({
+            model: config.model,
+            max_tokens: 4096,
+            system: staticSystem,
+            tools: allowedTools.map((t) => ({
+              name: t.name,
+              description: t.description || "",
+              input_schema: t.inputSchema || { type: "object", properties: {} },
+            })),
+            messages: messages.map((m) =>
+              m.role === "tool"
+                ? {
+                    role: "user",
+                    content: [{ type: "tool_result", tool_use_id: m.tool_call_id || "tool_0", content: String(m.content || "") }],
+                  }
+                : { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") }
+            ),
+          }),
+        });
+        if (!res.ok) throw new Error(`Anthropic tool loop HTTP ${res.status}`);
+        const data = await res.json();
+        const blocks = Array.isArray(data.content) ? data.content : [];
+        const toolCalls = blocks
+          .filter((b) => b.type === "tool_use")
+          .map((b) => ({ id: b.id, name: b.name, arguments: b.input || {} }));
+        const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
+        return { content: text, tool_calls: toolCalls };
+      }
+
+      const headers = { "Content-Type": "application/json" };
+      if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
+      const res = await fetch(`${config.baseUrl}/chat/completions`, {
+        method: "POST",
+        signal: controller.signal,
+        headers,
+        body: JSON.stringify({
+          model: config.model,
+          temperature: 0.2,
+          ...(config.provider === "openai" ? { reasoning_effort: effort === "high" ? "high" : effort === "low" ? "low" : "medium" } : {}),
+          tools: allowedTools.map((t) => ({
+            type: "function",
+            function: {
+              name: t.name,
+              description: t.description || "",
+              parameters: t.inputSchema || { type: "object", properties: {} },
+            },
+          })),
+          messages: [{ role: "system", content: staticSystem }, ...messages],
+        }),
+      });
+      if (!res.ok) throw new Error(`LLM tool loop HTTP ${res.status}`);
+      const data = await res.json();
+      const msg = data?.choices?.[0]?.message || {};
+      const toolCalls = (msg.tool_calls || []).map((tc) => {
+        let parsedArgs = tc?.function?.arguments || {};
+        if (typeof parsedArgs === "string") {
+          try {
+            parsedArgs = JSON.parse(parsedArgs);
+          } catch {
+            parsedArgs = {};
+          }
+        }
+        return { id: tc.id || `tc_${round}`, name: tc?.function?.name || "", arguments: parsedArgs };
+      });
+      return { content: msg.content || "", tool_calls: toolCalls };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  for (let round = 1; round <= maxRounds; round++) {
+    roundsUsed = round;
+    const cm = estimateCachePrefixMetrics({
+      systemPrompt: staticSystem,
+      toolsJson,
+      userPrompt: messages.map((m) => String(m.content || "")).join("\n"),
+      previousPrefixHash: lastPrefixHash,
+      model: config?.model || "local",
+      previousModel: config?.model || "local",
+      effort,
+    });
+    lastPrefixHash = cm.prefix_hash;
+    cacheTurnMetrics.push(cm);
+
+    const turn = await callModelTurn(round);
+    const calls = Array.isArray(turn?.tool_calls) ? turn.tool_calls : [];
+    finalText = String(turn?.content || "");
+
+    if (calls.length === 0) {
+      break;
+    }
+
+    messages.push({
+      role: "assistant",
+      content: finalText || JSON.stringify(calls),
+    });
+
+    for (let i = 0; i < calls.length; i++) {
+      const c = calls[i] || {};
+      const toolName = String(c.name || "").trim();
+      const callId = String(c.id || `tc_${round}_${i}`);
+      const tStart = Date.now();
+
+      if (!allowedNames.has(toolName)) {
+        const blockedPayload = { ok: false, blocked: true, error: "tool_not_in_allowlist", tool: toolName };
+        toolTrace.push({
+          round,
+          call_id: callId,
+          tool: toolName,
+          allowed: false,
+          blocked: true,
+          duration_ms: Date.now() - tStart,
+          result: blockedPayload,
+        });
+        messages.push({
+          role: "tool",
+          tool_call_id: callId,
+          name: toolName,
+          content: JSON.stringify(blockedPayload),
+        });
+        continue;
+      }
+
+      try {
+        const out = await executeTool(toolName, c.arguments || {});
+        toolTrace.push({
+          round,
+          call_id: callId,
+          tool: toolName,
+          allowed: true,
+          blocked: false,
+          arguments: c.arguments || {},
+          duration_ms: Date.now() - tStart,
+          result: out,
+        });
+        messages.push({
+          role: "tool",
+          tool_call_id: callId,
+          name: toolName,
+          content: JSON.stringify(out),
+        });
+      } catch (err) {
+        const errPayload = { ok: false, error: err?.message || "Tool execution failed" };
+        toolTrace.push({
+          round,
+          call_id: callId,
+          tool: toolName,
+          allowed: true,
+          blocked: false,
+          failed: true,
+          arguments: c.arguments || {},
+          duration_ms: Date.now() - tStart,
+          result: errPayload,
+        });
+        messages.push({
+          role: "tool",
+          tool_call_id: callId,
+          name: toolName,
+          content: JSON.stringify(errPayload),
+        });
+      }
+    }
+
+    if (round === maxRounds) {
+      maxRoundsReached = true;
+    }
+  }
+
+  return {
+    ok: true,
+    final_text: restoreSealedValue(finalText, sealedPromptPack.session),
+    rounds_used: roundsUsed,
+    max_rounds_cap: maxRounds,
+    max_rounds_reached: maxRoundsReached,
+    tool_trace: toolTrace,
+    cache_metrics: cacheTurnMetrics,
   };
 }

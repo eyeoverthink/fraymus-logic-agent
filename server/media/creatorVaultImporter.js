@@ -13,11 +13,16 @@
 //       Stage 3: Physical Merch Stencil Pack — Vinyl .svg, Mirrored HTV, Warhol 4-Panel & 3D .stl (v6.8)
 //       Stage 4: 2-Bit Game Boy Pocket Remix + ai_tools_log.txt (v6.8)
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { getPreferredVideoEncodeArgs, runFfmpegAsync } from "./asyncFfmpeg.js";
+import {
+  ffprobeVideoAsync,
+  getPreferredVideoEncodeArgs,
+  measureEbuR128Async,
+  runFfmpegAsync,
+} from "./asyncFfmpeg.js";
 import { saveDigitalTwin } from "./avatarEngine.js";
 import { generateStencilMerchPackCore, renderRetroRecipeVideoCore } from "./creativeForgeExpansion.js";
 import { dubVideoMultiLanguageCore } from "./globalDubbingStudio.js";
@@ -25,7 +30,6 @@ import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { renderNleTimelineCore } from "./nleTimelineStitcher.js";
 import { publishPremierePortalCore, verifyPremierePortalCore } from "./premierePortal.js";
 import { generateCtrAbPackCore } from "./thumbnailCtrLab.js";
-import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { extractViralClipsCore } from "./viralClipExtractor.js";
 import { probeLocalWhisper, transcribeWithLocalWhisper } from "./whisperTranscriber.js";
 
@@ -220,11 +224,10 @@ function resolveFontOpt() {
   return "";
 }
 
-function synthesizeDryRunCreatorVideo(outPath, title = "Eyeoverthink Dry-Run Clip") {
+async function synthesizeDryRunCreatorVideo(outPath, title = "Eyeoverthink Dry-Run Clip") {
   const safe = String(title || "Creator Clip").replace(/[':\\"]/g, " ").slice(0, 48);
   const fontOpt = resolveFontOpt();
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-f", "lavfi",
@@ -240,7 +243,7 @@ function synthesizeDryRunCreatorVideo(outPath, title = "Eyeoverthink Dry-Run Cli
       "-shortest",
       outPath,
     ],
-    { stdio: "pipe", timeout: 30_000, windowsHide: true }
+    { timeoutMs: 30_000, label: "creator-dryrun-synth" }
   );
 }
 
@@ -284,7 +287,7 @@ export async function ingestCreatorVideoCore(
   let mode = "yt-dlp";
   if (dry_run) {
     mode = "offline-dry-run";
-    synthesizeDryRunCreatorVideo(mp4Path, finalTitle);
+    await synthesizeDryRunCreatorVideo(mp4Path, finalTitle);
   } else {
     const ytdlp = probeYtDlp();
     if (!ytdlp.available) {
@@ -365,8 +368,8 @@ export async function ingestCreatorVideoCore(
     }
   }
 
-  // Probe real imported video
-  const probe = ffprobeVideo(mp4Path);
+  // Probe real imported video asynchronously
+  const probe = await ffprobeVideoAsync(mp4Path);
   const vStream = (probe?.streams || []).find((s) => s.codec_type === "video") || {};
   const durationSec = Number(Number(probe?.format?.duration || 6).toFixed(2));
   const width = Number(vStream.width || 1280);
@@ -375,7 +378,7 @@ export async function ingestCreatorVideoCore(
 
   let lufs = -16.0;
   try {
-    const m = measureEbuR128(mp4Path);
+    const m = await measureEbuR128Async(mp4Path);
     if (Number.isFinite(m?.integrated_lufs)) lufs = Number(m.integrated_lufs.toFixed(1));
   } catch {
     // ignore
@@ -681,7 +684,7 @@ function buildCropFilter(cropMode) {
   }
 }
 
-export function extractCreatorFrameCore(
+export async function extractCreatorFrameCore(
   db,
   mediaDir,
   id,
@@ -699,8 +702,7 @@ export function extractCreatorFrameCore(
   const outFile = `yt_${item.video_id}_crop_${mode.replace(/-/g, "")}_${Math.round(safeTs * 10)}.png`;
   const outPath = path.join(mediaDir, outFile);
 
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-ss", safeTs.toFixed(2),
@@ -710,7 +712,7 @@ export function extractCreatorFrameCore(
       "-q:v", "2",
       outPath,
     ],
-    { stdio: "pipe", timeout: 25_000, windowsHide: true }
+    { timeoutMs: 25_000, label: "creator-extract-frame" }
   );
 
   const portraitUrl = `/api/media-files/${outFile}`;
@@ -728,7 +730,7 @@ export function extractCreatorFrameCore(
   return { frame_url: portraitUrl, timestamp_sec: Number(safeTs.toFixed(2)), crop_mode: mode, item: updated };
 }
 
-export function promoteCreatorToTwinCore(
+export async function promoteCreatorToTwinCore(
   db,
   mediaDir,
   id,
@@ -737,7 +739,7 @@ export function promoteCreatorToTwinCore(
   const { item, list } = findImportedItem(db, mediaDir, id);
   // Default to bottom-right for Vaughn's 3-cam singing cover (e33y431GNuU), center-square otherwise
   const resolvedCrop = crop_mode || (item.video_id === "e33y431GNuU" ? "bottom-right" : "center-square");
-  const extracted = extractCreatorFrameCore(db, mediaDir, item.id, {
+  const extracted = await extractCreatorFrameCore(db, mediaDir, item.id, {
     timestamp_sec: timestamp_sec != null ? timestamp_sec : Math.min(24, item.duration_sec * 0.35),
     crop_mode: resolvedCrop,
   });
