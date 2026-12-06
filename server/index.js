@@ -69,8 +69,10 @@ import {
   deleteBroadcastRecording,
   deleteChannelBatch,
   deleteCinemaSequence,
+  compileMusicVideoBlueprintCore,
   deleteCloneDirectorRun,
   deleteCtrAbPack,
+  deleteMusicVideoRun,
   deleteDigitalTwin,
   deleteGlobalDubRun,
   deletePartsBuild,
@@ -109,6 +111,7 @@ import {
   getCtrLabContext,
   getDistributionContext,
   getGlobalDubbingContext,
+  getMusicVideoContext,
   getPartsStudioContext,
   getPhoneCamSession,
   getPixelExplainerContext,
@@ -132,6 +135,7 @@ import {
   probeComfyUI,
   produceCloneTimelinePackCore,
   produceDialogueEpisodeCore,
+  produceMusicVideoPackCore,
   producePixelExplainerCore,
   produceRealHyperFramesReel,
   produceRealStoryShort,
@@ -497,7 +501,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.6.0",
+          version: "5.7.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1678,6 +1682,24 @@ export function createAppServer({
         const cloneDelMatch = pathname.match(/^\/api\/media\/clone-director\/([^/]+)$/);
         if (method === "DELETE" && cloneDelMatch) {
           return sendJson(res, 200, deleteCloneDirectorRun(db, decodeURIComponent(cloneDelMatch[1])));
+        }
+
+        // FRAYMUS v5.7.0 — Sovereign AI Music Video Director & BPM Beat-Grid Studio
+        if (method === "GET" && pathname === "/api/media/music-video/context") {
+          return sendJson(res, 200, getMusicVideoContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/music-video/blueprint") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { blueprint: compileMusicVideoBlueprintCore(body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/music-video/produce") {
+          const body = await readJsonBody(req);
+          const out = await produceMusicVideoPackCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const mvDelMatch = pathname.match(/^\/api\/media\/music-video\/([^/]+)$/);
+        if (method === "DELETE" && mvDelMatch) {
+          return sendJson(res, 200, deleteMusicVideoRun(db, decodeURIComponent(mvDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

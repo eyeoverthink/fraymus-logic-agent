@@ -337,6 +337,13 @@ export const api = {
   deleteCloneDirectorRun: (id) =>
     request(`/api/media/clone-director/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v5.7.0 — Sovereign AI Music Video Director & BPM Beat-Grid Studio
+  getMusicVideoContext: () => request("/api/media/music-video/context"),
+  compileMusicVideoBlueprint: (payload) => request("/api/media/music-video/blueprint", { method: "POST", body: payload }),
+  produceMusicVideoPack: (payload) => request("/api/media/music-video/produce", { method: "POST", body: payload }),
+  deleteMusicVideoRun: (id) =>
+    request(`/api/media/music-video/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

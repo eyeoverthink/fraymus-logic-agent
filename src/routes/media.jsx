@@ -10,6 +10,7 @@ import {
   Columns2,
   Cpu,
   Cuboid,
+  Disc3,
   Film,
   Flame,
   Gamepad2,
@@ -63,6 +64,7 @@ import SplitScreenReactionPanel from "@/components/media/SplitScreenReactionPane
 import ThumbnailCtrLabPanel from "@/components/media/ThumbnailCtrLabPanel";
 import InfluencerRealismPanel from "@/components/media/InfluencerRealismPanel";
 import AvatarCloneDirectorPanel from "@/components/media/AvatarCloneDirectorPanel";
+import MusicVideoDirectorPanel from "@/components/media/MusicVideoDirectorPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -375,7 +377,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v5.6
+              FORGE Pro Studio · v5.7
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -450,6 +452,9 @@ export default function MediaForgePage() {
           </TabsTrigger>
           <TabsTrigger value="clone-director" className="text-xs gap-1.5 font-semibold">
             <Clapperboard className="w-3.5 h-3.5 text-indigo-500" /> Clone Timeline Director (v5.6)
+          </TabsTrigger>
+          <TabsTrigger value="music-video" className="text-xs gap-1.5 font-semibold">
+            <Disc3 className="w-3.5 h-3.5 text-rose-500" /> AI Music Video Director (v5.7)
           </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
@@ -551,6 +556,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SOVEREIGN AVATAR CLONE TIMELINE DIRECTOR (v5.6.0) */}
         <TabsContent value="clone-director" className="space-y-5">
           <AvatarCloneDirectorPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: SOVEREIGN AI MUSIC VIDEO DIRECTOR (v5.7.0) */}
+        <TabsContent value="music-video" className="space-y-5">
+          <MusicVideoDirectorPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}
