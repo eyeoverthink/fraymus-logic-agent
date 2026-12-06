@@ -77,6 +77,7 @@ import {
   deleteCartoonSkillBibleRun,
   deleteCloneDirectorRun,
   deleteCtrAbPack,
+  deleteLaunchEmpireRun,
   deleteMusicVideoRun,
   deleteNleStitcherRender,
   deleteTrailerRun,
@@ -121,6 +122,7 @@ import {
   getCtrLabContext,
   getDistributionContext,
   getGlobalDubbingContext,
+  getLaunchEmpireContext,
   getMusicVideoContext,
   getNleStitcherContext,
   getPartsStudioContext,
@@ -176,6 +178,7 @@ import {
   runChannelBatchCore,
   runForgePitchArena,
   runFraymusBandSession,
+  runLaunchEmpireAutopilotCore,
   runReaEvidenceTeardown,
   runStoryShortsPlanner,
   runVisualDag,
@@ -189,6 +192,7 @@ import {
   subscribeAutonomousFilmEvents,
   subscribeChannelBatchEvents,
   subscribeCinemaEvents,
+  subscribeLaunchEmpireEvents,
   subscribePhoneCamEvents,
   subscribeProjectProgress,
   synthesizeAvatarSpeech,
@@ -518,7 +522,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.2.0",
+          version: "6.3.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1820,6 +1824,38 @@ export function createAppServer({
         const nleDelMatch = pathname.match(/^\/api\/media\/nle-stitcher\/([^/]+)$/);
         if (method === "DELETE" && nleDelMatch) {
           return sendJson(res, 200, deleteNleStitcherRender(db, decodeURIComponent(nleDelMatch[1])));
+        }
+
+        // FRAYMUS v6.3.0 — 1-Click Full Launch Empire Autopilot (Master NLE -> Viral 9:16 -> Global Dub -> CTR Lab -> Premiere Portal -> Empire .zip)
+        if (method === "GET" && pathname === "/api/media/launch-empire/context") {
+          return sendJson(res, 200, getLaunchEmpireContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/launch-empire/run") {
+          const body = await readJsonBody(req);
+          const out = await runLaunchEmpireAutopilotCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const empEvtMatch = pathname.match(/^\/api\/media\/launch-empire\/([^/]+)\/events$/);
+        if (method === "GET" && empEvtMatch) {
+          const lId = decodeURIComponent(empEvtMatch[1]);
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          });
+          res.write(`data: ${JSON.stringify({ event: "connected", launch_id: lId })}\n\n`);
+          const unsub = subscribeLaunchEmpireEvents(lId, (evt) => {
+            try { res.write(`data: ${JSON.stringify(evt)}\n\n`); } catch { /* ignore */ }
+          });
+          const ka = setInterval(() => {
+            try { res.write(": ping\n\n"); } catch { /* ignore */ }
+          }, 15_000);
+          req.on("close", () => { clearInterval(ka); unsub(); });
+          return;
+        }
+        const empDelMatch = pathname.match(/^\/api\/media\/launch-empire\/([^/]+)$/);
+        if (method === "DELETE" && empDelMatch) {
+          return sendJson(res, 200, deleteLaunchEmpireRun(db, decodeURIComponent(empDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

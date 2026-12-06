@@ -1,13 +1,13 @@
-# FRAYMUS Logic Agent (`v6.2.0`)
+# FRAYMUS Logic Agent (`v6.3.0`)
 
-[![Release: v6.2.0](https://img.shields.io/badge/release-v6.2.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v6.3.0](https://img.shields.io/badge/release-v6.3.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 75 Live Verified](https://img.shields.io/badge/live%20proofs-75%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 76 Live Verified](https://img.shields.io/badge/live%20proofs-76%20screenshots-f59e0b.svg)](docs/README.md)
 
-**A 100% sovereign local AI filmmaking, multi-track NLE stitching, neural digital-twin avatar, AI music video, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, multi-language dubbing, and cryptographic multi-agent engineering workstation.**  
+**A 100% sovereign local AI filmmaking, 1-click full launch empire autopilot, multi-track NLE stitching, neural digital-twin avatar, AI music video, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, multi-language dubbing, and cryptographic multi-agent engineering workstation.**  
 Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
 
 ---
@@ -16,19 +16,20 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 | Guide | What You'll Find Inside |
 | :--- | :--- |
-| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (75 live-verified screenshots) |
-| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 31 Media & Design Studio tabs (Grouped 5-Workspace Dock + Search), Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
-| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v6.2.0` |
+| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (76 live-verified screenshots) |
+| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 32 Media & Design Studio tabs (Grouped 5-Workspace Dock + Search), Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
+| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v6.3.0` |
 | **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Deep technical architecture: SQLite WAL schema, HTTP `206` byte-range streaming, deadlock-free FFmpeg filtergraphs, RTX ComfyUI graphs, Ollama & Ed25519 / GlyphSmith cryptography |
 | **[`server/README.md`](server/README.md)** | Backend runtime & module map (`server/` + all `server/media/` engines) |
 | **[`src/README.md`](src/README.md)** | Frontend React 19 + TanStack Router route & component map |
 
 ---
 
-## What Makes FRAYMUS `v6.2.0` Different
+## What Makes FRAYMUS `v6.3.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **1-Click Full Launch Empire Autopilot (`v6.3.0`)** | Give **one campaign brief** and click **Launch Full Sovereign Empire**: runs a live **6-Stage SSE Autopilot** — **Stage 1** Auto-Stitches your top RTX multi-studio renders (`1080p` `-14 LUFS`, `v6.2` NLE) → **Stage 2** Extracts 2× **`9:16` Viral Shorts + `CHAPTERS.txt`** (`v5.0`) → **Stage 3** Auto-Dubs into **`ES / FR / JA` (+4 more)** via local Ollama + native `edge-tts` + WebVTT (`v4.9`) → **Stage 4** Composites **3× `1280×720` High-CTR Thumbnails + 5 Scored Viral Titles** (`v5.4`) → **Stage 5** Publishes & audits a **`10/10` SHA-256 + Ed25519 Verified `/premiere/:slug` Multilingual Screening Room** (`v4.8`) → **Stage 6** Bundles all **21 deliverables + `LAUNCH_PLAYBOOK.md`** into one **Launch Empire `.zip` (`24.52 MB`)** in **`33.7s` live**! |
 | **Grouped 5-Workspace Studio Dock + Sovereign Multi-Track NLE & Timeline Stitcher (`v6.2.0`)** | Organizes all **31 studios** into **5 clean Workspaces** (`Avatars & Clones`, `Shorts & Channels`, `Cinema, Trailers & Cartoons`, `Music, Ads & Audio`, `NLE, 3D & Broadcast`) with **Instant Tab Search**, plus a real local **Multi-Track NLE Timeline Stitcher**: append/reorder/trim (`in_sec`/`out_sec`) any Vault MP4 renders onto **V1** with `hard-cut`, `crossfade` (`xfade`/`acrossfade`), or `dip-black`, composite optional **V2 Corner RTX Neural Twin PiP** & **A2 Sidechain-Ducked Music Bed**, finish with **De-AI Cinema LUT** / **TV Broadcast Finish** at **`-14 LUFS`** + `TIMELINE_EDL.json` + **Master Kit `.zip`**, and **1-Click Cross-Studio Handoff** directly to Viral Clips (`v5.0`), Global Dubbing (`v4.9`), or CTR Thumbnail Lab (`v5.4`)! |
 | **Live Local RTX 5070 Character, Scene & Commercial Visual Engine + HTTP `206` Streaming (`v6.1.0`)** | Upgrades `v5.7`–`v6.0` with real **local RTX 5070 SDXL (`sd_xl_base_1.0`)** visual rendering (2D sitcom multi-shot cast hard-cuts, 4-shot UE5 game trailer keyframes, luxury `4:5` studio product photography + Fincher hero commercials, 3-member `8mm` dark-room K-pop swap sheets) AND adds RFC 7233 **HTTP `206 Partial Content` Byte-Range Video/Audio Streaming** (`Accept-Ranges: bytes`) on `/api/media-files/*` for instant in-browser scrubbing! |
 | **5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine (`v6.0.0`)** | Exports **5 Portable `SKILL.md` Files + `references/visual-style.md`** strictly separating **`STYLE` (Drawing Treatment)** vs **`FINISH` (Broadcast Picture Finish)** with zero source-show names, compiles **Outfit-Only `@image1` Turnaround Edits** & **Empty Location Plates + `2.0m` Doorway Scale Anchors**, auto-times hard-cut animation beats (`0.0s / 3.6s / 7.7s / 11.0s`) via `ffprobe` on synthesized dialogue + **Mouthless Robot Rig Lock** + **Robot Bandpass DSP**, renders deterministic **Broadcast `FINISH` MP4 (`-15.7 LUFS`) + 3s Tail Continuity (`-sseof -3`) + Next-Part Frame** into one **5-Skill Show Bible `.zip`**! |
@@ -92,7 +93,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Grouped 5-Workspace Studio Dock + Sovereign Multi-Track NLE & Timeline Stitcher (`v6.2.0`)
+### 1. 1-Click Full Launch Empire Autopilot (`v6.3.0`)
+
+#### 6-Stage Sovereign Pipeline in `33.7s` Live (`1920x1080` Master `-14.1 LUFS` · `2× 9:16` Viral Shorts `96/93` · `ES/FR/JA` Native Dubs + WebVTT · `3× 1280×720` High-CTR Thumbnails `10.8%` · `10/10` SHA-256/Ed25519 Verified `/premiere/:slug` · `24.52 MB` / `21`-File Empire `.zip`)
+![1-Click Full Launch Empire Autopilot v6.3.0](docs/screenshots/76-launch-empire-autopilot-v63.png)
+
+---
+
+### 2. Grouped 5-Workspace Studio Dock + Sovereign Multi-Track NLE & Timeline Stitcher (`v6.2.0`)
 
 #### Real 3-Clip `1080p` Multi-Studio RTX Showcase Reel (`Cold Storage` Sitcom → `VICE HORIZON VI` Trailer → `Not Bad for an AI` Music Video · `0.5s` Crossfades · De-AI Cinema LUT · `-14.2 LUFS` · Live HTTP `206` Scrubbing · `2.09 MB` `.zip` · 1-Click Cross-Studio Handoff)
 ![Sovereign Multi-Track NLE Timeline Stitcher and Workspace Dock v6.2.0](docs/screenshots/75-nle-stitcher-workspace-dock-v62.png)
@@ -348,7 +356,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`6.2.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`6.3.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST/DELETE /api/media/launch-empire/*` | **v6.3** 1-Click Full Launch Empire Autopilot (6-stage SSE pipeline: NLE Master → Viral `9:16` Shorts → Global Dubs → CTR Lab → Verified `/premiere/:slug` → Unified Empire `.zip`) |
 | `GET/POST/DELETE /api/media/nle-stitcher/*` | **v6.2** Multi-Track NLE Timeline Stitcher (`V1` trim/reorder/crossfade/dip-black, `V2` Corner RTX Twin PiP, `A2` sidechain music, De-AI/Broadcast LUT, `-14 LUFS`, `TIMELINE_EDL.json` & `.zip`) |
 | `GET /api/media-files/:filename` | **v6.1** RFC 7233 HTTP `206 Partial Content` byte-range streaming (`Accept-Ranges: bytes`) for instant browser video/audio seeking |
 | `GET/POST/DELETE /api/media/cartoon-bible/*` | **v6.0** 5-Skill Portable Cartoon Show Bible (`SKILL.md` + `visual-style.md`), Outfit-Only Edit, Empty `2.0m` Plate, Voice-Timed Cuts & `3s` Tail `.zip` |
@@ -389,9 +398,10 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v6.2.0`)
+## Release History (`v1.0.0` → `v6.3.0`)
 
-- **`v6.2.0`**: Grouped 5-Workspace Studio Dock + Instant Tab Search across all 31 Studios + Sovereign Local Multi-Track NLE & Timeline Stitcher (`V1` Trim/Reorder/Crossfade/Dip-to-Black, `V2` Corner RTX Twin PiP, `A2` Sidechain-Ducked Music Bed, De-AI/Broadcast LUTs, `-14 LUFS`, `TIMELINE_EDL.json`, Master Kit `.zip` & 1-Click Cross-Studio Handoff)
+- **`v6.3.0`**: 1-Click Full Launch Empire Autopilot (6-Stage Live SSE Orchestration: Auto-Stitched `1080p` Master Cut → 2× `9:16` Viral Shorts + `CHAPTERS.txt` → Multi-Language Auto-Dubbing + WebVTT → 3× `1280×720` High-CTR Thumbnails + 5 Scored Titles → `10/10` SHA-256 + Ed25519 Verified `/premiere/:slug` Portal → Unified `21`-File Launch Empire `.zip` + `LAUNCH_PLAYBOOK.md` in `33.7s` live)
+- **`v6.2.0`**: Grouped 5-Workspace Studio Dock + Instant Tab Search across all 32 Studios + Sovereign Local Multi-Track NLE & Timeline Stitcher (`V1` Trim/Reorder/Crossfade/Dip-to-Black, `V2` Corner RTX Twin PiP, `A2` Sidechain-Ducked Music Bed, De-AI/Broadcast LUTs, `-14 LUFS`, `TIMELINE_EDL.json`, Master Kit `.zip` & 1-Click Cross-Studio Handoff)
 - **`v6.1.0`**: Live Local RTX 5070 Character, Scene & Commercial Product Engine across `v5.7`–`v6.0` (real SDXL 2D sitcom cast hard-cuts, 4-shot UE5 trailer keyframes, luxury `4:5` product shoots + Fincher-lit hero commercials, 3-member `8mm` dark-room K-pop swap sheets) + HTTP `206 Partial Content` Byte-Range Video/Audio Streaming on `/api/media-files/*`
 - **`v6.0.0`**: 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine (5 Portable `SKILL.md` Files separating `STYLE` vs `FINISH`, Outfit-Only `@image1` Edit, Empty Location Plate + `2.0m` Doorway Scale Anchor, `ffprobe` Voice-Timed Hard Cuts, Mouthless Robot Lock, Broadcast `FINISH` Post-Processor & `3s` Tail Continuity `.zip`)
 - **`v5.9.0`**: Music-First Game Trailer Architect & 8-Block Sequence Compiler (Soundtrack BPM Lock, 2-View `18%` Neutral Gray Prop/Vehicle Sheet, Location-Without-Reference Pure Text Trick, Video Character Elements + Phone-Speaker DSP, 8-Block Prompt, `480p` Draft → Shot Critique Patch → `1080p` De-AI Optical Depth/LUT Finalize)
@@ -423,7 +433,7 @@ HOST=0.0.0.0 PORT=3002 npm start
 ## Tests, Lint & Build
 
 ```bash
-npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v6.2.0, 100% offline deterministic)
+npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v6.3.0, 100% offline deterministic)
 npm run lint     # ESLint (0 errors / 0 warnings)
 npm run build    # Production Vite bundle -> dist/
 ```

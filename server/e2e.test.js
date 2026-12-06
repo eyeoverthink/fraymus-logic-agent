@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "6.2.0");
+    assert.equal(health.data.version, "6.3.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "6.2.0");
+    assert.equal(exp.data.version, "6.3.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1606,6 +1606,71 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const nleDel = await apiJson(srv.baseUrl, `/api/media/nle-stitcher/${nleRes.data.render.id}`, { method: "DELETE" });
     assert.equal(nleDel.data.deleted, true);
+
+    // v6.3.0: 1-Click Full Launch Empire Autopilot (Master NLE -> Viral 9:16 -> Global Dub -> CTR Lab -> Premiere Portal -> Empire .zip)
+    const empCtx = await apiJson(srv.baseUrl, "/api/media/launch-empire/context");
+    assert.equal(empCtx.status, 200);
+    assert.equal(empCtx.data.presets.length, 3);
+    assert.equal(empCtx.data.languages.length, 7);
+
+    const empRes = await apiJson(srv.baseUrl, "/api/media/launch-empire/run", {
+      method: "POST",
+      body: {
+        title: "E2E Launch Empire Campaign",
+        channel_name: "FRAYMUS E2E Studio",
+        client_name: "E2E Sovereign Client",
+        source_mode: "auto-stitch",
+        resolution: "720p",
+        transition: "crossfade",
+        finish_grade: "de-ai-cinema-lut",
+        clips: [
+          { video_url: brollRes.data.broll.video_url, label: "Clip 1", in_sec: 0, out_sec: 2.0 },
+          { video_url: epRes.data.episode.video_url, label: "Clip 2", in_sec: 0, out_sec: 2.0 },
+        ],
+        clip_count: 2,
+        reframe_mode: "blurred-pillars",
+        target_languages: ["es", "fr"],
+        offline_only: true,
+      },
+    });
+    assert.equal(empRes.status, 201);
+    const empRun = empRes.data.run;
+    assert.equal(empRun.stages.length, 6);
+    assert.ok(empRun.stages.every((s) => s.status === "done"));
+    assert.ok(empRun.master.video_url.endsWith(".mp4"));
+    assert.equal(empRun.viral_clips.clips.length, 2);
+    assert.equal(empRun.global_dub.releases.length, 2);
+    assert.equal(empRun.ctr_lab.variants.length, 3);
+    assert.equal(empRun.ctr_lab.titles.length, 5);
+    assert.equal(empRun.premiere.verification.verified, true);
+    assert.ok(empRun.premiere.premiere_url.startsWith("/premiere/"));
+    assert.ok(empRun.zip_url.endsWith("_launch_empire_kit.zip"));
+    assert.ok(empRun.fx_id);
+
+    // Verify HTTP 206 Partial Content byte-range streaming on Master MP4
+    const empRangeRes = await fetch(`${srv.baseUrl}${empRun.master.video_url}`, {
+      headers: { Range: "bytes=0-1023" },
+    });
+    assert.equal(empRangeRes.status, 206);
+    assert.ok((empRangeRes.headers.get("content-range") || "").startsWith("bytes 0-1023/"));
+
+    // Verify published Premiere Screening Room renders 200 HTML
+    const empPremRes = await fetch(`${srv.baseUrl}${empRun.premiere.premiere_url}`);
+    assert.equal(empPremRes.status, 200);
+    const empPremHtml = await empPremRes.text();
+    assert.ok(empPremHtml.includes("E2E Launch Empire Campaign"));
+
+    // Verify unified Launch Empire .zip has valid PKZIP signature
+    const empZipRes = await fetch(`${srv.baseUrl}${empRun.zip_url}`);
+    assert.equal(empZipRes.status, 200);
+    const empZipBytes = new Uint8Array(await empZipRes.arrayBuffer());
+    assert.equal(empZipBytes[0], 0x50);
+    assert.equal(empZipBytes[1], 0x4b);
+    assert.equal(empZipBytes[2], 0x03);
+    assert.equal(empZipBytes[3], 0x04);
+
+    const empDel = await apiJson(srv.baseUrl, `/api/media/launch-empire/${empRun.id}`, { method: "DELETE" });
+    assert.equal(empDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

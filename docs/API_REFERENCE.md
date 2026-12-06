@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v6.2.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v6.3.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,7 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "6.2.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "6.3.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
 | `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` with full RFC 7233 **HTTP `206 Partial Content`** byte-range seeking (`Accept-Ranges: bytes`, `Content-Range`) |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
@@ -17,10 +17,14 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 ---
 
-## 2. Multi-Track NLE Timeline Stitcher (`v6.2.0`), 5-Skill Show Bible (`v6.0.0`), Trailer (`v5.9.0`), Ad Multiplier (`v5.8.0`) & Music Video (`v5.7.0`)
+## 2. Launch Empire Autopilot (`v6.3.0`), Multi-Track NLE (`v6.2.0`), 5-Skill Show Bible (`v6.0.0`), Trailer (`v5.9.0`), Ad Multiplier (`v5.8.0`) & Music Video (`v5.7.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |
+| `GET /api/media/launch-empire/context` | Returns `{ presets (3), languages (7), reframe_modes (2), transitions (3), finish_grades (3), available_videos, digital_twins, runs }` |
+| `POST /api/media/launch-empire/run` | Body: `{ launch_id?, preset_id?, title, channel_name, client_name, campaign_script, source_mode ("auto-stitch"\|"existing-video"), source_video_url?, clips?, resolution, transition, finish_grade, clip_count (1..3), reframe_mode, target_languages, voice_gender, avatar_twin_id?, include_neural_twin_pip?, offline_only? }` → `201 { run }` (all 6 stages, Master MP4, Viral `9:16` Shorts + `CHAPTERS.txt`, Global Dubs + `.vtt`, 3× CTR Thumbnails + 5 Titles, verified `/premiere/:slug` portal, `LAUNCH_PLAYBOOK.md` & unified Empire `.zip`) |
+| `GET /api/media/launch-empire/:id/events` | Live SSE telemetry stream emitting stage start/done events (`stage: 1..6`, `detail`, `duration_ms`) |
+| `DELETE /api/media/launch-empire/:id` | Deletes a saved Launch Empire campaign run |
 | `GET /api/media/nle-stitcher/context` | Returns `{ transitions (3), finish_grades (3), resolutions (2), available_videos, digital_twins, renders }` |
 | `POST /api/media/nle-stitcher/render` | Body: `{ title, resolution ("1080p"\|"720p"), transition ("hard-cut"\|"crossfade"\|"dip-black"), transition_sec, finish_grade ("clean-broadcast"\|"de-ai-cinema-lut"\|"tv-broadcast-finish"), clips: [{ filename, in_sec, out_sec, label? }], include_twin_pip?, twin_id?, include_music_bed?, music_mood?, offline_only? }` → `201 { render }` (`1080p`/`720p` Master MP4 at `-14 LUFS`, `TIMELINE_EDL.json`, GlyphSmith Ed25519 `fx_id` & Master Kit `.zip`) |
 | `DELETE /api/media/nle-stitcher/:id` | Deletes a saved NLE Timeline Stitcher render |

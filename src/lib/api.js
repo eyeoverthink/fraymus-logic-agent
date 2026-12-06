@@ -375,6 +375,12 @@ export const api = {
   deleteNleStitcherRender: (id) =>
     request(`/api/media/nle-stitcher/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v6.3.0 — 1-Click Full Launch Empire Autopilot
+  getLaunchEmpireContext: () => request("/api/media/launch-empire/context"),
+  runLaunchEmpire: (payload) => request("/api/media/launch-empire/run", { method: "POST", body: payload }),
+  deleteLaunchEmpireRun: (id) =>
+    request(`/api/media/launch-empire/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

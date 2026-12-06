@@ -70,6 +70,7 @@ import AdMultiplierPanel from "@/components/media/AdMultiplierPanel";
 import TrailerArchitectPanel from "@/components/media/TrailerArchitectPanel";
 import CartoonSkillBiblePanel from "@/components/media/CartoonSkillBiblePanel";
 import NleTimelineStitcherPanel from "@/components/media/NleTimelineStitcherPanel";
+import LaunchEmpirePanel from "@/components/media/LaunchEmpirePanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -81,7 +82,7 @@ const ASPECTS = [
 const MEDIA_SKILLS = skillsForDomain("media");
 
 const STUDIO_WORKSPACES = [
-  { id: "all", label: "All Studios (31)", tabs: null },
+  { id: "all", label: "All Studios (32)", tabs: null },
   {
     id: "avatars",
     label: "Avatars & Clones",
@@ -90,7 +91,7 @@ const STUDIO_WORKSPACES = [
   {
     id: "shorts",
     label: "Shorts & Channels",
-    tabs: ["viral-clips", "pixel-explainer", "channel-batch", "ctr-lab", "shorts", "distribution"],
+    tabs: ["launch-empire", "viral-clips", "pixel-explainer", "channel-batch", "ctr-lab", "shorts", "distribution"],
   },
   {
     id: "cinema",
@@ -105,7 +106,7 @@ const STUDIO_WORKSPACES = [
   {
     id: "nle-3d",
     label: "NLE, 3D & Broadcast",
-    tabs: ["nle-stitcher", "virtual-switcher", "blender", "parts3d", "hyperframes", "hypit", "dag"],
+    tabs: ["launch-empire", "nle-stitcher", "virtual-switcher", "blender", "parts3d", "hyperframes", "hypit", "dag"],
   },
 ];
 
@@ -413,7 +414,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v6.2
+              FORGE Pro Studio · v6.3
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -478,7 +479,7 @@ export default function MediaForgePage() {
             <Input
               value={tabQuery}
               onChange={(e) => setTabQuery(e.target.value)}
-              placeholder="Filter 31 studios (e.g. NLE, RTX, Trailer)..."
+              placeholder="Filter 32 studios (e.g. Empire, NLE, RTX)..."
               className="h-7 text-xs"
             />
           </div>
@@ -486,6 +487,7 @@ export default function MediaForgePage() {
 
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           {[
+            { value: "launch-empire", label: "Launch Empire Autopilot (v6.3)", icon: <Rocket className="w-3.5 h-3.5 text-violet-500" />, bold: true },
             { value: "nle-stitcher", label: "Multi-Track NLE Stitcher (v6.2)", icon: <Layers className="w-3.5 h-3.5 text-cyan-500" />, bold: true },
             { value: "cartoon-bible", label: "5-Skill Show Bible (v6.0)", icon: <BookOpen className="w-3.5 h-3.5 text-violet-500" />, bold: true },
             { value: "trailer-architect", label: "Game Trailer Architect (v5.9)", icon: <Film className="w-3.5 h-3.5 text-amber-500" />, bold: true },
@@ -610,6 +612,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SOVEREIGN MULTI-TRACK NLE STITCHER (v6.2.0) */}
         <TabsContent value="nle-stitcher" className="space-y-5">
           <NleTimelineStitcherPanel onNavigateTab={(tab) => { setWorkspaceFilter("all"); setActiveTab(tab); }} />
+        </TabsContent>
+
+        {/* ================================================= TAB: 1-CLICK FULL LAUNCH EMPIRE AUTOPILOT (v6.3.0) */}
+        <TabsContent value="launch-empire" className="space-y-5">
+          <LaunchEmpirePanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

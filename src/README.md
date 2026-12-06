@@ -1,6 +1,6 @@
 # FRAYMUS Frontend Studio (`src/`)
 
-React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMUS Logic Agent (`v6.2.0`)**.
+React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMUS Logic Agent (`v6.3.0`)**.
 
 ---
 
@@ -8,11 +8,11 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Path | Description |
 | :--- | :--- |
-| `src/lib/api.js` | Typed HTTP client wrapping every `/api/*` endpoint (`v1.0.0` → `v6.2.0`) |
+| `src/lib/api.js` | Typed HTTP client wrapping every `/api/*` endpoint (`v1.0.0` → `v6.3.0`) |
 | `src/lib/fleetSeeds.js` | 29 seeded specialist agents (`24 Chandra` + `MD-01..MD-05`) and starter workflows |
 | `src/lib/skills.js` | Domain skill catalogs (`media`, `software`, `research`, `operations`, `governance`) |
 | `src/lib/avatarRig.js` | 60FPS real-time Canvas Digital Twin renderer (pixel-locked crop projection + 16-strip continuous jaw/goatee mesh warp) |
-| `src/components/AppShell.jsx` | Persistent Studio sidebar (`Standalone v6.2`), responsive mobile drawer, and live engine status header |
+| `src/components/AppShell.jsx` | Persistent Studio sidebar (`Standalone v6.3`), responsive mobile drawer, and live engine status header |
 
 ## Application Routes (`src/routes/`)
 
@@ -20,7 +20,7 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 | :--- | :--- |
 | `src/routes/index.jsx` | 4-Stage Logic Chain Studio + SVA-Gate Receipt Viewer |
 | `src/routes/approve.jsx` | 1-Tap `/approve` Governance Queue with video playback & Approve-to-Publish |
-| `src/routes/media.jsx` | **Media & Design Studio** hosting all **31 flagship creative tabs** organized via the **Grouped 5-Workspace Studio Dock + Instant Tab Search** |
+| `src/routes/media.jsx` | **Media & Design Studio** hosting all **32 flagship creative tabs** organized via the **Grouped 5-Workspace Studio Dock + Instant Tab Search** |
 | `src/routes/code.jsx` | Code Forge multi-file generator |
 | `src/routes/engagements.jsx` | Customer Engagements & Premiere Delivery Runbooks |
 | `src/routes/skills.jsx` | Zero-LLM Skill Crystallizer & Library |
@@ -34,6 +34,7 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Component | Studio Tab |
 | :--- | :--- |
+| `LaunchEmpirePanel.jsx` | **Launch Empire Autopilot (`v6.3`)** — 1-Click 6-Stage SSE Command Deck (`1080p` Master + `9:16` Viral Shorts + Global Dubs + `3×` CTR Thumbnails + Verified `/premiere/:slug` + Unified Empire `.zip` + `LAUNCH_PLAYBOOK.md`) |
 | `NleTimelineStitcherPanel.jsx` | **Multi-Track NLE Stitcher (`v6.2`)** — `V1` Clip Trim/Reorder (`Hard Cut`/`Crossfade`/`Dip-to-Black`), `V2` Corner RTX Twin PiP, `A2` Sidechain Music, De-AI/Broadcast LUTs, HTTP `206` Theater, `TIMELINE_EDL.json` `.zip` & 1-Click Cross-Studio Handoff |
 | `CartoonSkillBiblePanel.jsx` | **5-Skill Show Bible (`v6.0`–`v6.1`)** — 5 Portable `SKILL.md` Files (`STYLE` vs `FINISH`), Live RTX `sd_xl_base_1.0` Sitcom Cast Hard-Cuts, Outfit-Only `@image1` Lock, Empty `2.0m` Plate, `ffprobe` Voice-Timed Hard Cuts & `3s` Tail `.zip` |
 | `TrailerArchitectPanel.jsx` | **Game Trailer Architect (`v5.9`)** — Music-First Arc Lock, 2-View `18%` Gray Prop Sheet, 8-Block Prompt, `480p` Draft → Shot Critique Patch → `1080p` De-AI LUT Finalize `.zip` |
