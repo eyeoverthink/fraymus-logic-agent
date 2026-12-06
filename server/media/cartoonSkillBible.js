@@ -1,19 +1,18 @@
-// FRAYMUS v6.1.0 — Sovereign 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine
+// FRAYMUS v9.7.0 — Sovereign 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine
 // Abstracted 100% locally ($0.00 cloud cost) from Dan Kieft's AI Cartoon Show pipeline (ZRUpbbZF0_A + cartoon-show-site.vercel.app):
-//   1. 5-Skill Portable Show Bible Pack (SKILL.md + references/visual-style.md strictly separating STYLE vs FINISH, zero source show names)
-//   2. Outfit-Only Turnaround Sheet Editor (locks @image1 head shape, height in head-heights, layout & scale — changes ONLY wardrobe)
-//   3. Empty Location Plate + Real RTX Animagine XL 4.0 Character-Populated Scene Shots (Wide Two-Shot, Human Close-Up, Mouthless Robot Close-Up)
-//   4. Voice-Timed Hard-Cut Episode Compiler (auto-timestamps 0.0s, 2.7s... directly from ffprobe'd edge-tts durations + Mouthless Robot Lock)
-//   5. True Multi-Shot Hard-Cut Episode MP4 with Broadcast FINISH Post-Processor (softness + low-luma grain + lifted blacks) + 3s Tail + .zip
+//   1. 5-Skill Portable Show Bible Pack + Live .agents/skills/cartoon-* Skills (strictly separating STYLE vs FINISH, zero source show names)
+//   2. Full 8-Stage / 6-Block Prompt Compiler (REFERENCES Keep/Ignore, 3-View Human, Outfit-Only @image1 Edit, 4-View Robot Rear, Dual-Mode Photo/Text Location Plate, 2-View Prop Sheet, 4-Ref Scene Start Frame, Part 1 -> Part 2 Video Continuity)
+//   3. Empty Location Plate + Real RTX SDXL / Offline Cel Character-Populated Scene Shots
+//   4. Voice-Timed Hard-Cut Episode Compiler (auto-timestamps directly from async ffprobe'd durations + Mouthless Robot Lock)
+//   5. 100% Non-Blocking Async FFmpeg Multi-Shot Hard-Cut Episode MP4 with Broadcast FINISH Post-Processor + 3s Tail + .zip
 
-import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { ffprobeVideoAsync, measureEbuR128Async, runFfmpegAsync } from "./asyncFfmpeg.js";
 import { generateComfyImage, probeComfyUI } from "./comfyClient.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 import { buildZipBuffer } from "./premierePortal.js";
-import { ffprobeVideo, measureEbuR128 } from "./videoProducer.js";
 import { synthesizeNeuralVoiceover } from "./voiceover.js";
 
 export const SHOW_BIBLE_PRESETS = [
@@ -172,11 +171,29 @@ export function compileCartoonShowBibleCore(opts = {}) {
   const preset = SHOW_BIBLE_PRESETS.find((p) => p.id === opts.preset_id) || SHOW_BIBLE_PRESETS[0];
   const showTitle = String(opts.show_title || "Cold Storage").trim();
   const locationName = String(opts.location_name || "Suburban Attic Storage Room").trim();
+  const locationMode = String(opts.location_mode || "photo").toLowerCase() === "text_only" ? "text_only" : "photo";
   const doorwayHeightM = Number(opts.doorway_height_m || 2.0);
   const outfitEditTarget = String(
-    opts.outfit_edit || "Deep charcoal utility hoodie, worn denim jeans, matte canvas sneakers"
+    opts.outfit_edit ||
+      "Retro 1970s bowling league shirt (cream body, teal yoke, red-orange flame sleeve trim, embroidered name on left chest), high-waisted mustard-yellow flared slacks, two-tone bowling shoes, oversized chunky gold wristwatch on his own left wrist"
   ).trim();
+  const propName = String(opts.prop_name || "Open Cardboard Box of Old Computer Wires & Cables").trim();
+  const propDimensionsCm = String(opts.prop_dimensions_cm || "40 cm wide, 40 cm deep, 45 cm tall").trim();
+  const propState = String(
+    opts.prop_state ||
+      "open and rummaged with all four top flaps angled outward, ribbed conduit hoses and segmented cable loops hanging over the front rim and trailing to chunky metal connector plugs"
+  ).trim();
+  const forbiddenProp = String(opts.forbidden_prop || "laptop").trim();
+  const premise = String(
+    opts.premise ||
+      "A man searches his attic for an old laptop holding Bitcoin he bought back in 2010 and forgot about. His robot tells him it knows exactly where it is, then explains it sold the laptop months ago to clear out clutter, and it should be somewhere on the other side of the world by now."
+  ).trim();
+  const characterHasPhoto = opts.character_has_photo !== false;
+  const propHasPhoto = opts.prop_has_photo !== false;
+
   const cast = Array.isArray(opts.cast) && opts.cast.length ? opts.cast : DEFAULT_CARTOON_CAST;
+  const lead = cast[0] || DEFAULT_CARTOON_CAST[0];
+  const companion = cast[1] || DEFAULT_CARTOON_CAST[1];
   const styleBlock = String(opts.custom_style_block || preset.style_block).trim();
   const finishBlock = String(opts.custom_finish_block || preset.finish_block).trim();
   const dialogueBeats = parseEpisodeDialogueLines(opts.script_text || DEFAULT_EPISODE_SCRIPT, cast);
@@ -187,75 +204,228 @@ export function compileCartoonShowBibleCore(opts = {}) {
     {
       skill_id: "cartoon-master-style",
       path: "skills/cartoon-master-style/SKILL.md",
+      workspace_skill_path: ".agents/skills/cartoon-master-style/SKILL.md",
       summary: "Master Show Bible separating Drawing Treatment (STYLE) from Broadcast Picture Finish (FINISH) with zero source-show names.",
-      content: `---\nname: cartoon-master-style\ndescription: Master 2D cartoon visual style bible for ${showTitle}. Read references/visual-style.md in full before authoring any asset or animation prompt.\n---\n\n# Master Style Rules\n1. Always read \`references/visual-style.md\` completely before preparing any prompt.\n2. Copy both \`STYLE\` and \`FINISH\` blocks VERBATIM — never polish away broadcast softness or grain.\n3. Identity references control likeness, anatomy, outfits, proportions, relative heights, and mechanical details; this style guide controls HOW those subjects are drawn.\n4. Keep generation settings (aspect, resolution, 480p draft vs 1080p upscale) separate from creative prompts.\n`,
+      content: `---\nname: cartoon-master-style\ndescription: Master 2D cartoon visual style bible for ${showTitle}. Read references/visual-style.md in full before authoring any asset or animation prompt.\n---\n\n# Master Style Rules\n1. Always read \`references/visual-style.md\` completely before preparing any prompt.\n2. Copy both \`STYLE\` and \`FINISH\` blocks VERBATIM — never polish away broadcast softness, pale line halo, low-luminance grain, or lifted blacks.\n3. Identity references (\`@imageN\`) control likeness, anatomy, outfits, proportions, relative heights, and mechanical details; this style guide controls HOW those subjects are drawn.\n4. State both what each \`@imageN\` preserves AND what it must ignore (photo lighting, skin texture, realism, rulers, labels).\n5. Keep generation settings (aspect, 4K stills vs 480p draft video, duration, audio) separate from creative prompts.\n`,
     },
     {
       skill_id: "cartoon-character-sheet",
       path: "skills/cartoon-character-sheet/SKILL.md",
-      summary: "Multi-view neutral turnaround sheets on warm light-grey (#D9D6D0) with head-height guide lines + Outfit-Only Edit lock.",
-      content: `---\nname: cartoon-character-sheet\ndescription: Generate multi-view character turnaround sheets and Outfit-Only edits for ${showTitle}.\n---\n\n# Character Sheet Rules\n- Plain flat warm light-grey background (#D9D6D0) with horizontal head-height guide lines.\n- Specify real metric height + head heights (e.g. ${cast[0].name}: ${cast[0].height_m}m / ${cast[0].head_heights} head heights; ${cast[1]?.name || "Robot"}: ${cast[1]?.height_m || 0.9}m / ${cast[1]?.head_heights || 3} head heights).\n- Disambiguate left/right asymmetries using "his own right/left" vs "image-left/right".\n- OUTFIT-ONLY EDIT RULE: Upload locked sheet as @image1; change ONLY clothing while locking head shape, face length, hair height, layout, and scale.\n- Always append verbatim STYLE and FINISH blocks from cartoon-master-style.\n`,
+      workspace_skill_path: ".agents/skills/cartoon-character-sheet/SKILL.md",
+      summary: "3-view human / 4-view robot (+rear) neutral turnaround sheets on warm light-grey (#D9D6D0) + Outfit-Only @image1 Edit lock.",
+      content: `---\nname: cartoon-character-sheet\ndescription: Generate multi-view character turnaround sheets (3-view human, 4-view mechanical with rear) and Outfit-Only edits for ${showTitle}.\n---\n\n# Character Sheet Rules\n- Plain flat warm light-grey background (#D9D6D0) with horizontal head-height guide lines.\n- Humans: Front, three-quarter, and side views. Robots/asymmetric designs: Front, three-quarter, side, and REAR views.\n- Specify real metric height + head heights (e.g. ${lead.name}: ${lead.height_m}m / ${lead.head_heights} head heights; ${companion.name}: ${companion.height_m}m / ${companion.head_heights} head heights).\n- Disambiguate left/right asymmetries using "his own right/left" vs "image-left/right".\n- OUTFIT-ONLY EDIT RULE: Upload locked sheet as @image1; change ONLY clothing while locking head shape, face length, hair height, layout, and scale.\n- Always append verbatim STYLE and FINISH blocks from cartoon-master-style.\n`,
     },
     {
       skill_id: "cartoon-location-plate",
       path: "skills/cartoon-location-plate/SKILL.md",
-      summary: "Strictly EMPTY background plates with Open Acting Area, Horizon Line & 2.0m Architectural Doorway scale anchor.",
-      content: `---\nname: cartoon-location-plate\ndescription: Generate strictly empty reusable 2D cartoon location plates for ${showTitle}.\n---\n\n# Location Plate Rules\n- ALWAYS EMPTY: zero characters, zero people, zero animals, zero readable text or logos.\n- Define an explicit Open Acting Area (front half of floor) and exact Camera Eye-Level / Horizon Line.\n- Architectural Scale Anchor: include a ${doorwayHeightM.toFixed(1)}m open adult doorway so character heights anchor to architecture, never crouching actors.\n- Always append verbatim STYLE and FINISH blocks from cartoon-master-style.\n`,
+      workspace_skill_path: ".agents/skills/cartoon-location-plate/SKILL.md",
+      summary: "Strictly EMPTY dual-mode (photo or text-only) background plates with Open Acting Area, Horizon Line & 2.0m Architectural Doorway scale anchor.",
+      content: `---\nname: cartoon-location-plate\ndescription: Generate strictly empty reusable 2D cartoon location plates (photo or text-only) for ${showTitle}.\n---\n\n# Location Plate Rules\n- ALWAYS EMPTY: zero characters, zero people, zero animals, zero readable text or logos.\n- Dual-mode: extract Layout Only from optional @image1 (ignoring realism/texture/labels) OR build from text brief and lock landmarks across camera angles.\n- Define an explicit Open Acting Area (front half of floor) and exact Camera Eye-Level / Horizon Line.\n- Architectural Scale Anchor: include a ${doorwayHeightM.toFixed(1)}m open adult doorway so character heights anchor to architecture, never crouching actors.\n- Always append verbatim STYLE and FINISH blocks from cartoon-master-style.\n`,
     },
     {
       skill_id: "cartoon-prop-sheet",
       path: "skills/cartoon-prop-sheet/SKILL.md",
-      summary: "Front + 3/4 identical-scale prop sheets on warm light-grey with real cm dimensions and state locks.",
-      content: `---\nname: cartoon-prop-sheet\ndescription: Generate front and 3/4 identical-scale prop sheets for ${showTitle}.\n---\n\n# Prop Sheet Rules\n- Two views (front + 3/4) at identical scale on flat warm light-grey (#D9D6D0).\n- State exact real-world dimensions (e.g., 40x40x45 cm) and physical state (e.g., open and rummaged).\n- Explicitly ban unintended text, barcodes, logos, or forbidden objects.\n- Always append verbatim STYLE and FINISH blocks from cartoon-master-style.\n`,
+      workspace_skill_path: ".agents/skills/cartoon-prop-sheet/SKILL.md",
+      summary: "Front + 3/4 identical-scale 2-view prop sheets on warm light-grey with real cm dimensions, physical state & anti-drift exclusions.",
+      content: `---\nname: cartoon-prop-sheet\ndescription: Generate front and 3/4 identical-scale prop sheets for ${showTitle}.\n---\n\n# Prop Sheet Rules\n- Two views (front + 3/4) at identical scale on flat warm light-grey (#D9D6D0).\n- State exact real-world dimensions (${propDimensionsCm}) and physical state (${propState}).\n- Optional @image1 controls design/proportions only (ignore photo lighting, texture, shadows, background).\n- Explicitly ban unintended text, barcodes, logos, or forbidden story objects (e.g. no ${forbiddenProp}).\n- Always append verbatim STYLE and FINISH blocks from cartoon-master-style.\n`,
     },
     {
       skill_id: "cartoon-animation-prompt",
       path: "skills/cartoon-animation-prompt/SKILL.md",
-      summary: "Timestamped hard-cut multi-shot prompts with @audioN voice locks, Mouthless Robot freeze rules & 3s tail continuity.",
-      content: `---\nname: cartoon-animation-prompt\ndescription: Compile voice-timed multi-shot animation prompts for ${showTitle}.\n---\n\n# Animation Prompt Rules\n- Bind every speaker to a locked <10s voice reference (@audio1, @audio2) across all clips.\n- Use timestamped hard cuts (0.0s, 2.7s, 4.6s...) measured directly from synthesized dialogue durations.\n- MOUTHLESS ROBOT LOCK: While a mouthless robot speaks, helmet and eye lights stay frozen (no nod, tilt, bob, or wobble).\n- Always generate 480p Draft first -> approve -> finalize 1080p -> extract 3s tail clip for Part 2 continuity.\n- Always append verbatim STYLE and FINISH blocks from cartoon-master-style.\n`,
+      workspace_skill_path: ".agents/skills/cartoon-animation-prompt/SKILL.md",
+      summary: "4-reference scene start frames + 2-part timestamped hard-cut video prompts with @audioN voice locks, Mouthless Robot freeze rules & Part 1 -> Part 2 frame chaining.",
+      content: `---\nname: cartoon-animation-prompt\ndescription: Compile 4-reference scene stills and 2-part voice-timed multi-shot animation prompts for ${showTitle}.\n---\n\n# Animation Prompt Rules\n- Build a 4-reference Scene Start Frame first (@image1 lead sheet, @image2 companion sheet, @image3 empty location plate, @image4 prop sheet) anchored to the ${doorwayHeightM.toFixed(1)}m doorway.\n- Bind every speaker to a locked voice reference (@audio1, @audio2) unchanged across every clip.\n- Chain Part 2 from a Part 1 close-up frame (@image1) + Part 1 wide (@image2) + identical character sheets (@image3/@image4) & voices.\n- Use timestamped hard cuts (0.0s, 2.7s, 4.6s...) and deliberate silence holds.\n- MOUTHLESS ROBOT LOCK: While a mouthless robot speaks, helmet and eye lights stay frozen (no nod, tilt, bob, or wobble).\n- Draft pass first (17s, 16:9, 480p, audio on) -> review -> upscale 1080p.\n- Always append verbatim STYLE and FINISH blocks from cartoon-master-style.\n`,
     },
   ];
 
+  const masterStyleExtractorPrompt = [
+    `Study the attached reference screenshots and describe one coherent, original 2D cartoon sitcom style that combines their visual characteristics for "${showTitle}".`,
+    `Give each source equal weight, combine compatible features, and resolve differences into one consistent visual language covering linework, shape language, proportions, silhouettes, faces and expressions, colour relationships, shading, lighting, background perspective, materials, detail density, props, composition, and staging.`,
+    `Separately describe the picture finish: intentional broadcast softness, pale line halo, subtle low-luminance grain, and restrained compression in large flat fills — without sharpening or polishing away those imperfections.`,
+    `Distinguish drawing treatment (STYLE) from picture finish (FINISH). Identity references will control likeness, outfits, relative heights, and mechanical details; this guide controls how they are drawn.`,
+    `Return ONLY the detailed style description with headings, without naming any source shows, studios, or artists.`,
+  ].join("\n\n");
+
+  const storyBeatsPrompt = [
+    `PREMISE: ${premise}`,
+    `TASK: Develop this premise into a tightly paced short animated comedy sketch (~36 seconds, split cleanly into Part 1 and Part 2) with visual comedy, crisp deadpan dialogue, a deliberate silence beat, and a clear payoff.`,
+    `CONSTRAINTS: Keep all characters unnamed by role (e.g., "the man", "the robot") so the locked story remains reusable across any cast sheets. Keep the unseen McGuffin (${forbiddenProp}) completely off-screen.`,
+    `OUTPUT FORMAT: Start with numbered Story Beats (Part 1 setup + Part 2 payoff), followed by a Shot List specifying camera framing, ordered actions, silence holds, and speaker dialogue lines.`,
+  ].join("\n\n");
+
+  const humanCharacterSheetPrompt = [
+    `Flat 2D TV cartoon character sheet of ${lead.name}, an original character, in the master style.`,
+    characterHasPhoto
+      ? `REFERENCES @image1: ${lead.name}'s face photo. Identity only: head shape, hair shape and direction, brows, nose, ears, facial hair size. Ignore photo lighting, skin texture, eye colour, background, and room.`
+      : `REFERENCES None (text-only brief — lock every silhouette, facial proportion, hair direction, and clothing invariant below for reuse across all episodes).`,
+    `CHARACTER ${lead.name}, ${lead.height_m.toFixed(2)} m tall, about ${lead.head_heights} head heights, ${lead.visual_prompt}. Outfit: ${lead.outfit}. Asymmetries & invariants: ${lead.asymmetry_notes}`,
+    `SHEET LAYOUT Front, three-quarter and side views at identical scale, side by side, standing in a neutral pose, arms relaxed, hands empty, deadpan expression. Simple horizontal head-height guide lines behind the figures. Plain flat warm light-grey background (#D9D6D0).`,
+    `STYLE ${styleBlock}`,
+    `FINISH ${finishBlock}`,
+    `EXCLUSIONS No realistic face, no coloured irises, no skin shading or gradients. No enlarged or altered facial hair. No held objects, no text or labels, exactly one figure per view.`,
+  ].join("\n\n");
+
   const outfitOnlyEditPrompt = [
-    `Flat 2D TV cartoon character sheet OUTFIT-ONLY EDIT of ${cast[0].name}, in the master style.`,
-    `REFERENCES: @image1 is the locked turnaround sheet of ${cast[0].name}. Preserve EXACT head shape, face length, facial hair, hair height, 3-view layout, head-height guide lines, and figure scale in frame.`,
-    `OUTFIT CHANGE ONLY: Replace clothing with: ${outfitEditTarget}. Do NOT regenerate from selfie or alter facial proportions.`,
-    `STYLE: ${styleBlock}`,
-    `FINISH: ${finishBlock}`,
-    `EXCLUSIONS: No face drift, no scale shift, no extra views, no readable text or logos.`,
+    `Flat 2D TV cartoon character sheet OUTFIT-ONLY EDIT of the exact same cartoon character from @image1 (${lead.name}), in the same flat adult-animated-sitcom style, line weight, colours, and proportions.`,
+    `REFERENCES @image1: ${lead.name}'s locked turnaround sheet. Preserve EXACT head shape, face length, hair height and direction, facial hair, big round eyes, build, height (${lead.height_m.toFixed(2)} m / ${lead.head_heights} head heights), 3-view layout (front, three-quarter, side), horizontal head-height guide lines, warm light-grey background, and figure size in frame. Ignore nothing about identity; change ONLY the clothing.`,
+    `OUTFIT CHANGE ONLY Replace clothing exclusively with: ${outfitEditTarget}. Do NOT regenerate from a selfie or alter facial proportions.`,
+    `STYLE ${styleBlock}`,
+    `FINISH ${finishBlock}`,
+    `EXCLUSIONS No face drift, no scale shift, no shading gradients, no extra views or characters, no unintended text or logos.`,
+  ].join("\n\n");
+
+  const robotCharacterSheetPrompt = [
+    `Flat 2D TV cartoon character sheet of ${companion.name}, an original ${companion.species || "robot"}, in the master style.`,
+    characterHasPhoto
+      ? `REFERENCES @image1: ${companion.name}'s original sheet. Identity only: construction, proportions, parts, colours, markings, antenna sides, back details. Ignore 3D rendering, rust, grime, lighting, ruler, and expression panels.`
+      : `REFERENCES None (text-only brief — lock every silhouette, seam line, joint ring, visor rule, and rear detail below).`,
+    `CHARACTER ${companion.name}, ${Math.round((companion.height_m || 0.9) * 100)} cm to dome top, about ${companion.head_heights} head heights, ${companion.visual_prompt}. Chassis & finish: ${companion.outfit}. Asymmetries (character-relative): ${companion.asymmetry_notes} Back: collar band, high rectangular vent grille, lower dark service hatch, waist band.`,
+    `SHEET LAYOUT Front, three-quarter, side, and REAR views (4 views) at identical scale, side by side, standing in a neutral pose, arms relaxed, hands empty, neutral visor eyes. Simple horizontal head-height guide lines behind the figures. Plain flat warm light-grey background (#D9D6D0).`,
+    `STYLE ${styleBlock}`,
+    `FINISH ${finishBlock}`,
+    `EXCLUSIONS No face, pupils, or mouth on the visor. No mirrored or extra antennae, no rust, grime, or gloss. No held objects, no rulers or text labels, exactly one figure per view.`,
   ].join("\n\n");
 
   const emptyLocationPlatePrompt = [
-    `Flat 2D TV cartoon background plate of ${locationName}, in the master style.`,
-    `LOCATION: Empty interior with wide open acting area across the front half of the floor. Camera eye level at standing chest height; horizon line aligned to mid-shelf height. Architectural scale anchor: ${doorwayHeightM.toFixed(1)}m open adult doorway clearly visible on the rear-left wall.`,
-    `STRICT EMPTY PLATE RULE: Zero characters, zero people, zero animals, zero readable text, labels, or brand logos.`,
-    `STYLE: ${styleBlock}`,
-    `FINISH: ${finishBlock}`,
+    `Flat 2D TV cartoon background plate, empty ${locationName}, in the master style.`,
+    locationMode === "photo"
+      ? `REFERENCES @image1: ${locationName} photo. Layout only: ceiling slope, beams, shelving, furniture/box placement, floorboards, and light direction. Ignore photo realism, surface texture detail, and readable box or label writing.`
+      : `REFERENCES None (text-only set design — lock every landmark, wall colour, furniture position, and lighting direction below so subsequent camera angles match).`,
+    `LOCATION ${locationName}, daytime. Camera: master, medium-wide, eye level at standing chest height, facing the back wall. Horizon line locked to mid-shelf / backrest height near frame centre. Architectural scale anchor: open adult doorway (${doorwayHeightM.toFixed(1)} m tall) clearly visible on the end wall. Open acting area: front half of the floor kept completely clear for character staging. Light: soft directional daylight from frame left with one hard shadow tone under shelves and furniture; muted background palette so foreground characters read crisply.`,
+    `STRICT EMPTY PLATE RULE Zero characters, zero people, zero animals, zero readable text, numbers, or brand logos.`,
+    `STYLE ${styleBlock}`,
+    `FINISH ${finishBlock}`,
+    `EXCLUSIONS No characters, people, or animals. No faces in framed pictures or drawings. No text, numbers, or logos. No photographic texture or oversaturated orange.`,
   ].join("\n\n");
+
+  const propSheetPrompt = [
+    `Flat 2D TV cartoon prop sheet of ${propName}, in the master style.`,
+    propHasPhoto
+      ? `REFERENCES @image1: ${propName} photo. Design only: overall proportions, open flap/hinge angles, plain flat surfaces. Ignore photo lighting, corrugated/paper texture, shadows, and white background.`
+      : `REFERENCES None (text-only prop brief — lock dimensions, colour fills, and silhouette details below across both views).`,
+    `PROP ${propName}, real-world size ${propDimensionsCm}. Built from clean flat planes with muted flat midtone fills and at most one hard shadow tone on the shaded side. State: ${propState}.`,
+    `SHEET LAYOUT Front view and three-quarter view at identical scale side by side, with identical contents and shape in both views. Plain flat warm light-grey background (#D9D6D0).`,
+    `STYLE ${styleBlock}`,
+    `FINISH ${finishBlock}`,
+    `EXCLUSIONS No text, numbers, logos, tape, or barcodes. No paper/corrugated photographic texture, no gradients or gloss. No ${forbiddenProp} or extraneous objects, exactly one prop per view.`,
+  ].join("\n\n");
+
+  const sceneCompositorPrompt = [
+    `Flat 2D TV cartoon scene still (video start frame), master style, ${locationName}.`,
+    `REFERENCES @image1: ${lead.name}'s locked character sheet (Identity only: face, hair, facial hair, build, outfit, left-wrist accessories). @image2: ${companion.name}'s locked character sheet (Identity only: construction, proportions, markings, antennae, visor eyes; ignore ruler). @image3: empty ${locationName} location plate (Setting, architectural layout, materials, muted palette). @image4: ${propName} prop sheet (Prop design only, exactly one prop).`,
+    `SCENE Medium-wide master framing at standing chest height matching @image3 (${locationName}), with the open ${doorwayHeightM.toFixed(1)} m adult doorway visible on frame right as the architectural scale anchor. Both characters occupy one midground floor plane. ${lead.name} stands/kneels frame-left, angled three-quarter toward frame-right, interacting with the @image4 prop (knee-high to ${lead.name}; upright ${lead.name} at ${lead.height_m.toFixed(2)} m nearly reaches the ${doorwayHeightM.toFixed(1)} m doorway top). ${companion.name} stands frame-right a few steps inside the doorway, feet flat, angled three-quarter toward frame-left, hands empty, dome top (${Math.round((companion.height_m || 0.9) * 100)} cm) under half the doorway height — anchored strictly to the doorway rather than ${lead.name}'s crouching posture. Preserve exact character-relative asymmetries (${lead.asymmetry_notes} ${companion.asymmetry_notes}). Foreground figures and prop read slightly cleaner and more saturated than the textured set.`,
+    `STYLE ${styleBlock}`,
+    `FINISH ${finishBlock}`,
+    `EXCLUSIONS No ${forbiddenProp}, no second prop, no unintended text or logos. No mirrored antennae, markings, or wrist accessories. No mouth or white pupils on ${companion.name}'s visor. No extra characters.`,
+  ].join("\n\n");
+
+  const splitIdx = Math.max(1, Math.ceil(dialogueBeats.length / 2));
+  const part1Beats = dialogueBeats.slice(0, splitIdx);
+  const part2Beats = dialogueBeats.slice(splitIdx).length ? dialogueBeats.slice(splitIdx) : dialogueBeats.slice(-1);
+
+  const animationPart1Prompt = [
+    `Flat 2D TV cartoon clip (Part 1 — Setup), master style, static ${locationName} wide.`,
+    `REFERENCES @image1: starting scene still (keep set, colours, prop, starting hand position). @image2: ${companion.name} height/wide scale anchor. @image3: ${lead.name}'s character sheet. @image4: ${companion.name}'s character sheet. @audio1: ${lead.name}'s voice sample. @audio2: ${companion.name}'s voice sample.`,
+    `CAMERA Static wide matching @image1.`,
+    `ACTION ${part1Beats
+      .map(
+        (b, i) =>
+          `${i + 1}. ${b.speaker} (${b.audio_ref}) delivers line ${i + 1}${
+            b.mouthless_lock ? "; helmet & eye lights stay completely frozen" : "; crisp deadpan sitcom posture"
+          }.`
+      )
+      .join(" ")} Both hold at beat end for Part 2 handoff.`,
+    `PERFORMANCE Quick pickups, no fidget. ${companion.name} is a mouthless robot; voice emanates from an internal speaker. While ${companion.name} speaks, helmet and eye lights stay frozen: no nod, tilt, bob, or wobble. At most one small stiff robotic arm gesture per line, then still.`,
+    `DIALOGUE ${part1Beats.map((b, i) => `${i + 1}. ${b.speaker} (${b.audio_ref}): "${b.text}"`).join(" ")}`,
+    `STYLE ${styleBlock}`,
+    `FINISH ${finishBlock}`,
+    `MAINTAIN CONSISTENCY ${lead.name} matches @image3 every frame (${lead.asymmetry_notes}). ${companion.name} matches @image4 every frame (${companion.asymmetry_notes}); no mouth, helmet and eye lights still whenever speaking.`,
+    `EXCLUSIONS No ${forbiddenProp}, no extra characters, no music, no mouth/helmet/eye motion on ${companion.name} while speaking.`,
+  ].join("\n\n");
+
+  let p2Cursor = 0;
+  const p2TimedActions = part2Beats.map((b, i) => {
+    const ts = p2Cursor.toFixed(1);
+    p2Cursor += Math.max(2.2, Math.min(3.4, b.text.split(/\s+/).length * 0.28));
+    const shot = i === 0 ? "close-up (@image1)" : i === 1 ? "wide (@image2)" : `medium on ${b.speaker}`;
+    return `${i + 1}. ${ts} s, ${shot}: ${b.speaker} delivers line ${i + 1}${
+      b.mouthless_lock ? " (helmet frozen)" : " (deadpan reaction)"
+    }.`;
+  });
+  p2TimedActions.push(`${part2Beats.length + 1}. ${p2Cursor.toFixed(1)} s: 1.6 s deadpan silence hold before payoff reaction.`);
+
+  const animationPart2Prompt = [
+    `Flat 2D TV cartoon clip (Part 2 — Payoff), master style.`,
+    `REFERENCES @image1: start frame (${companion.name} close-up extracted from Part 1). @image2: Part 1 wide (spatial poses & doorway scale). @image3: ${lead.name}'s character sheet. @image4: ${companion.name}'s character sheet. @audio1: ${lead.name}'s voice sample. @audio2: ${companion.name}'s voice sample.`,
+    `CAMERA Static shots, hard cuts: close-up as @image1, wide as @image2, medium on ${lead.name}.`,
+    `ACTION ${p2TimedActions.join(" ")}`,
+    `PERFORMANCE Quick pickups; hold only the silence beat. ${companion.name} is a mouthless robot; voice from an internal speaker. While speaking, helmet and eye lights stay frozen: no nod, tilt, bob, or wobble. At most one small stiff robotic arm gesture, then still.`,
+    `DIALOGUE ${part2Beats.map((b, i) => `${i + 1}. ${b.speaker} (${b.audio_ref}): "${b.text}"`).join(" ")}`,
+    `STYLE ${styleBlock}`,
+    `FINISH ${finishBlock}`,
+    `MAINTAIN CONSISTENCY ${lead.name} matches @image3 every frame (${lead.asymmetry_notes}). ${companion.name} matches @image4 every frame (${companion.asymmetry_notes}); no mouth.`,
+    `EXCLUSIONS No ${forbiddenProp}, no visor swirl or mouth/helmet motion on ${companion.name} while speaking, no face colour shift on ${lead.name}, no music.`,
+  ].join("\n\n");
+
+  const generationSettings = {
+    sheets_and_stills: {
+      recommended_model: "Nano Banana 2.1 (or local RTX SDXL)",
+      aspect_ratio: "16:9",
+      resolution: "4K (local fallback 1024x576)",
+    },
+    video_clips: {
+      recommended_model: "Seedance 2.5 Draft (or local FFmpeg Broadcast FINISH)",
+      clip_duration_sec: 17,
+      aspect_ratio: "16:9",
+      draft_resolution: "480p",
+      audio_enabled: true,
+      upscale_target: "1080p after timing & consistency approval",
+    },
+    voices: {
+      recommended_provider: "Fish Audio / Recorded Voice / Local Edge-TTS",
+      bindings: [
+        { token: "@audio1", speaker: lead.name, voice: lead.voice },
+        { token: "@audio2", speaker: companion.name, voice: companion.voice },
+      ],
+    },
+  };
 
   return {
     show_title: showTitle,
     preset_id: preset.id,
     preset_name: preset.name,
     location_name: locationName,
+    location_mode: locationMode,
     doorway_height_m: doorwayHeightM,
+    prop_name: propName,
+    prop_dimensions_cm: propDimensionsCm,
+    forbidden_prop: forbiddenProp,
     cast,
     style_block: styleBlock,
     finish_block: finishBlock,
     visual_style_md: visualStyleMd,
     skills,
+    live_skills_installed: skills.map((s) => s.workspace_skill_path),
     dialogue_beats: dialogueBeats,
+    generation_settings: generationSettings,
     prompts: {
+      master_style_extractor: masterStyleExtractorPrompt,
+      story_beats_prompt: storyBeatsPrompt,
+      human_character_sheet: humanCharacterSheetPrompt,
       outfit_only_edit: outfitOnlyEditPrompt,
+      robot_character_sheet: robotCharacterSheetPrompt,
       empty_location_plate: emptyLocationPlatePrompt,
+      prop_sheet: propSheetPrompt,
+      scene_compositor: sceneCompositorPrompt,
+      animation_part1: animationPart1Prompt,
+      animation_part2: animationPart2Prompt,
     },
   };
 }
 
-function renderFallbackEmptyPlatePng(outPath, { showTitle, locationName, doorwayHeightM, cast, accentHex }) {
+async function renderFallbackEmptyPlatePng(outPath, { showTitle, locationName, doorwayHeightM, cast, accentHex }) {
   const fontOpt = resolveDrawtextFontOption();
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-f", "lavfi",
@@ -275,11 +445,11 @@ function renderFallbackEmptyPlatePng(outPath, { showTitle, locationName, doorway
       "-frames:v", "1",
       outPath,
     ],
-    { stdio: "pipe", timeout: 20_000, windowsHide: true }
+    { timeoutMs: 25_000, label: "cartoon-empty-plate" }
   );
 }
 
-function renderFallbackCharacterShotPng(outPath, { shotKey, locationName, cast, accentHex }) {
+async function renderFallbackCharacterShotPng(outPath, { shotKey, locationName, cast, accentHex }) {
   const fontOpt = resolveDrawtextFontOption();
   const dan = cast[0] || DEFAULT_CARTOON_CAST[0];
   const bot = cast[1] || DEFAULT_CARTOON_CAST[1];
@@ -321,10 +491,9 @@ function renderFallbackCharacterShotPng(outPath, { shotKey, locationName, cast, 
   boxes.push(
     `drawtext=${fontOpt}text='${escapeDrawtext(`${shotKey === "wide" ? `${dan.name} + ${bot.name} TWO-SHOT` : shotKey === "robot_cu" ? `${bot.name} FROZEN VISOR CLOSE-UP` : `${dan.name} CLOSE-UP`} · ${locationName}`)}':x=36:y=22:fontsize=18:fontcolor=${accentHex}`
   );
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     ["-y", "-f", "lavfi", "-i", "color=c=#d9d6d0:s=1280x720:d=0.1", "-vf", boxes.join(","), "-frames:v", "1", outPath],
-    { stdio: "pipe", timeout: 20_000, windowsHide: true }
+    { timeoutMs: 25_000, label: `cartoon-shot-${shotKey}` }
   );
 }
 
@@ -353,10 +522,9 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
       const af = beat.robot_dsp
         ? "highpass=f=300,lowpass=f=3000,acompressor=threshold=-16dB:ratio=4,volume=0.22"
         : "volume=0.22";
-      execFileSync(
-        "ffmpeg",
+      await runFfmpegAsync(
         ["-y", "-f", "lavfi", "-i", `sine=frequency=${freq}:sample_rate=44100:duration=${est.toFixed(2)}`, "-af", af, "-c:a", "libmp3lame", "-b:a", "192k", linePath],
-        { stdio: "pipe", timeout: 15_000, windowsHide: true }
+        { timeoutMs: 20_000, label: `cartoon-line-offline-${beat.beat_index}` }
       );
     } else {
       const rawLinePath = path.join(mediaDir, `${runId}_raw_line_${beat.beat_index}.mp3`);
@@ -364,15 +532,14 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
       const af = beat.robot_dsp
         ? "highpass=f=300,lowpass=f=3000,acompressor=threshold=-16dB:ratio=4:attack=5:release=80"
         : "highpass=f=85,acompressor=threshold=-18dB:ratio=2.5";
-      execFileSync(
-        "ffmpeg",
+      await runFfmpegAsync(
         ["-y", "-i", rawLinePath, "-af", af, "-c:a", "libmp3lame", "-b:a", "192k", linePath],
-        { stdio: "pipe", timeout: 25_000, windowsHide: true }
+        { timeoutMs: 30_000, label: `cartoon-line-dsp-${beat.beat_index}` }
       );
       try { fs.unlinkSync(rawLinePath); } catch { /* ignore */ }
     }
 
-    const p = ffprobeVideo(linePath);
+    const p = await ffprobeVideoAsync(linePath);
     const dur = Math.max(1.5, Number((Number(p?.format?.duration) || 2.5).toFixed(2)));
     const startSec = Number(cursorSec.toFixed(2));
     const endSec = Number((cursorSec + dur).toFixed(2));
@@ -393,10 +560,9 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
   const masterAudioFile = `${runId}_episode_dialogue_14lufs.mp3`;
   const masterAudioPath = path.join(mediaDir, masterAudioFile);
   if (linePaths.length === 1) {
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       ["-y", "-i", linePaths[0], "-af", "loudnorm=I=-14:TP=-1.5:LRA=9", "-c:a", "libmp3lame", "-b:a", "192k", masterAudioPath],
-      { stdio: "pipe", timeout: 25_000, windowsHide: true }
+      { timeoutMs: 30_000, label: "cartoon-audio-loudnorm" }
     );
   } else {
     const concatListPath = path.join(mediaDir, `${runId}_concat.txt`);
@@ -405,14 +571,13 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
       linePaths.map((p) => `file '${path.resolve(p).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"),
       "utf8"
     );
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       ["-y", "-f", "concat", "-safe", "0", "-i", concatListPath, "-af", "loudnorm=I=-14:TP=-1.5:LRA=9", "-c:a", "libmp3lame", "-b:a", "192k", masterAudioPath],
-      { stdio: "pipe", timeout: 30_000, windowsHide: true }
+      { timeoutMs: 35_000, label: "cartoon-audio-concat" }
     );
     try { fs.unlinkSync(concatListPath); } catch { /* ignore */ }
   }
-  const lufsInfo = measureEbuR128(masterAudioPath);
+  const lufsInfo = await measureEbuR128Async(masterAudioPath);
 
   // 2. Render Empty Location Plate + 3 Real Character-Populated 2D Cartoon Scene Shots
   //    Uses local RTX ComfyUI SDXL 1.0 (far stronger natural-language comprehension for Western 2D adult sitcoms!)
@@ -490,28 +655,28 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
       visualEngine = `rtx-comfyui:${cartoonCkpt}`;
     } catch {
       // Graceful deterministic fallback if ComfyUI busy/unreachable
-      renderFallbackEmptyPlatePng(platePath, {
+      await renderFallbackEmptyPlatePng(platePath, {
         showTitle: bible.show_title,
         locationName: bible.location_name,
         doorwayHeightM: bible.doorway_height_m,
         cast: bible.cast,
         accentHex: preset.accent_hex,
       });
-      renderFallbackCharacterShotPng(widePath, { shotKey: "wide", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
-      renderFallbackCharacterShotPng(humanPath, { shotKey: "human_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
-      renderFallbackCharacterShotPng(robotPath, { shotKey: "robot_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+      await renderFallbackCharacterShotPng(widePath, { shotKey: "wide", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+      await renderFallbackCharacterShotPng(humanPath, { shotKey: "human_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+      await renderFallbackCharacterShotPng(robotPath, { shotKey: "robot_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
     }
   } else {
-    renderFallbackEmptyPlatePng(platePath, {
+    await renderFallbackEmptyPlatePng(platePath, {
       showTitle: bible.show_title,
       locationName: bible.location_name,
       doorwayHeightM: bible.doorway_height_m,
       cast: bible.cast,
       accentHex: preset.accent_hex,
     });
-    renderFallbackCharacterShotPng(widePath, { shotKey: "wide", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
-    renderFallbackCharacterShotPng(humanPath, { shotKey: "human_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
-    renderFallbackCharacterShotPng(robotPath, { shotKey: "robot_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+    await renderFallbackCharacterShotPng(widePath, { shotKey: "wide", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+    await renderFallbackCharacterShotPng(humanPath, { shotKey: "human_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
+    await renderFallbackCharacterShotPng(robotPath, { shotKey: "robot_cu", locationName: bible.location_name, cast: bible.cast, accentHex: preset.accent_hex });
   }
 
   // 3. Compile exact Voice-Timed Multi-Shot Animation Prompt using real measured timestamps!
@@ -568,8 +733,7 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
       ? `scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,fps=30`
       : `scale=1408:792:force_original_aspect_ratio=increase,crop=1408:792,zoompan=z='min(1.04,1+0.0005*on)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=${frames}:s=1280x720:fps=30`;
 
-    execFileSync(
-      "ffmpeg",
+    await runFfmpegAsync(
       [
         "-y",
         "-loop", "1", "-t", b.duration_sec.toFixed(2), "-i", imgSrc,
@@ -590,7 +754,7 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
         "-pix_fmt", "yuv420p",
         segPath,
       ],
-      { stdio: "pipe", timeout: 45_000, windowsHide: true }
+      { timeoutMs: 60_000, label: `cartoon-seg-${b.beat_index}` }
     );
     segPaths.push(segPath);
   }
@@ -603,8 +767,7 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
     segPaths.map((p) => `file '${path.resolve(p).replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n"),
     "utf8"
   );
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     [
       "-y",
       "-f", "concat", "-safe", "0", "-i", segListPath,
@@ -618,7 +781,7 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
       "-movflags", "+faststart",
       episodePath,
     ],
-    { stdio: "pipe", timeout: 45_000, windowsHide: true }
+    { timeoutMs: 60_000, label: "cartoon-episode-mux" }
   );
   try { fs.unlinkSync(segListPath); } catch { /* ignore */ }
   for (const sp of segPaths) {
@@ -628,25 +791,23 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
   // 5. Extract 3-Second Tail Continuity Clip (-sseof -3) + Next-Part Start Frame PNG (now showing real character art!)
   const tail3sFile = `${runId}_tail3s_continuity.mp4`;
   const tail3sPath = path.join(mediaDir, tail3sFile);
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     ["-y", "-sseof", "-3", "-i", episodePath, "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-movflags", "+faststart", tail3sPath],
-    { stdio: "pipe", timeout: 25_000, windowsHide: true }
+    { timeoutMs: 30_000, label: "cartoon-tail-3s" }
   );
 
   const nextStartFrameFile = `${runId}_part2_start_frame.png`;
   const nextStartFramePath = path.join(mediaDir, nextStartFrameFile);
-  execFileSync(
-    "ffmpeg",
+  await runFfmpegAsync(
     ["-y", "-sseof", "-0.2", "-i", episodePath, "-frames:v", "1", nextStartFramePath],
-    { stdio: "pipe", timeout: 15_000, windowsHide: true }
+    { timeoutMs: 20_000, label: "cartoon-part2-frame" }
   );
 
-  // 6. Stamp GlyphSmith Ed25519 + package ALL 5 Portable Skills + Character Shots + Episode + 3s Tail into .zip
+  // 6. Stamp GlyphSmith Ed25519 + package ALL 5 Portable Skills + 10 Stage Prompts + Character Shots + Episode + 3s Tail into .zip
   const stamp = stampProvenanceGlyph(db, {
     emoji: "🎬",
     title: `5-Skill Show Bible: ${bible.show_title}`,
-    author: "FRAYMUS 5-Skill Show Bible v6.1",
+    author: "FRAYMUS 5-Skill Show Bible v9.7",
     asset_url: `/api/media-files/${episodeFile}`,
     note: `5 Portable SKILL.md · ${visualEngine} · ${timedBeats.length} voice-timed hard cuts`,
   });
@@ -654,10 +815,37 @@ export async function produceCartoonEpisodePackCore(db, mediaDir, opts = {}) {
   const zipEntries = [
     { name: "skills/cartoon-master-style/references/visual-style.md", data: Buffer.from(bible.visual_style_md, "utf8") },
     ...bible.skills.map((sk) => ({ name: sk.path, data: Buffer.from(sk.content, "utf8") })),
+    { name: "prompts/01_MASTER_STYLE_EXTRACTOR.md", data: Buffer.from(bible.prompts.master_style_extractor, "utf8") },
+    { name: "prompts/02_STORY_BEATS_AND_SHOTS.md", data: Buffer.from(bible.prompts.story_beats_prompt, "utf8") },
+    { name: "prompts/03_HUMAN_3VIEW_SHEET.md", data: Buffer.from(bible.prompts.human_character_sheet, "utf8") },
+    { name: "prompts/04_OUTFIT_ONLY_EDIT.md", data: Buffer.from(bible.prompts.outfit_only_edit, "utf8") },
+    { name: "prompts/05_ROBOT_4VIEW_SHEET.md", data: Buffer.from(bible.prompts.robot_character_sheet, "utf8") },
+    { name: "prompts/06_EMPTY_LOCATION_PLATE.md", data: Buffer.from(bible.prompts.empty_location_plate, "utf8") },
+    { name: "prompts/07_PROP_2VIEW_SHEET.md", data: Buffer.from(bible.prompts.prop_sheet, "utf8") },
+    { name: "prompts/08_4REF_SCENE_START_FRAME.md", data: Buffer.from(bible.prompts.scene_compositor, "utf8") },
+    { name: "prompts/09_VIDEO_PART1_SETUP.md", data: Buffer.from(bible.prompts.animation_part1, "utf8") },
+    { name: "prompts/10_VIDEO_PART2_PAYOFF.md", data: Buffer.from(bible.prompts.animation_part2, "utf8") },
     { name: "VOICE_TIMED_ANIMATION_PROMPT.md", data: Buffer.from(voiceTimedPrompt, "utf8") },
     { name: "OUTFIT_ONLY_EDIT_PROMPT.md", data: Buffer.from(bible.prompts.outfit_only_edit, "utf8") },
     { name: "EMPTY_LOCATION_PLATE_PROMPT.md", data: Buffer.from(bible.prompts.empty_location_plate, "utf8") },
-    { name: "SHOW_BIBLE_MANIFEST.json", data: Buffer.from(JSON.stringify({ run_id: runId, show_title: bible.show_title, visual_engine: visualEngine, timed_beats: timedBeats, fx_id: stamp.fx_id }, null, 2), "utf8") },
+    {
+      name: "SHOW_BIBLE_MANIFEST.json",
+      data: Buffer.from(
+        JSON.stringify(
+          {
+            run_id: runId,
+            show_title: bible.show_title,
+            visual_engine: visualEngine,
+            generation_settings: bible.generation_settings,
+            timed_beats: timedBeats,
+            fx_id: stamp.fx_id,
+          },
+          null,
+          2
+        ),
+        "utf8"
+      ),
+    },
     { name: `plates/${plateFile}`, data: fs.readFileSync(platePath) },
     { name: `shots/${wideFile}`, data: fs.readFileSync(widePath) },
     { name: `shots/${humanFile}`, data: fs.readFileSync(humanPath) },

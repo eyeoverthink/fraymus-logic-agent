@@ -426,7 +426,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     nanda_agent_facts: "MIT-NANDA-AGENTFACTS/0.3",
     oaw_profile: "open-agentic-web-mvp-0.3",
     name: "FRAYMUS Sovereign Logic & Media Studio",
-    version: "9.6.2",
+    version: "9.7.0",
     publisher: "eyeoverthink",
     agency_fx_id: kp.fxId,
     public_key_ed25519_hex: kp.publicKeyHex,
@@ -479,7 +479,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
   const kp = getOrCreateAgencyKeypair(db);
   return {
     schema: "OAW-MANIFEST/0.3",
-    version: "9.6.2",
+    version: "9.7.0",
     id: "fraymus_sovereign_hub",
     fx_id: kp.fxId,
     origin,
@@ -516,6 +516,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "fraymus_rea_analyze_javascript", effect: "read", description: "REA: analyze JS/Electron apps for imports, IPC channels, API origins & source maps" },
       { name: "fraymus_rea_byte_entropy", effect: "read", description: "REA: compute windowed Shannon byte entropy and high/low entropy ranges" },
       { name: "fraymus_rewrite_rights_safe_prompt", effect: "read", description: "Rewrite post-1912 artist styles & copyrighted characters into commercial-safe prompts with iterative edit-by-refactor lineage" },
+      { name: "fraymus_compile_cartoon_show_bible", effect: "read", description: "Compile 5-skill 2D cartoon show bible (STYLE vs FINISH) + 10-stage 6-block prompts (3-view/4-view/2-view/4-ref scene/2-part clips)" },
     ],
   };
 }

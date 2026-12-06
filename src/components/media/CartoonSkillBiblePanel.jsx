@@ -27,13 +27,18 @@ export default function CartoonSkillBiblePanel() {
   const [presetId, setPresetId] = useState("adult-sitcom-2d");
   const [showTitle, setShowTitle] = useState("Cold Storage");
   const [locationName, setLocationName] = useState("Suburban Attic Storage Room");
+  const [locationMode, setLocationMode] = useState("photo");
   const [doorwayHeightM, setDoorwayHeightM] = useState(2.0);
-  const [outfitEdit, setOutfitEdit] = useState("Deep charcoal utility hoodie, worn denim jeans, matte canvas sneakers");
+  const [propName, setPropName] = useState("Open Cardboard Box of Old Computer Wires & Cables");
+  const [outfitEdit, setOutfitEdit] = useState(
+    "Retro 1970s bowling league shirt (cream body, teal yoke, red-orange flame sleeve trim, embroidered name on left chest), high-waisted mustard-yellow flared slacks, two-tone bowling shoes, oversized chunky gold wristwatch on his own left wrist"
+  );
   const [scriptText, setScriptText] = useState(
     `DAN: Where is the 2010 laptop from that cardboard box?\nBRUISER: Sold it yesterday for thirty dollars and a clean attic floor.\nDAN: That drive had forty bitcoin sitting on the desktop.\nBRUISER: Good news — the attic now meets fire code.`
   );
   const [bible, setBible] = useState(null);
   const [activeSkillIdx, setActiveSkillIdx] = useState(0);
+  const [activePromptKey, setActivePromptKey] = useState("scene_compositor");
   const [producing, setProducing] = useState(false);
   const [activeRun, setActiveRun] = useState(null);
 
@@ -64,7 +69,9 @@ export default function CartoonSkillBiblePanel() {
           preset_id: presetId,
           show_title: showTitle,
           location_name: locationName,
+          location_mode: locationMode,
           doorway_height_m: Number(doorwayHeightM) || 2.0,
+          prop_name: propName,
           outfit_edit: outfitEdit,
           script_text: scriptText,
         });
@@ -77,7 +84,7 @@ export default function CartoonSkillBiblePanel() {
       alive = false;
       clearTimeout(t);
     };
-  }, [presetId, showTitle, locationName, doorwayHeightM, outfitEdit, scriptText]);
+  }, [presetId, showTitle, locationName, locationMode, doorwayHeightM, propName, outfitEdit, scriptText]);
 
   async function handleProduce() {
     setProducing(true);
@@ -86,7 +93,9 @@ export default function CartoonSkillBiblePanel() {
         preset_id: presetId,
         show_title: showTitle,
         location_name: locationName,
+        location_mode: locationMode,
         doorway_height_m: Number(doorwayHeightM) || 2.0,
+        prop_name: propName,
         outfit_edit: outfitEdit,
         script_text: scriptText,
       });
@@ -134,10 +143,10 @@ export default function CartoonSkillBiblePanel() {
             <div className="space-y-1">
               <CardTitle className="flex items-center gap-2 text-base">
                 <BookOpen className="w-4 h-4 text-violet-500" />
-                5-Skill Modular Cartoon Show Bible &amp; Voice-Timed Episode Engine (v6.0.0)
+                5-Skill Modular Cartoon Show Bible &amp; 10-Stage Prompt Pipeline (v9.7.0)
               </CardTitle>
               <CardDescription className="text-xs">
-                5 Portable SKILL.md Files (STYLE vs Broadcast FINISH) · Outfit-Only @image1 Lock · Empty Location Plate + 2.0m Doorway Anchor · ffprobe Voice-Timed Hard Cuts + Mouthless Robot Lock + 3s Tail Continuity
+                5 Live .agents/skills/cartoon-* Skills · 6-Block Keep/Ignore @image1..4 Prompts · 3-View Human / 4-View Robot / 2-View Prop · Photo vs Text-Only Sets · Part 1 &rarr; Part 2 @audioN Clips · Async Broadcast FINISH
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -190,8 +199,37 @@ export default function CartoonSkillBiblePanel() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div className="space-y-1">
+              <label className="text-[11px] font-medium text-muted-foreground">Location Plate Input Mode</label>
+              <div className="flex gap-1.5">
+                {[
+                  { id: "photo", label: "Photo @image1 (Layout Only)" },
+                  { id: "text_only", label: "Text-Only Set Brief" },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setLocationMode(m.id)}
+                    className={`flex-1 h-8 rounded-md border text-[11px] font-medium transition-colors ${
+                      locationMode === m.id
+                        ? "bg-violet-600 text-white border-violet-600"
+                        : "bg-background border-input hover:border-violet-500/50"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-medium text-muted-foreground">Key Hero Prop (2-View Front &amp; 3/4 Sheet)</label>
+              <Input value={propName} onChange={(e) => setPropName(e.target.value)} className="h-8 text-xs" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="space-y-1">
               <label className="text-[11px] font-medium text-muted-foreground">
-                Multi-Speaker Episode Dialogue (SPEAKER: line &rarr; Auto-Timed via ffprobe + Robot DSP)
+                Multi-Speaker Episode Dialogue (SPEAKER: line &rarr; Auto-Timed via async ffprobe + Robot DSP)
               </label>
               <Textarea rows={4} value={scriptText} onChange={(e) => setScriptText(e.target.value)} className="text-xs font-mono" />
             </div>
@@ -236,11 +274,15 @@ export default function CartoonSkillBiblePanel() {
                 variant="outline"
                 className="h-7 text-xs gap-1"
                 onClick={() => {
-                  navigator.clipboard?.writeText(activeRun?.voice_timed_prompt || bible?.visual_style_md || "");
-                  toast.success("Copied Voice-Timed Prompt / Show Bible");
+                  const activePromptText =
+                    activePromptKey === "voice_timed"
+                      ? activeRun?.voice_timed_prompt || bible?.prompts?.animation_part1 || ""
+                      : bible?.prompts?.[activePromptKey] || bible?.visual_style_md || "";
+                  navigator.clipboard?.writeText(activePromptText);
+                  toast.success(`Copied ${activePromptKey} prompt`);
                 }}
               >
-                <Copy className="w-3 h-3" /> Copy
+                <Copy className="w-3 h-3" /> Copy Active Prompt
               </Button>
             </div>
           </CardHeader>
@@ -264,28 +306,61 @@ export default function CartoonSkillBiblePanel() {
             </div>
 
             {selectedSkill && (
-              <div className="font-mono text-[11px] bg-muted/40 p-2.5 rounded-md border max-h-[175px] overflow-y-auto whitespace-pre-wrap">
-                <div className="font-bold text-violet-600 dark:text-violet-400 mb-1">{selectedSkill.path}</div>
+              <div className="font-mono text-[11px] bg-muted/40 p-2.5 rounded-md border max-h-[155px] overflow-y-auto whitespace-pre-wrap">
+                <div className="font-bold text-violet-600 dark:text-violet-400 mb-1">
+                  {selectedSkill.workspace_skill_path || selectedSkill.path}
+                </div>
                 {selectedSkill.content}
               </div>
             )}
 
-            {activeRun?.voice_timed_prompt ? (
-              <div className="font-mono text-[11px] bg-muted/40 p-2.5 rounded-md border max-h-[205px] overflow-y-auto whitespace-pre-wrap">
-                <div className="font-bold text-amber-600 dark:text-amber-400 mb-1">
-                  VOICE-TIMED HARD-CUT ANIMATION PROMPT (MEASURED VIA FFPROBE)
+            {/* 10-Stage 6-Block Prompt Switcher */}
+            {bible?.prompts && (
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    ["master_style_extractor", "01 Style"],
+                    ["story_beats_prompt", "02 Story"],
+                    ["human_character_sheet", "03 Human 3-View"],
+                    ["outfit_only_edit", "04 Outfit Swap"],
+                    ["robot_character_sheet", "05 Robot 4-View"],
+                    ["empty_location_plate", "06 Location"],
+                    ["prop_sheet", "07 Prop 2-View"],
+                    ["scene_compositor", "08 4-Ref Scene"],
+                    ["animation_part1", "09 Clip Pt 1"],
+                    ["animation_part2", "10 Clip Pt 2"],
+                    ...(activeRun?.voice_timed_prompt ? [["voice_timed", "FFprobe Timed"]] : []),
+                  ].map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setActivePromptKey(k)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                        activePromptKey === k
+                          ? "bg-amber-600 text-white border-amber-600"
+                          : "bg-muted/30 border-border hover:border-amber-500/50"
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
                 </div>
-                {activeRun.voice_timed_prompt}
-              </div>
-            ) : (
-              bible && (
-                <div className="font-mono text-[11px] bg-muted/40 p-2.5 rounded-md border max-h-[205px] overflow-y-auto whitespace-pre-wrap">
-                  <div className="font-bold text-sky-600 dark:text-sky-400 mb-1">
-                    references/visual-style.md (STYLE vs FINISH)
+                <div className="font-mono text-[11px] bg-muted/40 p-2.5 rounded-md border max-h-[210px] overflow-y-auto whitespace-pre-wrap">
+                  <div className="font-bold text-amber-600 dark:text-amber-400 mb-1 uppercase">
+                    {activePromptKey.replace(/_/g, " ")} · 6-Block Prompt
                   </div>
-                  {bible.visual_style_md}
+                  {activePromptKey === "voice_timed"
+                    ? activeRun?.voice_timed_prompt
+                    : bible.prompts[activePromptKey] || bible.visual_style_md}
                 </div>
-              )
+                {bible.generation_settings && (
+                  <div className="text-[10px] font-mono text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 bg-muted/20 px-2 py-1 rounded border">
+                    <span>Stills: {bible.generation_settings.sheets_and_stills.aspect_ratio} · {bible.generation_settings.sheets_and_stills.resolution}</span>
+                    <span>Draft Video: {bible.generation_settings.video_clips.clip_duration_sec}s · {bible.generation_settings.video_clips.draft_resolution} · audio on</span>
+                    <span>Voices: @audio1 / @audio2</span>
+                  </div>
+                )}
+              </div>
             )}
           </CardContent>
         </Card>

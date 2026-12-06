@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.6.2 — Zero-Dependency MCP Server (30 TDQS A-Grade Verification, Agency, Craft, Cache, Team OS & REA Tools)
+// FRAYMUS v9.7.0 — Zero-Dependency MCP Server (31 TDQS A-Grade Verification, Agency, Craft, Cartoon Show Bible, Cache, Team OS & REA Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -21,6 +21,7 @@ import {
   verifyPremierePortalCore,
 } from "./media/premierePortal.js";
 import { compileDirectorCraftPackCore, rewriteRightsSafePromptCore } from "./media/directorCraftCompiler.js";
+import { compileCartoonShowBibleCore } from "./media/cartoonSkillBible.js";
 import { auditRulesCacheStabilityCore, cleanRulesFileCore } from "./media/promptCacheDoctor.js";
 import { auditGeminiMdCore, auditWorkspaceGeminiMdCore } from "./media/tokenCacheDoctor.js";
 import { parseCron } from "./team/cron.js";
@@ -962,6 +963,47 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_compile_cartoon_show_bible",
+    title: "5-Skill Cartoon Show Bible & 10-Stage Prompt Compiler",
+    description: "Compile a complete 2D animated cartoon production pack: 5 portable skills (STYLE vs Broadcast FINISH), 6-block prompts with @image1..4 Keep/Ignore bindings (3-view human, Outfit-Only edit, 4-view robot rear, dual-mode photo/text empty location plate, 2-view prop sheet, 4-ref scene start frame, Part 1 & Part 2 @audioN video clips), and separated generation settings.",
+    annotations: {
+      title: "5-Skill Cartoon Show Bible & 10-Stage Prompt Compiler",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        preset_id: { type: "string", enum: ["adult-sitcom-2d", "retro-saturday-scifi", "indie-midnight-comic"] },
+        show_title: { type: "string" },
+        location_name: { type: "string" },
+        location_mode: { type: "string", enum: ["photo", "text_only"] },
+        doorway_height_m: { type: "number" },
+        outfit_edit: { type: "string" },
+        prop_name: { type: "string" },
+        prop_dimensions_cm: { type: "string" },
+        prop_state: { type: "string" },
+        forbidden_prop: { type: "string" },
+        premise: { type: "string" },
+        script_text: { type: "string" },
+        character_has_photo: { type: "boolean" },
+        prop_has_photo: { type: "boolean" },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        show_title: { type: "string" },
+        skills: { type: "array", items: { type: "object" } },
+        prompts: { type: "object" },
+        generation_settings: { type: "object" },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator } = {}) {
@@ -996,6 +1038,9 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_rewrite_rights_safe_prompt") {
       return rewriteRightsSafePromptCore(args || {});
     }
+    if (name === "fraymus_compile_cartoon_show_bible") {
+      return compileCartoonShowBibleCore(args || {});
+    }
     if (name === "fraymus_audit_prompt_cache_doctor") {
       const audit = auditRulesCacheStabilityCore(args || {});
       const cleaned = args?.auto_clean ? cleanRulesFileCore({ rules_text: args.rules_text }) : null;
@@ -1018,7 +1063,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "9.6.2",
+        version: "9.7.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -1273,7 +1318,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "9.6.2" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.7.0" },
         },
       };
     }

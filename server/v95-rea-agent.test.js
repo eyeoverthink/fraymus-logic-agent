@@ -243,7 +243,7 @@ test("v9.5 REA HTTP Routes, Auth Gate, Team OS REA-01 Chat & 29-Tool Stdio MCP",
     assert.ok(reply.reply.includes("ev_"));
 
     // 5. Piped Stdio 29-Tool MCP check for new REA tools
-    assert.equal(TOOLS.length, 30);
+    assert.equal(TOOLS.length, 31);
     const rpcInput = [
       JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
       JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
@@ -269,7 +269,7 @@ test("v9.5 REA HTTP Routes, Auth Gate, Team OS REA-01 Chat & 29-Tool Stdio MCP",
       .trim()
       .split(/\r?\n/)
       .map((l) => JSON.parse(l));
-    assert.equal(lines[1].result.tools.length, 30);
+    assert.equal(lines[1].result.tools.length, 31);
     assert.equal(lines[2].result.structuredContent.subject.format, "pe");
     assert.ok(lines[2].result.structuredContent.evidence_id.startsWith("ev_"));
   } finally {
