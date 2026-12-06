@@ -1,11 +1,11 @@
-# FRAYMUS Logic Agent (`v7.2.0`)
+# FRAYMUS Logic Agent (`v8.0.0` — Grand Touring · Apex Cockpit)
 
-[![Release: v7.2.0](https://img.shields.io/badge/release-v7.2.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v8.0.0](https://img.shields.io/badge/release-v8.0.0%20Grand%20Touring-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 85 Live Verified](https://img.shields.io/badge/live%20proofs-85%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 86 Live Verified](https://img.shields.io/badge/live%20proofs-86%20screenshots-f59e0b.svg)](docs/README.md)
 
 **A 100% sovereign one-stop local AI studio, security & epistemic governance engine, creative/physical merch forge, client agency factory, and self-repairing intelligence workstation — uniting 39 studios, an overnight GPU-safe render queue & 8-point self-diagnostics, SVA v2.1 Security & 14-Attack Adversarial Lab (`server/sva-mcp.mjs`), Physical Merch/3D `.stl` & `2-Bit Game Boy` Forge, Public Lead Funnel `/intake` + Owned Standalone Agent `.zip` Factory + ECS Board, and a Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge Base & Pinned-Key RFC 6962 Merkle Vault.**  
 Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
@@ -26,9 +26,11 @@ Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. E
 
 ---
 
-## What Makes FRAYMUS `v7.2.0` Different
+## What Makes FRAYMUS `v8.0.0` Grand Touring Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
+| :--- | :--- |
+| **Grand Touring "Apex Cockpit" — Aero Body, Obsidian/Pearl Paint, `Ctrl+K` Smart Steering Wheel, Live RTX HUD, Emissions Gate, Passport, Insurance & Roadside (`v8.0.0`)** | Wraps all **41 sovereign studios** in a luxury **Obsidian Carbon Dark / Pearl Silver Light** cockpit with a sleek **5-Bay Garage Selector** (no 41-tab wall!), global **`Ctrl+K` Smart Steering Wheel** + **4-Step First-Drive Guided Tour**, persistent top-bar **Live `RTX 5070` Telemetry HUD**, **6-Gear Cross-Studio Transmission Strip**, state-driven **Auto-Drive Co-Pilot**, **6-Point Ed25519 Emissions & Roadworthiness Certificate (`6/6 PASS · STREET LEGAL ✓`)**, **Owner Registration & Brand Passport (`Eyeoverthink®`)**, **Cold-Backup Insurance**, and **1-Click 24/7 Roadside Assistance** (`8-Pt Engine Doctor`, `Prune Temp`, `Insurance Backup`, `Resume Queue`)! |
 | :--- | :--- |
 | **Real-Footage Creator-to-Digital-Twin, Audio Phrase Captioner & 1-Click Global Premiere Launch (`v7.2.0`)** | Extracts exact-timestamp cropped portraits (`bottom-right` / `center-square`) directly from your real channel videos and promotes them into the **Digital Twin Vault** with your real `<=12s` voice reference; segments real speech/vocal phrases into **WebVTT (`.vtt`) + `.srt` Closed Captions** via `ffmpeg silencedetect`; and 1-click launches any real creator video or NLE Sizzle Reel into a live **Zero-Login Multilingual Screening Room (`/premiere/:slug`)** with native `ES / FR / JA` dubs (`-14.1 / -14.5 / -14.4 LUFS`), `3×` High-CTR Thumbnails featuring your promoted real Twin (`10.8% CTR`), and **`10/10` offline SHA-256 + Ed25519 verification**! |
 | :--- | :--- |
@@ -104,7 +106,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Real-Footage Creator-to-Digital-Twin & 1-Click Multilingual Global Premiere Launch (`v7.2.0`)
+### 1. Grand Touring "Apex Cockpit" — Obsidian Paint, Live RTX 5070 HUD, `Ctrl+K` Wheel, 6-Point Emissions, Passport & Roadside (`v8.0.0`)
+
+#### Live `RTX 5070 · 37°C / 41°C · 10513/12227 MB VRAM` · `EMISSIONS: STREET LEGAL ✓ (6/6 PASS · Ed25519 Signed)` · `INSURANCE: FULL COVERAGE ✓ (3,368 KB Redacted Snapshot)` · `6-Gear Cross-Studio Shift` · `Auto-Drive Co-Pilot` · `Owner Passport (Vaughn Scott · Eyeoverthink®)`
+![FRAYMUS v8.0.0 Grand Touring Apex Cockpit](docs/screenshots/86-apex-cockpit-grand-touring-v80.png)
+
+---
+
+### 2. Real-Footage Creator-to-Digital-Twin & 1-Click Multilingual Global Premiere Launch (`v7.2.0`)
 
 #### Real `@eyeoverthink4709` Footage → Promoted Live Acoustic Digital Twin + Native `ES (-14.1 LUFS) / FR (-14.5 LUFS) / JP (-14.4 LUFS)` Dubs + `10.8% CTR` Thumbnail + `10/10 SHA-256 + Ed25519 VERIFIED ✓` `/premiere/:slug` Screening Room in `32.6s`
 ![Real-Footage Creator Digital Twin and Global Premiere Launch v7.2.0](docs/screenshots/85-creator-twin-global-premiere-v72.png)
@@ -430,7 +439,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`7.2.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`8.0.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/media/apex-cockpit/summary` · `POST .../emissions` · `/roadside` | **v8.0 (Grand Touring)** Live RTX/Engine Telemetry Cluster, Auto-Drive Co-Pilot suggestions, Owner Registration Passport, 6-Point Ed25519 Emissions Gate (`STREET_LEGAL_PASS`) & Roadside Self-Healing Doctor |
 | `POST /api/media/creator-vault/:id/extract-frame` · `/promote-twin` · `/captions` · `/publish-premiere` | **v7.2** Exact-timestamp frame crop, real-footage Digital Twin promotion, FFmpeg `silencedetect` `.vtt/.srt` captioning & 1-click Multilingual `/premiere/:slug` launch (`ES/FR/JA` + CTR + Ed25519 verify) |
 | `GET/POST/DELETE /api/media/creator-vault/*` | **v7.1** Sovereign Creator Vault Importer (`yt-dlp` ingest + `<=12s` vocal/voice clip & hero frame extraction) & 4-Studio Real-Content Benchmark |
 | `GET/POST /api/media/intelligence-loop/*` | **v7.0 (Wave 4)** Regression-Gated Think Loop (`/think`), Measured Model Pool (`/model-pool`), Offline Cited Knowledge Base (`/knowledge/query`, `/ingest`) & Pinned-Key RFC 6962 Merkle Vault (`/merkle`) |
@@ -481,7 +491,9 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v7.2.0`)
+## Release History (`v1.0.0` → `v8.0.0`)
+
+- **`v8.0.0` (Grand Touring · Apex Cockpit)**: Complete supercar experience wrapping all 41 sovereign studios — Obsidian Carbon Dark / Pearl Silver Light paint toggle, 5-Bay Garage Selector, global `Ctrl+K` Smart Steering Wheel + 4-Step First-Drive Tour, persistent Live `RTX 5070` Telemetry HUD, 6-Gear Cross-Studio Strip, Auto-Drive Co-Pilot, 6-Point Ed25519 Emissions Certificate (`6/6 PASS`), Owner Registration Passport (`Eyeoverthink®`), Cold-Backup Insurance & 1-Click Roadside Assistance Doctor
 
 - **`v7.2.0`**: Real-Footage Creator-to-Digital-Twin Promoter, FFmpeg Silence-Segmented `.vtt`/`.srt` Phrase Captioner & 1-Click Multilingual Global Premiere Publisher (`ES/FR/JA` native dubs, promoted real Twin on `10.8% CTR` thumbnail, `10/10` SHA-256 + Ed25519 verified live `/premiere/:slug` in `32.6s`)
 

@@ -79,6 +79,7 @@ import CreativeForgeExpansionPanel from "@/components/media/CreativeForgeExpansi
 import AgencyFactoryHubPanel from "@/components/media/AgencyFactoryHubPanel";
 import IntelligenceLoopPanel from "@/components/media/IntelligenceLoopPanel";
 import CreatorVaultImporterPanel from "@/components/media/CreatorVaultImporterPanel";
+import ApexCockpitPanel from "@/components/media/ApexCockpitPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -90,40 +91,40 @@ const ASPECTS = [
 const MEDIA_SKILLS = skillsForDomain("media");
 
 const STUDIO_WORKSPACES = [
-  { id: "all", label: "All Studios (40)", tabs: null },
+  {
+    id: "cockpit",
+    label: "Bay 1 · Cockpit & Creator",
+    tabs: ["apex-cockpit", "creator-vault", "launch-empire", "nle-stitcher", "render-queue", "backup-sync", "distribution-command"],
+  },
   {
     id: "avatars",
-    label: "Avatars & Clones",
+    label: "Bay 2 · Avatars & Voice",
     tabs: ["clone-director", "realism-lab", "global-dubbing", "reaction-studio", "broadcast"],
   },
   {
     id: "shorts",
-    label: "Shorts & Channels",
-    tabs: ["creator-vault", "creative-forge", "render-queue", "distribution-command", "launch-empire", "viral-clips", "pixel-explainer", "channel-batch", "ctr-lab", "shorts", "distribution"],
+    label: "Bay 3 · Shorts & Merch",
+    tabs: ["creative-forge", "viral-clips", "ctr-lab", "pixel-explainer", "channel-batch", "shorts", "distribution"],
   },
   {
     id: "cinema",
-    label: "Cinema, Trailers & Cartoons",
-    tabs: ["cartoon-bible", "trailer-architect", "director-agent", "studio", "cinema", "showrunner", "worldbible"],
+    label: "Bay 4 · Cinema & 3D",
+    tabs: ["cartoon-bible", "trailer-architect", "ad-multiplier", "music-video", "director-agent", "audio-master", "virtual-switcher", "studio", "cinema", "showrunner", "worldbible", "blender", "parts3d", "hyperframes", "hypit", "dag", "cantor", "forge", "kits"],
   },
   {
-    id: "music-ads",
-    label: "Music, Ads & Audio",
-    tabs: ["music-video", "ad-multiplier", "audio-master", "cantor", "forge", "kits"],
+    id: "security-ai",
+    label: "Bay 5 · Security & AI",
+    tabs: ["intelligence-loop", "agency-factory", "security-hub"],
   },
-  {
-    id: "nle-3d",
-    label: "NLE, 3D & Broadcast",
-    tabs: ["security-hub", "render-queue", "backup-sync", "distribution-command", "launch-empire", "nle-stitcher", "virtual-switcher", "blender", "parts3d", "hyperframes", "hypit", "dag"],
-  },
+  { id: "all", label: "All Studios (41)", tabs: null },
 ];
 
 const SAMPLE_SHORT_SCRIPT =
   "Stop paying rent to cloud apps for your own creative brain. Right now, your prompts, storyboards, and audio cuts are scattered across five subscriptions that lock your work behind API bills. With FRAYMUS Media Studio, you run a free-first image cascade, lock your cast and warm lighting across every frame, and verify every cut mathematically before you spend a dime. You keep the SQLite database, you keep the Ed25519 receipts, and you ship frame-accurate shorts straight from your own machine.";
 
 export default function MediaForgePage() {
-  const [activeTab, setActiveTab] = useState("studio");
-  const [workspaceFilter, setWorkspaceFilter] = useState("all");
+  const [activeTab, setActiveTab] = useState("apex-cockpit");
+  const [workspaceFilter, setWorkspaceFilter] = useState("cockpit");
   const [tabQuery, setTabQuery] = useState("");
   const [incomingBrief, setIncomingBrief] = useState(null);
   const [assets, setAssets] = useState([]);
@@ -182,6 +183,25 @@ export default function MediaForgePage() {
   const [gpuHfVideoUrl, setGpuHfVideoUrl] = useState("");
   const [gpuWanVideoUrl, setGpuWanVideoUrl] = useState("");
   const [gpuMusicUrl, setGpuMusicUrl] = useState("");
+
+  useEffect(() => {
+    const pending = window.sessionStorage.getItem("fraymus_pending_tab");
+    if (pending) {
+      window.sessionStorage.removeItem("fraymus_pending_tab");
+      setActiveTab(pending);
+      const bay = STUDIO_WORKSPACES.find((w) => w.tabs?.includes(pending));
+      setWorkspaceFilter(bay ? bay.id : "all");
+    }
+    function onJump(e) {
+      const targetTab = e?.detail?.tab;
+      if (!targetTab) return;
+      setActiveTab(targetTab);
+      const bay = STUDIO_WORKSPACES.find((w) => w.tabs?.includes(targetTab));
+      setWorkspaceFilter(bay ? bay.id : "all");
+    }
+    window.addEventListener("fraymus:navigate-studio", onJump);
+    return () => window.removeEventListener("fraymus:navigate-studio", onJump);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -422,7 +442,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v7.2
+              Grand Touring · v8.0
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -487,7 +507,7 @@ export default function MediaForgePage() {
             <Input
               value={tabQuery}
               onChange={(e) => setTabQuery(e.target.value)}
-              placeholder="Filter 40 studios (e.g. Creator, Think, NLE)..."
+              placeholder="Filter 41 studios or press Ctrl+K..."
               className="h-7 text-xs"
             />
           </div>
@@ -495,6 +515,7 @@ export default function MediaForgePage() {
 
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           {[
+            { value: "apex-cockpit", label: "Apex Cockpit · Full Coverage (v8.0)", icon: <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />, bold: true },
             { value: "creator-vault", label: "Creator Vault & Global Launch (v7.2)", icon: <Film className="w-3.5 h-3.5 text-rose-500" />, bold: true },
             { value: "intelligence-loop", label: "Think Loop, Model Pool & RAG (v7.0)", icon: <Cpu className="w-3.5 h-3.5 text-violet-500" />, bold: true },
             { value: "agency-factory", label: "Discovery, Agent Factory & ECS (v6.9)", icon: <Rocket className="w-3.5 h-3.5 text-sky-500" />, bold: true },
@@ -673,6 +694,17 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SOVEREIGN CREATOR VAULT IMPORTER & REAL BENCHMARK (v7.1.0) */}
         <TabsContent value="creator-vault" className="space-y-5">
           <CreatorVaultImporterPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: APEX COCKPIT · GRAND TOURING FULL COVERAGE (v8.0.0) */}
+        <TabsContent value="apex-cockpit" className="space-y-5">
+          <ApexCockpitPanel
+            onNavigateTab={(tab) => {
+              const bay = STUDIO_WORKSPACES.find((w) => w.tabs?.includes(tab));
+              setWorkspaceFilter(bay ? bay.id : "all");
+              setActiveTab(tab);
+            }}
+          />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

@@ -29,6 +29,7 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v7.0
 
 | Module | Milestone | Responsibility |
 | :--- | :--- | :--- |
+| `apexCockpitEngine.js` | `v8.0.0` | **Grand Touring Apex Cockpit Engine**: Live RTX/Engine Telemetry Cluster, state-driven Auto-Drive Co-Pilot, Owner Registration Passport (`FRAYMUS-OWNER-PASSPORT/1`), 6-Point Ed25519 Emissions Preflight Gate (`FRAYMUS-EMISSIONS-PASS/1`), Cold-Backup Insurance & 1-Click Roadside Self-Healing Doctor |
 | `creatorVaultImporter.js` | `v7.1`–`v7.2` | **Sovereign Creator Vault Importer, Digital Twin Promoter & Global Premiere Launcher**: Local `yt-dlp` ingest, `@eyeoverthink4709` catalog, exact-timestamp portrait crop & Digital Twin Vault promotion, `silencedetect` `.vtt`/`.srt` captioner, 4-Studio Real-Content Benchmark & 1-click Multilingual `/premiere/:slug` publisher |
 | `intelligenceLoopEngine.js` | `v7.0.0` | **Wave 4**: Regression-Gated Think & Self-Repair Loop (`compile → run → miss → rewrite → replay → commit` with rollback guard), Measured Model-Pool Latency Router & Evidence-Citing Goal Engine, Offline Cited Knowledge Base (8s circuit breaker), and Pinned-Key Ed25519 + RFC 6962 Binary Merkle Vault |
 | `agencyFactoryHub.js` | `v6.9.0` | **Wave 3**: Client Discovery Copilot, Public `/intake` Lead Funnel + honeypot/rate-limited `/api/leads` with Tier A/B/C classifier & 1-click promote to `/engagements`, Owned Standalone Node.js Agent Workspace `.zip` Factory (`0` lock-in), and Deterministic Fixed-Timestep ECS Mission Board |

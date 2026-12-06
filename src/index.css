@@ -1,129 +1,131 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+  /* Pearl Silver Luxury Paint (Light Mode) */
   :root {
-    --background: 210 20% 98%;
-    --foreground: 224 28% 10%;
+    --background: 220 24% 97%;
+    --foreground: 224 32% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 224 28% 10%;
+    --card-foreground: 224 32% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 224 28% 10%;
-    --primary: 245 44% 50%;
+    --popover-foreground: 224 32% 10%;
+    --primary: 252 72% 54%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 16% 94%;
-    --secondary-foreground: 224 24% 18%;
-    --muted: 220 14% 94%;
-    --muted-foreground: 220 10% 44%;
-    --accent: 245 60% 96%;
-    --accent-foreground: 245 45% 37%;
-    --destructive: 15 68% 42%;
+    --secondary: 220 18% 93%;
+    --secondary-foreground: 224 26% 18%;
+    --muted: 220 16% 93%;
+    --muted-foreground: 220 12% 42%;
+    --accent: 252 68% 96%;
+    --accent-foreground: 252 58% 38%;
+    --destructive: 10 72% 46%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 13% 89%;
-    --input: 220 13% 87%;
-    --ring: 245 44% 50%;
-    --chart-1: 245 44% 50%;
-    --chart-2: 164 76% 25%;
-    --chart-3: 33 85% 28%;
-    --chart-4: 15 68% 36%;
-    --chart-5: 210 75% 37%;
-    --radius: 0.625rem;
+    --border: 220 16% 88%;
+    --input: 220 15% 86%;
+    --ring: 252 72% 54%;
+    --chart-1: 252 72% 54%;
+    --chart-2: 162 76% 32%;
+    --chart-3: 36 88% 42%;
+    --chart-4: 10 72% 46%;
+    --chart-5: 205 82% 44%;
+    --radius: 0.7rem;
     --font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* FRAYMUS / Chandra Architectural System Tokens */
-    --engine-bg: 245 88% 96%;
-    --engine-border: 245 44% 50%;
-    --engine-fg: 246 45% 37%;
+    --engine-bg: 252 88% 96%;
+    --engine-border: 252 62% 54%;
+    --engine-fg: 252 55% 38%;
 
-    --stage-bg: 159 56% 92%;
-    --stage-border: 164 76% 25%;
-    --stage-fg: 168 82% 17%;
+    --stage-bg: 159 58% 92%;
+    --stage-border: 164 76% 28%;
+    --stage-fg: 168 82% 18%;
 
-    --ledger-bg: 38 77% 92%;
-    --ledger-border: 33 85% 28%;
-    --ledger-fg: 32 89% 21%;
+    --ledger-bg: 38 82% 92%;
+    --ledger-border: 36 85% 36%;
+    --ledger-fg: 32 89% 22%;
 
     --review-bg: 15 67% 94%;
-    --review-border: 15 68% 36%;
+    --review-border: 15 68% 38%;
     --review-fg: 15 71% 26%;
 
-    --system-bg: 209 72% 94%;
-    --system-border: 210 75% 37%;
-    --system-fg: 210 82% 27%;
+    --system-bg: 209 74% 94%;
+    --system-border: 210 78% 40%;
+    --system-fg: 210 82% 28%;
 
-    --stack-bg: 86 50% 91%;
-    --stack-border: 92 73% 25%;
+    --stack-bg: 86 52% 91%;
+    --stack-border: 92 73% 28%;
     --stack-fg: 94 78% 18%;
 
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 224 20% 24%;
-    --sidebar-primary: 245 44% 50%;
+    --sidebar-background: 222 30% 99%;
+    --sidebar-foreground: 224 22% 24%;
+    --sidebar-primary: 252 72% 54%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 245 60% 96%;
-    --sidebar-accent-foreground: 245 45% 37%;
-    --sidebar-border: 220 13% 90%;
-    --sidebar-ring: 245 44% 50%;
+    --sidebar-accent: 252 72% 95%;
+    --sidebar-accent-foreground: 252 58% 38%;
+    --sidebar-border: 220 15% 89%;
+    --sidebar-ring: 252 72% 54%;
   }
 
+  /* Obsidian Carbon & Brushed Champagne-Gold Supercar Paint (Dark Mode) */
   .dark {
-    --background: 226 24% 7%;
-    --foreground: 220 15% 95%;
-    --card: 226 22% 10%;
-    --card-foreground: 220 15% 95%;
-    --popover: 226 22% 10%;
-    --popover-foreground: 220 15% 95%;
-    --primary: 245 65% 66%;
+    --background: 228 32% 6%;
+    --foreground: 220 20% 95%;
+    --card: 228 28% 9%;
+    --card-foreground: 220 20% 95%;
+    --popover: 228 30% 8%;
+    --popover-foreground: 220 20% 95%;
+    --primary: 256 84% 68%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 225 18% 16%;
-    --secondary-foreground: 220 15% 92%;
-    --muted: 225 18% 16%;
-    --muted-foreground: 220 10% 62%;
-    --accent: 245 35% 18%;
-    --accent-foreground: 245 80% 82%;
-    --destructive: 15 70% 52%;
+    --secondary: 228 22% 14%;
+    --secondary-foreground: 220 18% 92%;
+    --muted: 228 22% 13%;
+    --muted-foreground: 220 14% 64%;
+    --accent: 256 42% 18%;
+    --accent-foreground: 256 88% 84%;
+    --destructive: 10 76% 54%;
     --destructive-foreground: 0 0% 100%;
-    --border: 225 16% 18%;
-    --input: 225 16% 20%;
-    --ring: 245 65% 66%;
+    --border: 228 20% 17%;
+    --input: 228 20% 18%;
+    --ring: 256 84% 68%;
 
-    --engine-bg: 245 35% 16%;
-    --engine-border: 245 55% 62%;
-    --engine-fg: 245 85% 86%;
+    --engine-bg: 256 42% 16%;
+    --engine-border: 256 75% 66%;
+    --engine-fg: 256 90% 86%;
 
-    --stage-bg: 164 42% 14%;
-    --stage-border: 164 60% 45%;
-    --stage-fg: 159 68% 82%;
+    --stage-bg: 162 46% 13%;
+    --stage-border: 162 68% 46%;
+    --stage-fg: 159 76% 80%;
 
-    --ledger-bg: 33 45% 15%;
-    --ledger-border: 36 72% 52%;
-    --ledger-fg: 38 85% 82%;
+    --ledger-bg: 36 52% 14%;
+    --ledger-border: 38 86% 54%;
+    --ledger-fg: 40 92% 80%;
 
-    --review-bg: 15 45% 15%;
-    --review-border: 15 70% 56%;
-    --review-fg: 15 80% 84%;
+    --review-bg: 15 48% 15%;
+    --review-border: 15 74% 58%;
+    --review-fg: 15 84% 84%;
 
-    --system-bg: 210 45% 15%;
-    --system-border: 210 72% 56%;
-    --system-fg: 209 85% 84%;
+    --system-bg: 210 48% 14%;
+    --system-border: 210 78% 58%;
+    --system-fg: 209 88% 84%;
 
-    --stack-bg: 92 38% 14%;
-    --stack-border: 92 58% 48%;
-    --stack-fg: 86 68% 82%;
+    --stack-bg: 92 40% 14%;
+    --stack-border: 92 64% 48%;
+    --stack-fg: 86 72% 82%;
 
-    --sidebar-background: 226 24% 9%;
-    --sidebar-foreground: 220 15% 88%;
-    --sidebar-primary: 245 65% 66%;
+    --sidebar-background: 228 34% 7.5%;
+    --sidebar-foreground: 220 18% 86%;
+    --sidebar-primary: 256 84% 68%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 245 35% 18%;
-    --sidebar-accent-foreground: 245 85% 86%;
-    --sidebar-border: 225 16% 17%;
-    --sidebar-ring: 245 65% 66%;
+    --sidebar-accent: 256 42% 18%;
+    --sidebar-accent-foreground: 256 90% 86%;
+    --sidebar-border: 228 22% 15%;
+    --sidebar-ring: 256 84% 68%;
   }
 }
 
@@ -133,6 +135,39 @@
   }
 
   body {
-    @apply bg-background text-foreground font-body antialiased;
+    @apply bg-background text-foreground font-body antialiased selection:bg-primary/25 selection:text-foreground;
   }
+}
+
+/* Grand Touring Aero Specular Surfaces & Custom Scrollbars */
+.apex-hero-surface {
+  background: radial-gradient(120% 100% at 0% 0%, hsl(var(--primary) / 0.14) 0%, transparent 55%),
+    radial-gradient(90% 90% at 100% 0%, hsl(38 92% 50% / 0.11) 0%, transparent 52%),
+    hsl(var(--card));
+}
+
+.dark .apex-hero-surface {
+  background: radial-gradient(120% 100% at 0% 0%, hsl(256 84% 68% / 0.18) 0%, transparent 55%),
+    radial-gradient(90% 90% at 100% 0%, hsl(38 92% 54% / 0.13) 0%, transparent 50%),
+    hsl(var(--card));
+}
+
+.apex-glass-bar {
+  background: hsl(var(--card) / 0.84);
+  backdrop-filter: blur(14px);
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.45);
 }

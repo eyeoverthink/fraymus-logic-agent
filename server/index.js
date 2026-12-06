@@ -133,6 +133,7 @@ import {
   generateUgcRealismPersonaCore,
   getAdMultiplierContext,
   getAgencyFactoryContext,
+  getApexCockpitSummaryCore,
   getAudioMasteringContext,
   getAutonomousFilmContext,
   getBackupSyncContext,
@@ -199,6 +200,8 @@ import {
   queryOfflineKnowledgeCore,
   recordPremiereFeedbackCore,
   runCreatorBenchmarkCore,
+  runEmissionsPreflightCore,
+  runRoadsideAssistanceCore,
   recordVirtualBroadcastCore,
   renderAllStudioShotsCore,
   renderAvatarBroadcastMp4,
@@ -602,7 +605,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "7.2.0",
+          version: "8.0.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -2153,6 +2156,19 @@ export function createAppServer({
         const cvDelMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)$/);
         if (method === "DELETE" && cvDelMatch) {
           return sendJson(res, 200, deleteCreatorImportCore(db, mediaDir, decodeURIComponent(cvDelMatch[1])));
+        }
+
+        // FRAYMUS v8.0.0 — Grand Touring ("Apex Cockpit") Telemetry, Emissions Gate, Passport, Insurance & Roadside
+        if (method === "GET" && pathname === "/api/media/apex-cockpit/summary") {
+          const origin = `http://${req.headers.host || "127.0.0.1:3002"}`;
+          return sendJson(res, 200, await getApexCockpitSummaryCore(db, mediaDir, { origin }));
+        }
+        if (method === "POST" && pathname === "/api/media/apex-cockpit/emissions") {
+          return sendJson(res, 201, runEmissionsPreflightCore(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/apex-cockpit/roadside") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, await runRoadsideAssistanceCore(db, mediaDir, body || {}));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

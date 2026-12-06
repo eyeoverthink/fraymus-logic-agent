@@ -34,6 +34,7 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Component | Studio Tab |
 | :--- | :--- |
+| `ApexCockpitPanel.jsx` · `CommandWheel.jsx` | **Apex Cockpit · Full Coverage (`v8.0`)** — Obsidian/Pearl Paint Switcher, 5-Bay Garage Selector (41 Studios), `Ctrl+K` Smart Steering Wheel + 4-Step First-Drive Tour, Live RTX Telemetry HUD, 6-Gear Transmission Strip, Auto-Drive Co-Pilot, 6-Point Emissions Certificate, Owner Passport, Backup Insurance & Roadside Doctor |
 | `CreatorVaultImporterPanel.jsx` | **Creator Vault & Global Launch (`v7.2`)** — Pre-loaded `@eyeoverthink4709` 10-video catalog + custom YouTube URL importer (`yt-dlp`), 1-click **Promote → Digital Twin**, `.vtt`/`.srt` phrase extractor, 4-Studio Real-Content Benchmark & Live Multilingual `/premiere/:slug` Launch Deck |
 | `IntelligenceLoopPanel.jsx` | **Think Loop, Model Pool & RAG (`v7.0` — Wave 4)** — Regression-Gated Think & Self-Repair Loop, Measured Model-Pool Latency Router, Evidence-Citing Goal Engine, Offline Cited Knowledge Base (8s circuit breaker) & Pinned-Key RFC 6962 Merkle Vault |
 | `AgencyFactoryHubPanel.jsx` | **Agency Factory, Leads & ECS (`v6.9` — Wave 3)** — Client Discovery Copilot, Public `/intake` Funnel & Tier A/B/C Lead Promoter, Owned Standalone Node.js Agent `.zip` Factory & Deterministic ECS Mission Audit Board |

@@ -462,6 +462,11 @@ export const api = {
   deleteCreatorImport: (id) =>
     request(`/api/media/creator-vault/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v8.0.0 — Grand Touring ("Apex Cockpit") Telemetry, Emissions Gate, Passport, Insurance & Roadside
+  getApexCockpitSummary: () => request("/api/media/apex-cockpit/summary"),
+  runApexEmissionsCheck: () => request("/api/media/apex-cockpit/emissions", { method: "POST", body: {} }),
+  runApexRoadside: (payload) => request("/api/media/apex-cockpit/roadside", { method: "POST", body: payload || {} }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
