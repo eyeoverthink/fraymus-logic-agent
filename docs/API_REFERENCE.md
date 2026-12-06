@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v6.0.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v6.2.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,18 +9,21 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "6.0.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
-| `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` |
+| `GET /api/health` | Returns `{ ok, app, version: "6.2.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` with full RFC 7233 **HTTP `206 Partial Content`** byte-range seeking (`Accept-Ranges: bytes`, `Content-Range`) |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
 | `POST /api/settings/test-provider` | Verifies connectivity to active AI provider (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
 
 ---
 
-## 2. 5-Skill Show Bible (`v6.0.0`), Trailer Architect (`v5.9.0`), Ad Multiplier (`v5.8.0`) & Music Video (`v5.7.0`)
+## 2. Multi-Track NLE Timeline Stitcher (`v6.2.0`), 5-Skill Show Bible (`v6.0.0`), Trailer (`v5.9.0`), Ad Multiplier (`v5.8.0`) & Music Video (`v5.7.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |
+| `GET /api/media/nle-stitcher/context` | Returns `{ transitions (3), finish_grades (3), resolutions (2), available_videos, digital_twins, renders }` |
+| `POST /api/media/nle-stitcher/render` | Body: `{ title, resolution ("1080p"\|"720p"), transition ("hard-cut"\|"crossfade"\|"dip-black"), transition_sec, finish_grade ("clean-broadcast"\|"de-ai-cinema-lut"\|"tv-broadcast-finish"), clips: [{ filename, in_sec, out_sec, label? }], include_twin_pip?, twin_id?, include_music_bed?, music_mood?, offline_only? }` → `201 { render }` (`1080p`/`720p` Master MP4 at `-14 LUFS`, `TIMELINE_EDL.json`, GlyphSmith Ed25519 `fx_id` & Master Kit `.zip`) |
+| `DELETE /api/media/nle-stitcher/:id` | Deletes a saved NLE Timeline Stitcher render |
 | `GET /api/media/cartoon-bible/context` | Returns `{ presets (3), default_cast (2), default_script, runs }` |
 | `POST /api/media/cartoon-bible/compile` | Compiles 5 portable `SKILL.md` files + `references/visual-style.md` (`STYLE` vs `FINISH`), Outfit-Only `@image1` prompt & Empty `2.0m` Location Plate prompt |
 | `POST /api/media/cartoon-bible/produce` | Synthesizes locked voices (+ Robot Bandpass DSP), auto-times hard-cut beats via `ffprobe`, renders Broadcast `FINISH` MP4 + `3s` Tail Continuity (`-sseof -3`) + Empty Plate + 5-Skill `.zip` → `201 { run }` |

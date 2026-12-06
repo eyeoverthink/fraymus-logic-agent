@@ -369,6 +369,12 @@ export const api = {
   deleteCartoonSkillBibleRun: (id) =>
     request(`/api/media/cartoon-bible/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v6.2.0 — Sovereign Multi-Track NLE & Timeline Stitcher
+  getNleStitcherContext: () => request("/api/media/nle-stitcher/context"),
+  renderNleTimeline: (payload) => request("/api/media/nle-stitcher/render", { method: "POST", body: payload }),
+  deleteNleStitcherRender: (id) =>
+    request(`/api/media/nle-stitcher/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

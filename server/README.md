@@ -1,6 +1,6 @@
 # FRAYMUS Backend Engine (`server/`)
 
-The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.0.0`)** — zero external web frameworks, built-in `node:http`, `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
+The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.2.0`)** — zero external web frameworks, built-in `node:http` (with RFC 7233 HTTP `206` byte-range streaming), `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
 
 ---
 
@@ -8,13 +8,13 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.0
 
 | File | Responsibility |
 | :--- | :--- |
-| `server/index.js` | HTTP + SSE router, static `dist/` & `/api/media-files/` streamer, `/premiere/:slug` & `/phone-cam` portals, optional `FRAYMUS_ACCESS_KEY` auth, and webhook ingress |
+| `server/index.js` | HTTP + SSE router, static `dist/` & HTTP `206` `/api/media-files/` byte-range streamer, `/premiere/:slug` & `/phone-cam` portals, optional `FRAYMUS_ACCESS_KEY` auth, and webhook ingress |
 | `server/db.js` | SQLite WAL database schema (`13` tables), 29 seeded agent slots, starter workflows, and workspace export |
 | `server/sva.js` | `@eyeoverthink/sva-gate` integration: Agency Ed25519 keypair, Privacy Membrane PII/secret screening, `SVA-ER/1` receipts, `SVA-JEV/1` voting, and Skill Crystallizer |
 | `server/llm.js` | Provider-agnostic LLM router (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
 | `server/ollama.js` | Local Ollama model discovery and 1-click multi-model Fleet auto-wiring |
 | `server/env.js` | Lightweight `.env` loader |
-| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v6.0.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
+| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v6.2.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
 
 ## Logic Chain Subsystem (`server/chain/`)
 
@@ -28,7 +28,8 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.0
 
 | Module | Milestone | Responsibility |
 | :--- | :--- | :--- |
-| `cartoonSkillBible.js` | `v6.0.0` | 5-Skill Portable Cartoon Show Bible (`SKILL.md` + `visual-style.md` separating `STYLE` vs `FINISH`), Outfit-Only `@image1` Edit, Empty `2.0m` Doorway Plate, `ffprobe` Voice-Timed Hard Cuts, Mouthless Robot Lock, Broadcast `FINISH` & `3s` Tail Continuity `.zip` |
+| `nleTimelineStitcher.js` | `v6.2.0` | Sovereign Multi-Track NLE & Timeline Stitcher: `V1` clip normalize/trim/reorder (`hard-cut`/`crossfade`/`dip-black`), optional `V2` Corner RTX Twin PiP, optional `A2` deadlock-free sidechain music bed, De-AI/Broadcast LUTs, `-14 LUFS`, `TIMELINE_EDL.json` & `.zip` |
+| `cartoonSkillBible.js` | `v6.0`–`v6.1` | 5-Skill Portable Cartoon Show Bible (`SKILL.md` + `visual-style.md` separating `STYLE` vs `FINISH`), live local RTX `sd_xl_base_1.0` sitcom cast hard-cuts, Outfit-Only `@image1` Edit, Empty `2.0m` Doorway Plate, `ffprobe` Voice-Timed Hard Cuts, Mouthless Robot Lock, Broadcast `FINISH` & `3s` Tail Continuity `.zip` |
 | `trailerArchitect.js` | `v5.9.0` | Music-First Game Trailer Architect, 2-View `18%` Gray Prop Sheet, Location-Without-Reference Text Trick, Phone-Speaker DSP, 8-Block Sequence Compiler, `480p` Draft → Shot Critique Patch → `1080p` De-AI LUT Finalize `.zip` |
 | `adMultiplierStudio.js` | `v5.8.0` | Lookbook Zero-Subject Style Block + 3 Levers, `4:5` Product Sheet + `@Image2` Label Authority + Typography Guardrail, SHA-256 Deduplicated Exact-ms SKU Multiplier `.zip` |
 | `musicVideoDirector.js` | `v5.7.0` | Multi-Voice Lyric Blueprint, Suno `Exclude Styles` Guard, Mandatory Vocal-Only Stem Isolation & `<=15s` Chunks, 6-Panel A-Pose & `8mm` Fisheye Swap Sheet, BPM-Grid Beat-Synced Master (`-14 LUFS`) `.zip` |

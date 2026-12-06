@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v6.0.0`) — Technical Architecture
+# FRAYMUS Logic Agent (`v6.2.0`) — Technical Architecture
 
-This document details the engineering patterns, storage schema, FFmpeg filtergraph invariants, local GPU/LLM orchestration, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v6.0.0`)**.
+This document details the engineering patterns, storage schema, HTTP `206` byte-range streaming, FFmpeg filtergraph invariants, local GPU/LLM orchestration, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v6.2.0`)**.
 
 ---
 
@@ -49,16 +49,17 @@ Media pipelines in `server/media/` enforce strict FFmpeg invariants verified acr
    - Executes a 4-stage voice lock chain (spectral speech enhance blended at `75–90%` wet/dry, locked neural voice identity, procedural café/car/street ambience bed re-injection, and `-14 LUFS` EBU R128 MP4 re-mux).
 8. **Dual-Anchor Timeline Prompt Compiler & `<= 13s` Audio Reference Chunker (`v5.6.0`)**:
    - Compiles an 8-section verbatim Timeline Prompt (`FORMAT..ACTION`) with Dual-Anchor `@image_1 + @image_2` identity/wardrobe locks, `[pause 0.45s]` natural thinking-pause injection, and automatic sentence-boundary audio slicing capped strictly at `<= 13s` per `.mp3` chunk for Kling/Seedance/Wan lip-sync compatibility.
-9. **Vocal-Only Stem Isolation, Exact-ms SKU Trim, De-AI LUT & Broadcast `FINISH` (`v5.7.0`–`v6.0.0`)**:
+9. **Vocal-Only Stem Isolation, Exact-ms SKU Trim, De-AI LUT, Broadcast `FINISH`, HTTP `206` Streaming & Multi-Track NLE Stitching (`v5.7.0`–`v6.2.0`)**:
    - **Music Video (`v5.7.0`)**: Drives Dual-State RTX Twin lip-sync strictly from the **isolated vocal-only stem** (`<=15s` chunks), strips clip audio (`-an`), and re-muxes over the `-14 LUFS` full master mix cut on `60 / BPM * 4` bar boundaries.
    - **Ad Multiplier (`v5.8.0`)**: Deduplicates SKU assets via `SHA-256`, enforces `global_style_preset: NONE`, trims silent variants to exact `ffprobe` millisecond source duration (`-t <exact_ms> -an`), and re-muxes locked Master Audio for `0ms` timeline drift.
-   - **Trailer Architect (`v5.9.0`) & 5-Skill Show Bible (`v6.0.0`)**: Enforces FFmpeg 9 `drawtext` literal `expansion=none:`, applies deterministic **De-AI Finishing** (`gblur=sigma=0.35`, theatrical `colorbalance`, `vignette`, `noise=alls=4:allf=t`) on `1080p` finalization, applies **Broadcast `FINISH`** (`gblur` + low-luma grain + lifted blacks `eq=brightness=0.02:contrast=0.96`), auto-times cartoon hard cuts directly from `ffprobe`'d `edge-tts` durations, and slices `-sseof -3` 3-second continuity tails.
+   - **Trailer Architect (`v5.9.0`) & 5-Skill Show Bible (`v6.0.0`–`v6.1.0`)**: Enforces FFmpeg 9 `drawtext` literal `expansion=none:`, generates real local RTX 5070 `sd_xl_base_1.0` sitcom cast hard-cuts, UE5 trailer keyframes, luxury `4:5` studio product shots, and `8mm` K-pop swap sheets, applies deterministic **De-AI Finishing** (`gblur=sigma=0.35`, theatrical `colorbalance`, `vignette`, `noise=alls=4:allf=t`) and **Broadcast `FINISH`** (`gblur` + lifted blacks), and streams all `/api/media-files/*` assets with RFC 7233 **HTTP `206 Partial Content`** byte-range support (`Accept-Ranges: bytes`).
+   - **Multi-Track NLE Timeline Stitcher (`v6.2.0`)**: Normalizes arbitrary vault MP4s to uniform `720p`/`1080p` @ `30fps` `48kHz` stereo (`setsar=1`, silent `anullsrc` synthesis if a clip has no audio stream), applies per-clip `in_sec`/`out_sec` trimming, chains `xfade` + `acrossfade` (or dip-to-black / concat), optionally composites a `V2` Corner RTX Neural Twin PiP + `A2` deadlock-free `sidechaincompress`-ducked Fraymus-Band music bed, masters to `-14 LUFS`, and bundles `TIMELINE_EDL.json` + `.zip` Master Kit.
 
 ---
 
 ## 4. Local GPU, 3D & Open-Weights Orchestration
 
-| Local Engine | Endpoint / Binary | Role in FRAYMUS `v6.0.0` |
+| Local Engine | Endpoint / Binary | Role in FRAYMUS `v6.2.0` |
 | :--- | :--- | :--- |
 | **ComfyUI (RTX GPU)** | `http://127.0.0.1:8188` | `SDXL 1.0`, `Animagine XL 4.0`, `Wan 2.2 TI2V 5B` (6s Talking & Idle/Blink neural twin loops + cinema clips), `ACE-Step 1.5 Turbo` (stereo music) |
 | **Ollama** | `http://127.0.0.1:11434` | Multi-model Logic Chain Fleet auto-wiring, 7-language script translation (`llama3.1:8b` / `hermes3:8b` / `qwen3:8b`), and Viral Clip retention hook scoring |

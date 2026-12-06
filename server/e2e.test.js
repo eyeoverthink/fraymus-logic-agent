@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "6.1.0");
+    assert.equal(health.data.version, "6.2.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "6.1.0");
+    assert.equal(exp.data.version, "6.2.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1570,6 +1570,42 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const cartDel = await apiJson(srv.baseUrl, `/api/media/cartoon-bible/${cartProd.data.run.id}`, { method: "DELETE" });
     assert.equal(cartDel.data.deleted, true);
+
+    // v6.2.0: Sovereign Multi-Track NLE & Timeline Stitcher (Crossfade + De-AI LUT + Sidechain Music + EDL + .zip)
+    const nleCtx = await apiJson(srv.baseUrl, "/api/media/nle-stitcher/context");
+    assert.equal(nleCtx.status, 200);
+    assert.equal(nleCtx.data.transitions.length, 3);
+    assert.equal(nleCtx.data.finish_grades.length, 3);
+
+    const nleRes = await apiJson(srv.baseUrl, "/api/media/nle-stitcher/render", {
+      method: "POST",
+      body: {
+        title: "E2E Stitched Master Cut",
+        resolution: "720p",
+        transition_id: "crossfade",
+        finish_id: "de-ai-cinema-lut",
+        include_music_bed: true,
+        clips: [
+          { video_url: brollRes.data.broll.video_url, label: "Clip 1", in_sec: 0, out_sec: 2.0 },
+          { video_url: epRes.data.episode.video_url, label: "Clip 2", in_sec: 0, out_sec: 2.0 },
+        ],
+        offline_only: true,
+      },
+    });
+    assert.equal(nleRes.status, 201);
+    assert.equal(nleRes.data.render.clips.length, 2);
+    assert.ok(nleRes.data.render.video_url.endsWith("_nle_master_720p.mp4"));
+    assert.ok(nleRes.data.render.edl_url.endsWith("_TIMELINE_EDL.json"));
+    assert.ok(nleRes.data.render.zip_url.endsWith(".zip"));
+
+    const nleZipRes = await fetch(`${srv.baseUrl}${nleRes.data.render.zip_url}`);
+    assert.equal(nleZipRes.status, 200);
+    const nleZipBytes = new Uint8Array(await nleZipRes.arrayBuffer());
+    assert.equal(nleZipBytes[0], 0x50);
+    assert.equal(nleZipBytes[1], 0x4b);
+
+    const nleDel = await apiJson(srv.baseUrl, `/api/media/nle-stitcher/${nleRes.data.render.id}`, { method: "DELETE" });
+    assert.equal(nleDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

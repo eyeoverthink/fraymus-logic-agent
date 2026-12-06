@@ -41,6 +41,7 @@ export * from "./musicVideoDirector.js";
 export * from "./adMultiplierStudio.js";
 export * from "./trailerArchitect.js";
 export * from "./cartoonSkillBible.js";
+export * from "./nleTimelineStitcher.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

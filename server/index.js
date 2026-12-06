@@ -78,6 +78,7 @@ import {
   deleteCloneDirectorRun,
   deleteCtrAbPack,
   deleteMusicVideoRun,
+  deleteNleStitcherRender,
   deleteTrailerRun,
   deleteDigitalTwin,
   deleteGlobalDubRun,
@@ -121,6 +122,7 @@ import {
   getDistributionContext,
   getGlobalDubbingContext,
   getMusicVideoContext,
+  getNleStitcherContext,
   getPartsStudioContext,
   getPhoneCamSession,
   getPixelExplainerContext,
@@ -151,6 +153,7 @@ import {
   produceMusicVideoPackCore,
   producePixelExplainerCore,
   produceTrailerDraftCore,
+  renderNleTimelineCore,
   produceRealHyperFramesReel,
   produceRealStoryShort,
   produceRealWan22Cinema,
@@ -515,7 +518,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.1.0",
+          version: "6.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1803,6 +1806,20 @@ export function createAppServer({
         const cbibDelMatch = pathname.match(/^\/api\/media\/cartoon-bible\/([^/]+)$/);
         if (method === "DELETE" && cbibDelMatch) {
           return sendJson(res, 200, deleteCartoonSkillBibleRun(db, decodeURIComponent(cbibDelMatch[1])));
+        }
+
+        // FRAYMUS v6.2.0 — Sovereign Multi-Track NLE & Timeline Stitcher
+        if (method === "GET" && pathname === "/api/media/nle-stitcher/context") {
+          return sendJson(res, 200, getNleStitcherContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/nle-stitcher/render") {
+          const body = await readJsonBody(req);
+          const out = await renderNleTimelineCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const nleDelMatch = pathname.match(/^\/api\/media\/nle-stitcher\/([^/]+)$/);
+        if (method === "DELETE" && nleDelMatch) {
+          return sendJson(res, 200, deleteNleStitcherRender(db, decodeURIComponent(nleDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

@@ -69,6 +69,7 @@ import MusicVideoDirectorPanel from "@/components/media/MusicVideoDirectorPanel"
 import AdMultiplierPanel from "@/components/media/AdMultiplierPanel";
 import TrailerArchitectPanel from "@/components/media/TrailerArchitectPanel";
 import CartoonSkillBiblePanel from "@/components/media/CartoonSkillBiblePanel";
+import NleTimelineStitcherPanel from "@/components/media/NleTimelineStitcherPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -79,11 +80,42 @@ const ASPECTS = [
 
 const MEDIA_SKILLS = skillsForDomain("media");
 
+const STUDIO_WORKSPACES = [
+  { id: "all", label: "All Studios (31)", tabs: null },
+  {
+    id: "avatars",
+    label: "Avatars & Clones",
+    tabs: ["clone-director", "realism-lab", "global-dubbing", "reaction-studio", "broadcast"],
+  },
+  {
+    id: "shorts",
+    label: "Shorts & Channels",
+    tabs: ["viral-clips", "pixel-explainer", "channel-batch", "ctr-lab", "shorts", "distribution"],
+  },
+  {
+    id: "cinema",
+    label: "Cinema, Trailers & Cartoons",
+    tabs: ["cartoon-bible", "trailer-architect", "director-agent", "studio", "cinema", "showrunner", "worldbible"],
+  },
+  {
+    id: "music-ads",
+    label: "Music, Ads & Audio",
+    tabs: ["music-video", "ad-multiplier", "audio-master", "cantor", "forge", "kits"],
+  },
+  {
+    id: "nle-3d",
+    label: "NLE, 3D & Broadcast",
+    tabs: ["nle-stitcher", "virtual-switcher", "blender", "parts3d", "hyperframes", "hypit", "dag"],
+  },
+];
+
 const SAMPLE_SHORT_SCRIPT =
   "Stop paying rent to cloud apps for your own creative brain. Right now, your prompts, storyboards, and audio cuts are scattered across five subscriptions that lock your work behind API bills. With FRAYMUS Media Studio, you run a free-first image cascade, lock your cast and warm lighting across every frame, and verify every cut mathematically before you spend a dime. You keep the SQLite database, you keep the Ed25519 receipts, and you ship frame-accurate shorts straight from your own machine.";
 
 export default function MediaForgePage() {
   const [activeTab, setActiveTab] = useState("studio");
+  const [workspaceFilter, setWorkspaceFilter] = useState("all");
+  const [tabQuery, setTabQuery] = useState("");
   const [incomingBrief, setIncomingBrief] = useState(null);
   const [assets, setAssets] = useState([]);
   const [capabilities, setCapabilities] = useState(null);
@@ -381,7 +413,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v6.1
+              FORGE Pro Studio · v6.2
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -423,97 +455,81 @@ export default function MediaForgePage() {
       </header>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        {/* v6.2.0 Grouped 5-Workspace Studio Dock + Instant Tab Search */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card/80 p-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {STUDIO_WORKSPACES.map((ws) => (
+              <button
+                key={ws.id}
+                type="button"
+                onClick={() => setWorkspaceFilter(ws.id)}
+                className={cn(
+                  "px-2.5 py-1 rounded-md text-xs font-medium transition-colors border",
+                  workspaceFilter === ws.id
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "bg-muted/40 text-muted-foreground border-transparent hover:border-border hover:text-foreground"
+                )}
+              >
+                {ws.label}
+              </button>
+            ))}
+          </div>
+          <div className="w-full sm:w-56">
+            <Input
+              value={tabQuery}
+              onChange={(e) => setTabQuery(e.target.value)}
+              placeholder="Filter 31 studios (e.g. NLE, RTX, Trailer)..."
+              className="h-7 text-xs"
+            />
+          </div>
+        </div>
+
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
-          <TabsTrigger value="director-agent" className="text-xs gap-1.5 font-semibold">
-            <Rocket className="w-3.5 h-3.5 text-amber-500" /> Autonomous Director &amp; Premiere (v4.1)
-          </TabsTrigger>
-          <TabsTrigger value="audio-master" className="text-xs gap-1.5 font-semibold">
-            <Volume2 className="w-3.5 h-3.5 text-cyan-500" /> Audio Mastering &amp; Foley (v4.2)
-          </TabsTrigger>
-          <TabsTrigger value="virtual-switcher" className="text-xs gap-1.5 font-semibold">
-            <Radio className="w-3.5 h-3.5 text-rose-500" /> Live Virtual Switcher (v4.3)
-          </TabsTrigger>
-          <TabsTrigger value="global-dubbing" className="text-xs gap-1.5 font-semibold">
-            <Globe className="w-3.5 h-3.5 text-emerald-500" /> Global Dubbing &amp; Twin Lip-Sync (v4.9)
-          </TabsTrigger>
-          <TabsTrigger value="viral-clips" className="text-xs gap-1.5 font-semibold">
-            <Scissors className="w-3.5 h-3.5 text-violet-500" /> Viral Clips &amp; Chapters (v5.0)
-          </TabsTrigger>
-          <TabsTrigger value="pixel-explainer" className="text-xs gap-1.5 font-semibold">
-            <Gamepad2 className="w-3.5 h-3.5 text-lime-500" /> 8-Bit Retro Explainer (v5.1)
-          </TabsTrigger>
-          <TabsTrigger value="channel-batch" className="text-xs gap-1.5 font-semibold">
-            <Calendar className="w-3.5 h-3.5 text-sky-500" /> Channel Batch Autopilot (v5.2)
-          </TabsTrigger>
-          <TabsTrigger value="reaction-studio" className="text-xs gap-1.5 font-semibold">
-            <Columns2 className="w-3.5 h-3.5 text-fuchsia-500" /> Split-Screen Reaction (v5.3)
-          </TabsTrigger>
-          <TabsTrigger value="ctr-lab" className="text-xs gap-1.5 font-semibold">
-            <TrendingUp className="w-3.5 h-3.5 text-amber-500" /> CTR Thumbnail A/B Lab (v5.4)
-          </TabsTrigger>
-          <TabsTrigger value="realism-lab" className="text-xs gap-1.5 font-semibold">
-            <Camera className="w-3.5 h-3.5 text-rose-500" /> UGC Realism &amp; Voice Lock (v5.5)
-          </TabsTrigger>
-          <TabsTrigger value="clone-director" className="text-xs gap-1.5 font-semibold">
-            <Clapperboard className="w-3.5 h-3.5 text-indigo-500" /> Clone Timeline Director (v5.6)
-          </TabsTrigger>
-          <TabsTrigger value="music-video" className="text-xs gap-1.5 font-semibold">
-            <Disc3 className="w-3.5 h-3.5 text-rose-500" /> AI Music Video Director (v5.7)
-          </TabsTrigger>
-          <TabsTrigger value="ad-multiplier" className="text-xs gap-1.5 font-semibold">
-            <Package className="w-3.5 h-3.5 text-emerald-500" /> Ad Studio &amp; Multiplier (v5.8)
-          </TabsTrigger>
-          <TabsTrigger value="trailer-architect" className="text-xs gap-1.5 font-semibold">
-            <Film className="w-3.5 h-3.5 text-amber-500" /> Game Trailer Architect (v5.9)
-          </TabsTrigger>
-          <TabsTrigger value="cartoon-bible" className="text-xs gap-1.5 font-semibold">
-            <BookOpen className="w-3.5 h-3.5 text-violet-500" /> 5-Skill Show Bible (v6.0)
-          </TabsTrigger>
-          <TabsTrigger value="studio" className="text-xs gap-1.5">
-            <Film className="w-3.5 h-3.5" /> Pro Video Studio
-          </TabsTrigger>
-          <TabsTrigger value="forge" className="text-xs gap-1.5">
-            <Flame className="w-3.5 h-3.5" /> FORGE Arena &amp; DNA
-          </TabsTrigger>
-          <TabsTrigger value="hypit" className="text-xs gap-1.5">
-            <ScanSearch className="w-3.5 h-3.5" /> Hypit · Shaped · REA
-          </TabsTrigger>
-          <TabsTrigger value="broadcast" className="text-xs gap-1.5">
-            <Radio className="w-3.5 h-3.5" /> LooseScrew · Band · GlyphSmith
-          </TabsTrigger>
-          <TabsTrigger value="blender" className="text-xs gap-1.5">
-            <Box className="w-3.5 h-3.5" /> Blender 3D Previz &amp; 10-Block
-          </TabsTrigger>
-          <TabsTrigger value="worldbible" className="text-xs gap-1.5">
-            <BookOpen className="w-3.5 h-3.5" /> Cast &amp; World Bible
-          </TabsTrigger>
-          <TabsTrigger value="cinema" className="text-xs gap-1.5">
-            <Clapperboard className="w-3.5 h-3.5" /> Cinema Sequencer
-          </TabsTrigger>
-          <TabsTrigger value="parts3d" className="text-xs gap-1.5">
-            <Cuboid className="w-3.5 h-3.5" /> 3D Parts → Three.js
-          </TabsTrigger>
-          <TabsTrigger value="showrunner" className="text-xs gap-1.5">
-            <Tv className="w-3.5 h-3.5" /> Showrunner &amp; VFX
-          </TabsTrigger>
-          <TabsTrigger value="distribution" className="text-xs gap-1.5">
-            <Share2 className="w-3.5 h-3.5" /> Coverage · B-Roll · Social
-          </TabsTrigger>
-          <TabsTrigger value="kits" className="text-xs gap-1.5">
-            <Wand2 className="w-3.5 h-3.5" /> Media Kits
-          </TabsTrigger>
-          <TabsTrigger value="dag" className="text-xs gap-1.5">
-            <GitBranch className="w-3.5 h-3.5" /> Visual DAG &amp; REA
-          </TabsTrigger>
-          <TabsTrigger value="shorts" className="text-xs gap-1.5">
-            <Clapperboard className="w-3.5 h-3.5" /> Story Shorts (18 Rules)
-          </TabsTrigger>
-          <TabsTrigger value="hyperframes" className="text-xs gap-1.5">
-            <Play className="w-3.5 h-3.5" /> HyperFrames Video
-          </TabsTrigger>
-          <TabsTrigger value="cantor" className="text-xs gap-1.5">
-            <Music2 className="w-3.5 h-3.5" /> Cantor &amp; MCP Bridges
-          </TabsTrigger>
+          {[
+            { value: "nle-stitcher", label: "Multi-Track NLE Stitcher (v6.2)", icon: <Layers className="w-3.5 h-3.5 text-cyan-500" />, bold: true },
+            { value: "cartoon-bible", label: "5-Skill Show Bible (v6.0)", icon: <BookOpen className="w-3.5 h-3.5 text-violet-500" />, bold: true },
+            { value: "trailer-architect", label: "Game Trailer Architect (v5.9)", icon: <Film className="w-3.5 h-3.5 text-amber-500" />, bold: true },
+            { value: "ad-multiplier", label: "Ad Studio & Multiplier (v5.8)", icon: <Package className="w-3.5 h-3.5 text-emerald-500" />, bold: true },
+            { value: "music-video", label: "AI Music Video Director (v5.7)", icon: <Disc3 className="w-3.5 h-3.5 text-rose-500" />, bold: true },
+            { value: "clone-director", label: "Clone Timeline Director (v5.6)", icon: <Clapperboard className="w-3.5 h-3.5 text-indigo-500" />, bold: true },
+            { value: "realism-lab", label: "UGC Realism & Voice Lock (v5.5)", icon: <Camera className="w-3.5 h-3.5 text-rose-500" />, bold: true },
+            { value: "ctr-lab", label: "CTR Thumbnail A/B Lab (v5.4)", icon: <TrendingUp className="w-3.5 h-3.5 text-amber-500" />, bold: true },
+            { value: "reaction-studio", label: "Split-Screen Reaction (v5.3)", icon: <Columns2 className="w-3.5 h-3.5 text-fuchsia-500" />, bold: true },
+            { value: "channel-batch", label: "Channel Batch Autopilot (v5.2)", icon: <Calendar className="w-3.5 h-3.5 text-sky-500" />, bold: true },
+            { value: "pixel-explainer", label: "8-Bit Retro Explainer (v5.1)", icon: <Gamepad2 className="w-3.5 h-3.5 text-lime-500" />, bold: true },
+            { value: "viral-clips", label: "Viral Clips & Chapters (v5.0)", icon: <Scissors className="w-3.5 h-3.5 text-violet-500" />, bold: true },
+            { value: "global-dubbing", label: "Global Dubbing & Twin Lip-Sync (v4.9)", icon: <Globe className="w-3.5 h-3.5 text-emerald-500" />, bold: true },
+            { value: "virtual-switcher", label: "Live Virtual Switcher (v4.3)", icon: <Radio className="w-3.5 h-3.5 text-rose-500" />, bold: true },
+            { value: "audio-master", label: "Audio Mastering & Foley (v4.2)", icon: <Volume2 className="w-3.5 h-3.5 text-cyan-500" />, bold: true },
+            { value: "director-agent", label: "Autonomous Director & Premiere (v4.1)", icon: <Rocket className="w-3.5 h-3.5 text-amber-500" />, bold: true },
+            { value: "studio", label: "Pro Video Studio", icon: <Film className="w-3.5 h-3.5" /> },
+            { value: "forge", label: "FORGE Arena & DNA", icon: <Flame className="w-3.5 h-3.5" /> },
+            { value: "hypit", label: "Hypit · Shaped · REA", icon: <ScanSearch className="w-3.5 h-3.5" /> },
+            { value: "broadcast", label: "LooseScrew · Band · GlyphSmith", icon: <Radio className="w-3.5 h-3.5" /> },
+            { value: "blender", label: "Blender 3D Previz & 10-Block", icon: <Box className="w-3.5 h-3.5" /> },
+            { value: "worldbible", label: "Cast & World Bible", icon: <BookOpen className="w-3.5 h-3.5" /> },
+            { value: "cinema", label: "Cinema Sequencer", icon: <Clapperboard className="w-3.5 h-3.5" /> },
+            { value: "parts3d", label: "3D Parts → Three.js", icon: <Cuboid className="w-3.5 h-3.5" /> },
+            { value: "showrunner", label: "Showrunner & VFX", icon: <Tv className="w-3.5 h-3.5" /> },
+            { value: "distribution", label: "Coverage · B-Roll · Social", icon: <Share2 className="w-3.5 h-3.5" /> },
+            { value: "kits", label: "Media Kits", icon: <Wand2 className="w-3.5 h-3.5" /> },
+            { value: "dag", label: "Visual DAG & REA", icon: <GitBranch className="w-3.5 h-3.5" /> },
+            { value: "shorts", label: "Story Shorts (18 Rules)", icon: <Clapperboard className="w-3.5 h-3.5" /> },
+            { value: "hyperframes", label: "HyperFrames Video", icon: <Play className="w-3.5 h-3.5" /> },
+            { value: "cantor", label: "Cantor & MCP Bridges", icon: <Music2 className="w-3.5 h-3.5" /> },
+          ]
+            .filter((t) => {
+              const ws = STUDIO_WORKSPACES.find((w) => w.id === workspaceFilter);
+              const inWs = !ws?.tabs || ws.tabs.includes(t.value) || t.value === activeTab;
+              const q = tabQuery.trim().toLowerCase();
+              const matchesQ = !q || t.label.toLowerCase().includes(q) || t.value.includes(q);
+              return inWs && matchesQ;
+            })
+            .map((t) => (
+              <TabsTrigger key={t.value} value={t.value} className={cn("text-xs gap-1.5", t.bold && "font-semibold")}>
+                {t.icon} {t.label}
+              </TabsTrigger>
+            ))}
         </TabsList>
 
         {/* ================================================= TAB: AUTONOMOUS FILM DIRECTOR AGENT (v4.0.0) */}
@@ -589,6 +605,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: 5-SKILL MODULAR CARTOON SHOW BIBLE (v6.0.0) */}
         <TabsContent value="cartoon-bible" className="space-y-5">
           <CartoonSkillBiblePanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: SOVEREIGN MULTI-TRACK NLE STITCHER (v6.2.0) */}
+        <TabsContent value="nle-stitcher" className="space-y-5">
+          <NleTimelineStitcherPanel onNavigateTab={(tab) => { setWorkspaceFilter("all"); setActiveTab(tab); }} />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

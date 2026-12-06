@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v6.0.0`) — Documentation Hub
+# FRAYMUS Logic Agent (`v6.2.0`) — Documentation Hub
 
-Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v6.0.0`)** — a 100% sovereign local AI filmmaking, neural digital-twin avatar, AI music video director, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, candid UGC realism lab, multi-language broadcast, and cryptographic multi-agent engineering workstation.
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v6.2.0`)** — a 100% sovereign local AI filmmaking, multi-track NLE timeline stitching, neural digital-twin avatar, AI music video director, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, candid UGC realism lab, multi-language broadcast, and cryptographic multi-agent engineering workstation.
 
 ---
 
@@ -8,10 +8,10 @@ Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v6.0
 
 | Document | Scope |
 | :--- | :--- |
-| **[Root README](../README.md)** | Executive overview, Quick Start, Flagship Showcase, Architecture Diagram, Hardware Matrix & Release Timeline (`v1.0.0` → `v6.0.0`) |
-| **[Studio Operator's Guide](STUDIO_GUIDE.md)** | Step-by-step walkthrough of every Media & Design Studio tab (`v2.3` → `v6.0`), Logic Chain, `/approve` Queue, Agent Fleet, and `/premiere/:slug` |
-| **[Complete API Reference](API_REFERENCE.md)** | Full HTTP + SSE REST API specification with routes, request bodies, and response formats across all subsystems (`v1.0.0` → `v6.0.0`) |
-| **[Technical Architecture](ARCHITECTURE.md)** | Deep-dive into SQLite WAL storage, FFmpeg filtergraph engineering, RTX ComfyUI pipelines, Ollama routing, and Ed25519 / GlyphSmith cryptography |
+| **[Root README](../README.md)** | Executive overview, Quick Start, Flagship Showcase, Architecture Diagram, Hardware Matrix & Release Timeline (`v1.0.0` → `v6.2.0`) |
+| **[Studio Operator's Guide](STUDIO_GUIDE.md)** | Step-by-step walkthrough of every Media & Design Studio tab (`v2.3` → `v6.2`), Grouped 5-Workspace Dock, Logic Chain, `/approve` Queue, Agent Fleet, and `/premiere/:slug` |
+| **[Complete API Reference](API_REFERENCE.md)** | Full HTTP + SSE REST API specification with routes, request bodies, and response formats across all subsystems (`v1.0.0` → `v6.2.0`) |
+| **[Technical Architecture](ARCHITECTURE.md)** | Deep-dive into SQLite WAL storage, HTTP `206` streaming, FFmpeg filtergraph engineering, RTX ComfyUI pipelines, Ollama routing, and Ed25519 / GlyphSmith cryptography |
 | **[Backend Module Map](../server/README.md)** | Directory map of `server/` and all sovereign engines inside `server/media/` |
 | **[Frontend Module Map](../src/README.md)** | Directory map of `src/routes/` and all React 19 Media Studio components |
 
@@ -19,12 +19,13 @@ Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v6.0
 
 ## Live Visual Proof Gallery (`docs/screenshots/`)
 
-Every major release from `v1.0.0` through `v6.0.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
+Every major release from `v1.0.0` through `v6.2.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
 
-### Flagship `v4.4.0` → `v6.0.0` Sovereign Show Bible, Trailer, Ad Multiplier, Music Video & Neural Twin Proofs
+### Flagship `v4.4.0` → `v6.2.0` Multi-Track NLE, Live RTX 5070, Show Bible, Trailer, Ad Multiplier, Music Video & Neural Twin Proofs
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v6.2.0`** | **Grouped 5-Workspace Studio Dock + Sovereign Multi-Track NLE & Timeline Stitcher** (3-Clip `1080p` Multi-Studio RTX Showcase Reel · `0.5s` Crossfades · De-AI Cinema LUT · `-14.2 LUFS` · Live HTTP `206` Scrubbing · `2.09 MB` `.zip` · 1-Click Cross-Studio Handoff) | ![v6.2.0 Multi-Track NLE Stitcher](screenshots/75-nle-stitcher-workspace-dock-v62.png) |
 | **`v6.1.0`** | **Live Local RTX 5070 Character, Scene & Product Visual Upgrade + HTTP `206` Streaming** (2×2 Decoded Frame Proof: `Cold Storage` Dan+Bruiser Sitcom Two-Shot · `VICE HORIZON VI` UE5 Cast & Cybertruck · `ZESTA` 4:5 Studio Product Shoot · `Not Bad for an AI` Neon Stage + Dual-State RTX Twin) | ![v6.1.0 RTX 4-Studio Proof Grid](screenshots/74-rtx-4studio-visual-proof-grid-v61.png) |
 | **`v6.0.0`** | **5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine** (5 Portable `SKILL.md` Files `STYLE` vs `FINISH` + `ffprobe` Voice-Timed Hard Cuts `0.0s–14.1s` + Mouthless Robot Lock + Broadcast `FINISH` `-15.7 LUFS` + `3s` Tail + `2.0m` Plate + `0.83 MB` `.zip`) | ![v6.0.0 5-Skill Cartoon Show Bible](screenshots/73-cartoon-5skill-show-bible-v60.png) |
 | **`v5.9.0`** | **Music-First Game Trailer Architect & 8-Block Sequence Compiler** (`110 BPM` Music-First + 2-View `18%` Neutral Gray Prop Sheet + 8-Block Prompt + Shot #2 Critique Patch + `1920×1080` De-AI LUT Finalize `-16.2 LUFS` + `0.79 MB` `.zip`) | ![v5.9.0 Game Trailer Architect](screenshots/72-trailer-architect-8block-v59.png) |
@@ -53,4 +54,4 @@ Every major release from `v1.0.0` through `v6.0.0` is verified live against a re
 | **`v4.1.0`** | **Sovereign Premiere Delivery Portal & Approve-to-Publish** (`/premiere/:slug` Screening Room + offline SHA-256/Ed25519 audit + Client Sign-Off) | ![v4.1.0 Premiere Screening Room](screenshots/51-sovereign-premiere-screening-room-v41.png) |
 | **`v4.0.0`** | **Autonomous 6-Stage Film Director Agent** (1-Brief → Blender 5.3 `.glb` → Master MP4 → Social Pack → Premiere Dossier in `27.1s`) | ![v4.0.0 Autonomous Director](screenshots/50-autonomous-film-director-v4.png) |
 
-All 74 historical screenshots (from `01` through `74`) live inside [`docs/screenshots/`](screenshots/).
+All 75 historical screenshots (from `01` through `75`) live inside [`docs/screenshots/`](screenshots/).
