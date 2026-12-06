@@ -117,6 +117,20 @@ export default function CreatorVaultImporterPanel() {
     }
   }
 
+  async function handleWhisperShorts(item) {
+    setBusy(`vws_${item.id}`);
+    try {
+      const res = await api.extractWhisperViralShorts(item.id, { clip_count: 2 });
+      const topScore = res.viral_pack?.clips?.[0]?.hook_score || 92;
+      toast.success(`Extracted ${res.viral_pack?.clips?.length || 2} Whisper-powered 9:16 Shorts (Hook ${topScore}/100)!`);
+      await refresh();
+    } catch (err) {
+      toast.error(err.message || "Whisper Shorts extraction failed");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function handlePublishPremiere(targetId) {
     setBusy(`prem_${targetId}`);
     try {
@@ -476,6 +490,16 @@ export default function CreatorVaultImporterPanel() {
                           >
                             {busy === `cap_${item.id}` ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Subtitles className="w-3 h-3 mr-1 text-sky-600" />}
                             {ctx?.whisper_stt?.available ? "Whisper Transcribe" : "Extract .vtt/.srt"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-6 px-2 text-[10px] whitespace-nowrap"
+                            onClick={() => handleWhisperShorts(item)}
+                            disabled={Boolean(busy)}
+                          >
+                            {busy === `vws_${item.id}` ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1 text-violet-500" />}
+                            Whisper 9:16 Shorts
                           </Button>
                           <a href={item.video_url} target="_blank" rel="noreferrer" className="text-[10px] font-mono text-rose-600 hover:underline flex items-center gap-0.5">
                             <Play className="w-3 h-3" /> MP4

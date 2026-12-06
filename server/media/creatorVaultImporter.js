@@ -1059,6 +1059,46 @@ export async function publishCreatorPremiereCore(
   return { launch, launches: [launch, ...prev] };
 }
 
+export async function extractWhisperViralShortsCore(
+  db,
+  mediaDir,
+  id,
+  { clip_count = 2, reframe_mode = "blurred-pillars", offline_only = false } = {}
+) {
+  let { item } = findImportedItem(db, mediaDir, id);
+  let transcriptEngine = item.transcript_engine || "";
+  let spokenText = item.transcript_text || "";
+
+  if (!spokenText || (!offline_only && !transcriptEngine.startsWith("faster-whisper"))) {
+    const cap = extractCreatorCaptionsCore(db, mediaDir, item.id, {
+      use_whisper: !offline_only,
+      offline_only: Boolean(offline_only),
+    });
+    item = cap.item;
+    transcriptEngine = cap.engine;
+    spokenText = cap.full_text || item.transcript_text || "";
+  }
+
+  const viralRes = await extractViralClipsCore(db, mediaDir, {
+    title: `${item.title} — Real-Speech Viral 9:16 Drop`,
+    source_video_url: item.video_url,
+    script_text: spokenText.slice(0, 600) || `Real creator clip by ${EYEOVERTHINK_CHANNEL.owner} (${item.title}).`,
+    clip_count: Math.max(1, Math.min(3, Number(clip_count) || 2)),
+    reframe_mode,
+    burn_hook_banner: true,
+    offline_only: Boolean(offline_only),
+  });
+
+  const pack = viralRes.pack || viralRes;
+  return {
+    video_id: item.video_id,
+    title: item.title,
+    transcript_engine: transcriptEngine,
+    transcript_excerpt: spokenText.slice(0, 220),
+    viral_pack: pack,
+  };
+}
+
 export function getCreatorVaultContext(db, mediaDir) {
   const ytdlp = probeYtDlp();
   const whisper = probeLocalWhisper();

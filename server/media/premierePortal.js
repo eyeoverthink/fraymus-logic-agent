@@ -1076,6 +1076,28 @@ export function buildPremierePortalHtml(portal) {
 
     if (LOCALIZED[0]?.vtt_url) loadVttCues(LOCALIZED[0].vtt_url);
 
+    // Clickable [MM:SS] timestamp jump links inside any posted client review notes
+    function enhanceReviewTimestamps(rootEl) {
+      if (!rootEl) return;
+      rootEl.querySelectorAll("p").forEach((p) => {
+        if (p.dataset.tsBound) return;
+        p.dataset.tsBound = "1";
+        const raw = p.textContent || "";
+        if (!/\\[\\d{2}:\\d{2}\\]/.test(raw)) return;
+        p.innerHTML = raw.replace(/\\[(\\d{2}):(\\d{2})\\]/g, (_, mm, ss) => {
+          const sec = Number(mm) * 60 + Number(ss);
+          return '<button type="button" class="speed-btn" style="color:var(--cyan);margin-right:4px;padding:1px 6px;" data-seek="' + sec + '">@ ' + mm + ':' + ss + '</button>';
+        });
+        p.querySelectorAll("[data-seek]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const v = stageBox.querySelector("video");
+            if (v) { v.currentTime = Number(btn.dataset.seek) || 0; v.play().catch(() => {}); }
+          });
+        });
+      });
+    }
+    enhanceReviewTimestamps(document.getElementById("fb-list"));
+
     function switchLanguage(code) {
       const target = code === "orig" ? ORIG_SOURCE : LOCALIZED.find((l) => l.code === code);
       if (!target || !target.video_url) return;
@@ -1204,6 +1226,7 @@ export function buildPremierePortalHtml(portal) {
           '</span></div>' + (data.feedback.notes ? '<p>' + data.feedback.notes + '</p>' : '') +
           '<small>Just now</small>';
         list.prepend(div);
+        enhanceReviewTimestamps(div);
         document.getElementById("rev-notes").value = "";
       } catch (err) {
         alert(err.message);

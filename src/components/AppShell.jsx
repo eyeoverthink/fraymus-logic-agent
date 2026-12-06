@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CommandWheel, FirstDriveTourModal, PaintToggleIcon, dispatchStudioJump } from "@/components/CommandWheel";
+import { MissionDrawer } from "@/components/MissionDrawer";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +46,7 @@ export function AppShell({ children }) {
   const [hud, setHud] = useState(null);
   const [wheelOpen, setWheelOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [theme, setTheme] = useState(() => {
     try {
       return window.localStorage.getItem("fraymus-theme") || "dark";
@@ -162,7 +164,7 @@ export function AppShell({ children }) {
               </span>
               <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-mono text-muted-foreground bg-muted/80 px-2 py-0.5 rounded-md border border-border/60">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Grand Touring v8.1
+                Grand Touring v8.2
               </span>
             </div>
           </div>
@@ -191,6 +193,17 @@ export function AppShell({ children }) {
               <span className="opacity-60">·</span>
               <span>{readinessPct}%</span>
             </button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 px-2.5 text-xs gap-1.5 whitespace-nowrap border-primary/35 hover:bg-primary/10"
+              onClick={() => setDrawerOpen(true)}
+              title="Open Global Mission & Render Queue Drawer"
+            >
+              <Activity className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span className="hidden sm:inline">Missions</span>
+            </Button>
 
             <Button
               variant="outline"
@@ -239,6 +252,7 @@ export function AppShell({ children }) {
         onOpenTour={() => setTourOpen(true)}
       />
       <FirstDriveTourModal open={tourOpen} onClose={() => setTourOpen(false)} />
+      <MissionDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }
@@ -256,7 +270,7 @@ function SidebarContent({ pathname, health, hud, onNavigate }) {
             <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-amber-500/15 text-amber-500 border border-amber-500/30">GT</span>
           </div>
           <div className="text-[11px] text-muted-foreground font-mono mt-0.5 truncate">
-            Apex Cockpit v8.1
+            Apex Cockpit v8.2
           </div>
         </div>
       </div>

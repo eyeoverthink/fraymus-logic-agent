@@ -196,23 +196,37 @@ export function buildPublicIntakeHtml({ src = "biz-f" } = {}) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>EyeOverThink · Free 15-Min Sovereign AI Consult</title>
+  <title>Eyeoverthink® · Free 15-Min Sovereign AI Consult</title>
   <style>
-    body{font-family:Segoe UI,system-ui,sans-serif;background:#070b14;color:#e2e8f0;margin:0;padding:32px 16px;}
-    .card{max-width:520px;margin:auto;background:#111827;border:1px solid #1e293b;border-radius:14px;padding:24px;}
-    h1{font-size:22px;margin:0 0 8px;color:#38bdf8;}
-    p{color:#94a3b8;font-size:14px;margin:0 0 18px;line-height:1.5;}
-    label{display:block;font-size:12px;color:#cbd5e1;margin:10px 0 4px;}
-    input,textarea{width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #334155;color:#f8fafc;border-radius:8px;padding:10px;font-size:14px;}
-    button{width:100%;margin-top:14px;background:#0284c7;color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700;cursor:pointer;}
+    * { box-sizing: border-box; }
+    body{font-family:'Inter',Segoe UI,system-ui,sans-serif;background:radial-gradient(120% 80% at 0% 0%,rgba(139,92,246,0.18) 0%,transparent 55%),radial-gradient(90% 70% at 100% 0%,rgba(245,158,11,0.14) 0%,transparent 52%),#070911;color:#f3f5fa;margin:0;padding:36px 16px;min-height:100vh;}
+    .card{max-width:560px;margin:auto;background:rgba(13,17,30,0.94);border:1px solid #1f2740;border-radius:18px;padding:28px;box-shadow:0 18px 48px rgba(0,0,0,0.45);}
+    .eyebrow{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#fcd34d;margin-bottom:10px;}
+    .gt{background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);padding:2px 7px;border-radius:6px;font-family:ui-monospace,monospace;font-size:10px;}
+    h1{font-size:24px;margin:0 0 8px;letter-spacing:-0.02em;color:#f8fafc;}
+    p{color:#94a3b8;font-size:14px;margin:0 0 16px;line-height:1.55;}
+    .pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;}
+    .pill{font-size:11px;font-family:ui-monospace,monospace;padding:3px 9px;border-radius:999px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#6ee7b7;}
+    label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#cbd5e1;margin:12px 0 5px;font-weight:600;}
+    input,textarea{width:100%;background:#090d1a;border:1px solid #26314f;color:#f8fafc;border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;outline:none;}
+    input:focus,textarea:focus{border-color:#8b5cf6;box-shadow:0 0 0 2px rgba(139,92,246,0.22);}
+    button{width:100%;margin-top:16px;background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff;border:0;border-radius:10px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;transition:opacity .12s ease;}
+    button:hover{opacity:0.93;}
     .hp{display:none;}
-    #msg{margin-top:12px;font-size:13px;color:#34d399;}
+    #msg{margin-top:14px;font-size:13px;color:#6ee7b7;font-family:ui-monospace,monospace;}
+    .foot{margin-top:18px;padding-top:12px;border-top:1px solid #1f2740;display:flex;justify-content:space-between;font-size:11px;color:#64748b;font-family:ui-monospace,monospace;}
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Book Your Free 15-Min AI Discovery Consult</h1>
-    <p>Tell us what slows your business or creative workflow down. Zero cloud lock-in — you keep what we build.</p>
+    <div class="eyebrow"><span class="gt">FRAYMUS GT · v8.2</span> EYEOVERTHINK® · VAUGHN SCOTT</div>
+    <h1>Book Your Free 15-Min Sovereign AI Consult</h1>
+    <p>Tell us what slows your business or creative workflow down. Zero cloud lock-in — you keep 100% of the code, media, and SQLite memory we build.</p>
+    <div class="pills">
+      <span class="pill">✓ 100% Client-Owned Code</span>
+      <span class="pill">✓ $0 Monthly SaaS Tax</span>
+      <span class="pill">✓ Ed25519 Verified</span>
+    </div>
     <form id="f">
       <input type="hidden" name="src" value="${cleanSrc}" />
       <div class="hp"><input name="website_hp" tabindex="-1" autocomplete="off" /></div>
@@ -220,10 +234,11 @@ export function buildPublicIntakeHtml({ src = "biz-f" } = {}) {
       <label>Email</label><input name="email" type="email" required placeholder="founder@example.com" />
       <label>Website (optional)</label><input name="website_url" placeholder="https://..." />
       <label>What would you love to automate or build?</label><textarea name="notes" rows="4" required placeholder="We waste 6 hours a week editing promos and answering repeat customer emails..."></textarea>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;"><input type="checkbox" name="consent" required style="width:auto;" /> I agree to be contacted about a free 15-minute consult.</label>
-      <button type="submit">Request Free 15-Min Consult</button>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;text-transform:none;letter-spacing:0;"><input type="checkbox" name="consent" required style="width:auto;" /> I agree to be contacted about a free 15-minute consult.</label>
+      <button type="submit">Request Free 15-Min Consult →</button>
       <div id="msg"></div>
     </form>
+    <div class="foot"><span>eyeoverthink.com · @eyeoverthink4709</span><span>Honeypot + Rate-Limited</span></div>
   </div>
   <script>
     document.getElementById('f').addEventListener('submit', async (e) => {
@@ -233,7 +248,7 @@ export function buildPublicIntakeHtml({ src = "biz-f" } = {}) {
       body.consent = fd.get('consent') === 'on';
       const r = await fetch('/api/leads', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
       const d = await r.json();
-      document.getElementById('msg').textContent = r.ok ? 'Received! Brief #' + d.lead.id + ' saved.' : (d.error || 'Error');
+      document.getElementById('msg').textContent = r.ok ? '✓ Received! Brief #' + d.lead.id + ' classified & saved.' : (d.error || 'Error');
       if (r.ok) e.target.reset();
     });
   </script>

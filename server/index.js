@@ -115,6 +115,7 @@ import {
   extractCreatorCaptionsCore,
   extractCreatorFrameCore,
   extractViralClipsCore,
+  extractWhisperViralShortsCore,
   filmPartsBuildInBlenderCore,
   finalizeTrailer1080pCore,
   FREE_NODE_REGISTRY,
@@ -605,7 +606,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "8.1.0",
+          version: "8.2.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -2151,6 +2152,15 @@ export function createAppServer({
             res,
             201,
             await publishCreatorPremiereCore(db, mediaDir, decodeURIComponent(cvPremMatch[1]), body || {})
+          );
+        }
+        const cvViralMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)\/viral-whisper-shorts$/);
+        if (method === "POST" && cvViralMatch) {
+          const body = await readJsonBody(req);
+          return sendJson(
+            res,
+            201,
+            await extractWhisperViralShortsCore(db, mediaDir, decodeURIComponent(cvViralMatch[1]), body || {})
           );
         }
         const cvDelMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)$/);
