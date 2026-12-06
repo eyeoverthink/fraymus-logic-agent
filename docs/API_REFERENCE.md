@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v6.5.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v6.6.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,7 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "6.5.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "6.6.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
 | `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` with full RFC 7233 **HTTP `206 Partial Content`** byte-range seeking (`Accept-Ranges: bytes`, `Content-Range`) |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
@@ -17,10 +17,16 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 ---
 
-## 2. Backup & LAN Sync (`v6.5.0`), Distribution & Hardware Ops (`v6.4.0`), Launch Empire (`v6.3.0`), Multi-Track NLE (`v6.2.0`) & Show Bible (`v5.7`–`v6.0`)
+## 2. Render Queue & Diagnostics (`v6.6.0`), Backup & LAN Sync (`v6.5.0`), Ops (`v6.4.0`), Launch Empire (`v6.3.0`) & NLE (`v6.2.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |
+| `GET /api/media/render-queue/context` | Returns `{ diagnostics, starters (4), job_types (5), paused, running_job_id, stats, jobs }` |
+| `POST /api/media/render-queue/diagnostics` | Runs fresh 8-point Local Stack Self-Diagnostics (Node/SQLite, FFmpeg, `edge-tts`, RTX GPU, ComfyUI, Ollama, Blender, Ed25519 sign/verify self-test) |
+| `POST /api/media/render-queue/enqueue` | Body: `{ title, job_type ("ctr-lab"\|"viral-clips"\|"nle-stitch"\|"studio-snapshot"\|"launch-empire"), priority (1..3), params?, webhook_url?, run_sync?, auto_start? }` → `201 { job, jobs }` |
+| `POST /api/media/render-queue/pause` | Body: `{ paused: boolean }` → Pauses or resumes the serial GPU-safe background worker |
+| `GET /api/media/render-queue/events` | Live SSE stream of worker lifecycle events (`job_enqueued`, `job_started`, `job_completed`, `job_failed`, `queue_paused`) |
+| `POST /api/media/render-queue/:id/retry` · `/cancel` · `DELETE /api/media/render-queue/:id` | Re-queue, cancel queued job, or delete job record |
 | `GET /api/media/backup-sync/context` | Returns `{ agency_fx_id, db_size_kb, counts, snapshots, lan: { lan_ip, studio_url, studio_qr_data_url, latest_premiere_url, premiere_qr_data_url } }` |
 | `POST /api/media/backup-sync/snapshot` | Body: `{ label?, include_digital_twins?, include_playbooks_edls? }` → `201 { snapshot }` (Ed25519-signed portable `.zip` with automatic API secret redaction) |
 | `POST /api/media/backup-sync/:id/verify` | Verifies ZIP SHA-256, Manifest Hash, Ed25519 Signature & State Hash offline → `200 { verification }` |

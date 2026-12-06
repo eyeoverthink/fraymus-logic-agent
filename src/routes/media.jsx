@@ -73,6 +73,7 @@ import NleTimelineStitcherPanel from "@/components/media/NleTimelineStitcherPane
 import LaunchEmpirePanel from "@/components/media/LaunchEmpirePanel";
 import DistributionCommandPanel from "@/components/media/DistributionCommandPanel";
 import BackupSyncPanel from "@/components/media/BackupSyncPanel";
+import RenderQueueDiagnosticsPanel from "@/components/media/RenderQueueDiagnosticsPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -84,7 +85,7 @@ const ASPECTS = [
 const MEDIA_SKILLS = skillsForDomain("media");
 
 const STUDIO_WORKSPACES = [
-  { id: "all", label: "All Studios (34)", tabs: null },
+  { id: "all", label: "All Studios (35)", tabs: null },
   {
     id: "avatars",
     label: "Avatars & Clones",
@@ -93,7 +94,7 @@ const STUDIO_WORKSPACES = [
   {
     id: "shorts",
     label: "Shorts & Channels",
-    tabs: ["distribution-command", "launch-empire", "viral-clips", "pixel-explainer", "channel-batch", "ctr-lab", "shorts", "distribution"],
+    tabs: ["render-queue", "distribution-command", "launch-empire", "viral-clips", "pixel-explainer", "channel-batch", "ctr-lab", "shorts", "distribution"],
   },
   {
     id: "cinema",
@@ -108,7 +109,7 @@ const STUDIO_WORKSPACES = [
   {
     id: "nle-3d",
     label: "NLE, 3D & Broadcast",
-    tabs: ["backup-sync", "distribution-command", "launch-empire", "nle-stitcher", "virtual-switcher", "blender", "parts3d", "hyperframes", "hypit", "dag"],
+    tabs: ["render-queue", "backup-sync", "distribution-command", "launch-empire", "nle-stitcher", "virtual-switcher", "blender", "parts3d", "hyperframes", "hypit", "dag"],
   },
 ];
 
@@ -416,7 +417,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v6.5
+              FORGE Pro Studio · v6.6
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -481,7 +482,7 @@ export default function MediaForgePage() {
             <Input
               value={tabQuery}
               onChange={(e) => setTabQuery(e.target.value)}
-              placeholder="Filter 34 studios (e.g. Backup, Ops, NLE)..."
+              placeholder="Filter 35 studios (e.g. Queue, Backup, NLE)..."
               className="h-7 text-xs"
             />
           </div>
@@ -489,6 +490,7 @@ export default function MediaForgePage() {
 
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           {[
+            { value: "render-queue", label: "Render Queue & Diagnostics (v6.6)", icon: <Cpu className="w-3.5 h-3.5 text-emerald-500" />, bold: true },
             { value: "backup-sync", label: "Backup, Restore & LAN Sync (v6.5)", icon: <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />, bold: true },
             { value: "distribution-command", label: "Distribution & Hardware Ops (v6.4)", icon: <Share2 className="w-3.5 h-3.5 text-cyan-500" />, bold: true },
             { value: "launch-empire", label: "Launch Empire Autopilot (v6.3)", icon: <Rocket className="w-3.5 h-3.5 text-violet-500" />, bold: true },
@@ -631,6 +633,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SOVEREIGN PORTABLE SNAPSHOTS, RESTORE & LAN SYNC (v6.5.0) */}
         <TabsContent value="backup-sync" className="space-y-5">
           <BackupSyncPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: SOVEREIGN RENDER QUEUE & SELF-DIAGNOSTICS (v6.6.0) */}
+        <TabsContent value="render-queue" className="space-y-5">
+          <RenderQueueDiagnosticsPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

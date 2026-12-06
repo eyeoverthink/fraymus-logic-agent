@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "6.5.0");
+    assert.equal(health.data.version, "6.6.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "6.5.0");
+    assert.equal(exp.data.version, "6.6.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1764,6 +1764,66 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const snapDel = await apiJson(srv.baseUrl, `/api/media/backup-sync/${snap.id}`, { method: "DELETE" });
     assert.equal(snapDel.data.deleted, true);
+
+    // v6.6.0: Sovereign Render Queue, Background Scheduler & 8-Point Self-Diagnostics
+    const rqCtx = await apiJson(srv.baseUrl, "/api/media/render-queue/context");
+    assert.equal(rqCtx.status, 200);
+    assert.equal(rqCtx.data.diagnostics.total_checks, 8);
+    assert.equal(rqCtx.data.diagnostics.core_ready, true);
+    assert.equal(rqCtx.data.starters.length, 4);
+    assert.equal(rqCtx.data.job_types.length, 5);
+
+    const rqDiag = await apiJson(srv.baseUrl, "/api/media/render-queue/diagnostics", { method: "POST" });
+    assert.equal(rqDiag.status, 200);
+    const edCheck = rqDiag.data.diagnostics.checks.find((c) => c.id === "ed25519_crypto");
+    assert.equal(edCheck.status, "pass");
+
+    // Pause -> enqueue -> cancel queued job -> resume
+    const rqPause = await apiJson(srv.baseUrl, "/api/media/render-queue/pause", {
+      method: "POST",
+      body: { paused: true },
+    });
+    assert.equal(rqPause.data.paused, true);
+
+    const rqPausedJob = await apiJson(srv.baseUrl, "/api/media/render-queue/enqueue", {
+      method: "POST",
+      body: { title: "E2E Paused Job", job_type: "studio-snapshot", priority: 3, auto_start: false },
+    });
+    assert.equal(rqPausedJob.status, 201);
+    assert.equal(rqPausedJob.data.job.status, "queued");
+
+    const rqCancel = await apiJson(srv.baseUrl, `/api/media/render-queue/${rqPausedJob.data.job.id}/cancel`, {
+      method: "POST",
+    });
+    assert.equal(rqCancel.status, 200);
+    assert.equal(rqCancel.data.job.status, "cancelled");
+
+    const rqResume = await apiJson(srv.baseUrl, "/api/media/render-queue/pause", {
+      method: "POST",
+      body: { paused: false },
+    });
+    assert.equal(rqResume.data.paused, false);
+
+    // Execute a real queued job synchronously through the serial worker
+    const rqExec = await apiJson(srv.baseUrl, "/api/media/render-queue/enqueue", {
+      method: "POST",
+      body: {
+        title: "E2E Queued CTR Pack",
+        job_type: "ctr-lab",
+        priority: 1,
+        params: { topic: "E2E Sovereign Queue", offline_only: true },
+        run_sync: true,
+      },
+    });
+    assert.equal(rqExec.status, 201);
+    assert.equal(rqExec.data.job.status, "completed");
+    assert.ok(rqExec.data.job.result.zip_url.endsWith(".zip"));
+    assert.ok(rqExec.data.job.result.fx_id);
+
+    const rqDel1 = await apiJson(srv.baseUrl, `/api/media/render-queue/${rqPausedJob.data.job.id}`, { method: "DELETE" });
+    const rqDel2 = await apiJson(srv.baseUrl, `/api/media/render-queue/${rqExec.data.job.id}`, { method: "DELETE" });
+    assert.equal(rqDel1.data.deleted, true);
+    assert.equal(rqDel2.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

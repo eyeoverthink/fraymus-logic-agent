@@ -69,6 +69,7 @@ import {
   deleteBroadcastRecording,
   deleteChannelBatch,
   deleteCinemaSequence,
+  cancelRenderJobCore,
   collectHardwareTelemetry,
   compileAdBlueprintCore,
   compileCartoonShowBibleCore,
@@ -92,6 +93,7 @@ import {
   deletePixelExplainerRun,
   deletePremierePortal,
   deleteReactionRender,
+  deleteRenderJobCore,
   deleteRealismPersona,
   deleteViralClipPack,
   deleteVoiceConsistencyRun,
@@ -100,6 +102,7 @@ import {
   dispatchDistributionCampaignCore,
   draftStudioProjectCore,
   dubVideoMultiLanguageCore,
+  enqueueRenderJobCore,
   exportShapedAlphaVideo,
   exportSocialMultiPackCore,
   extractViralClipsCore,
@@ -139,6 +142,7 @@ import {
   getPremierePortalBySlug,
   getReactionStudioContext,
   getRealismLabContext,
+  getRenderQueueContext,
   getShowrunnerContext,
   getTrailerArchitectContext,
   getViralClipsContext,
@@ -183,6 +187,7 @@ import {
   replaceTwinStudioBackdrop,
   resetPhoneCamPose,
   restoreStudioSnapshotCore,
+  retryRenderJobCore,
   runAutonomousFilmAgentCore,
   runBlindJudgeAuditCore,
   runChannelBatchCore,
@@ -190,11 +195,13 @@ import {
   runFraymusBandSession,
   runLaunchEmpireAutopilotCore,
   runReaEvidenceTeardown,
+  runSelfDiagnosticsCore,
   runStoryShortsPlanner,
   runVisualDag,
   saveCreatorDna,
   saveDigitalTwin,
   savePhoneCamTake,
+  setRenderQueuePausedCore,
   SHAPED_MASK_PRESETS,
   SHEET_STYLE_PRESETS,
   stampProvenanceGlyph,
@@ -205,6 +212,7 @@ import {
   subscribeLaunchEmpireEvents,
   subscribePhoneCamEvents,
   subscribeProjectProgress,
+  subscribeRenderQueueEvents,
   synthesizeAvatarSpeech,
   synthesizeStyleDnaCore,
   TWIN_STYLE_PRESETS,
@@ -533,7 +541,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.5.0",
+          version: "6.6.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1915,6 +1923,50 @@ export function createAppServer({
         const snapDelMatch = pathname.match(/^\/api\/media\/backup-sync\/([^/]+)$/);
         if (method === "DELETE" && snapDelMatch) {
           return sendJson(res, 200, deleteStudioSnapshotCore(db, mediaDir, decodeURIComponent(snapDelMatch[1])));
+        }
+
+        // FRAYMUS v6.6.0 — Sovereign Render Queue, Background Scheduler & 8-Point Self-Diagnostics
+        if (method === "GET" && pathname === "/api/media/render-queue/context") {
+          return sendJson(res, 200, await getRenderQueueContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/render-queue/diagnostics") {
+          return sendJson(res, 200, { diagnostics: await runSelfDiagnosticsCore(db, mediaDir) });
+        }
+        if (method === "POST" && pathname === "/api/media/render-queue/enqueue") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, await enqueueRenderJobCore(db, mediaDir, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/render-queue/pause") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, setRenderQueuePausedCore(db, mediaDir, Boolean(body?.paused)));
+        }
+        if (method === "GET" && pathname === "/api/media/render-queue/events") {
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            Connection: "keep-alive",
+          });
+          res.write(`data: ${JSON.stringify({ event: "connected" })}\n\n`);
+          const unsub = subscribeRenderQueueEvents((evt) => {
+            try { res.write(`data: ${JSON.stringify(evt)}\n\n`); } catch { /* ignore */ }
+          });
+          const ka = setInterval(() => {
+            try { res.write(": ping\n\n"); } catch { /* ignore */ }
+          }, 15_000);
+          req.on("close", () => { clearInterval(ka); unsub(); });
+          return;
+        }
+        const rqRetryMatch = pathname.match(/^\/api\/media\/render-queue\/([^/]+)\/retry$/);
+        if (method === "POST" && rqRetryMatch) {
+          return sendJson(res, 200, retryRenderJobCore(db, mediaDir, decodeURIComponent(rqRetryMatch[1])));
+        }
+        const rqCancelMatch = pathname.match(/^\/api\/media\/render-queue\/([^/]+)\/cancel$/);
+        if (method === "POST" && rqCancelMatch) {
+          return sendJson(res, 200, cancelRenderJobCore(db, decodeURIComponent(rqCancelMatch[1])));
+        }
+        const rqDelMatch = pathname.match(/^\/api\/media\/render-queue\/([^/]+)$/);
+        if (method === "DELETE" && rqDelMatch) {
+          return sendJson(res, 200, deleteRenderJobCore(db, decodeURIComponent(rqDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

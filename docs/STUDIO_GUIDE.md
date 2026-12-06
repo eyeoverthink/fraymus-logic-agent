@@ -1,12 +1,12 @@
-# FRAYMUS Studio Operator's Guide (`v6.5.0`)
+# FRAYMUS Studio Operator's Guide (`v6.6.0`)
 
-This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v6.5.0`)** — covering all **34 sovereign Media & Design Studio workflows** organized inside the **Grouped 5-Workspace Studio Dock + Instant Tab Search**, from **Backup, Restore & LAN Sync (`v6.5`)**, **Distribution & Hardware Ops (`v6.4`)**, the **1-Click Full Launch Empire Autopilot (`v6.3`)**, **Multi-Track NLE Timeline Stitcher (`v6.2`)**, and **Live RTX 5070 Visual Engine (`v6.1`)** to 5-Skill Modular Cartoon Show Bibles, Music-First Game Trailers, Ad Multiplier SKU Factories, AI Music Videos, Clone Timeline Direction, UGC Realism, Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
+This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v6.6.0`)** — covering all **35 sovereign Media & Design Studio workflows** organized inside the **Grouped 5-Workspace Studio Dock + Instant Tab Search**, from **Render Queue & Diagnostics (`v6.6`)**, **Backup, Restore & LAN Sync (`v6.5`)**, **Distribution & Hardware Ops (`v6.4`)**, the **1-Click Full Launch Empire Autopilot (`v6.3`)**, **Multi-Track NLE Timeline Stitcher (`v6.2`)**, and **Live RTX 5070 Visual Engine (`v6.1`)** to 5-Skill Modular Cartoon Show Bibles, Music-First Game Trailers, Ad Multiplier SKU Factories, AI Music Videos, Clone Timeline Direction, UGC Realism, Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
 
 ---
 
 ## Table of Contents
 1. [Global Navigation & Sovereign Pages](#1-global-navigation--sovereign-pages)
-2. [Backup/LAN Sync (`v6.5`), Distribution & Hardware Ops (`v6.4`), Launch Empire (`v6.3`) & NLE (`v6.2`)](#2-backuplan-sync-v65-distribution--hardware-ops-v64-launch-empire-v63--nle-v62)
+2. [Render Queue & Diagnostics (`v6.6`), Backup/LAN Sync (`v6.5`), Ops (`v6.4`), Launch Empire (`v6.3`) & NLE (`v6.2`)](#2-render-queue--diagnostics-v66-backuplan-sync-v65-ops-v64-launch-empire-v63--nle-v62)
 3. [5-Skill Show Bible (`v6.0`), Trailer Architect (`v5.9`), Ad Multiplier (`v5.8`) & AI Music Video (`v5.7`)](#3-5-skill-show-bible-v60-trailer-architect-v59-ad-multiplier-v58--ai-music-video-v57)
 3. [Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)](#3-clone-timeline-director-v56--ugc-realism-lab--voice-lock-v55)
 3. [CTR Thumbnail A/B Lab (`v5.4`), Split-Screen Reaction Studio (`v5.3`) & Channel Batch Autopilot (`v5.2`)](#3-ctr-thumbnail-ab-lab-v54-split-screen-reaction-studio-v53--channel-batch-autopilot-v52)
@@ -29,7 +29,7 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 | :--- | :--- |
 | `/` | **Logic Chain**: 4-stage multi-model reasoning (`Architect → Algorithm → Critic → Integrator`), Privacy Membrane, JEV consensus & Ed25519 receipts |
 | `/approve` | **Approve Queue**: 1-tap human-in-the-loop governance gate for Logic Chain votes, media renders, and Approve-to-Publish Premiere portals |
-| `/media` | **Media & Design Studio**: All 34 sovereign local video, Backup/LAN Sync, Distribution & Hardware Ops, Launch Empire Autopilot, NLE stitching, 3D, audio, avatar, music video, ad multiplier, trailer, show bible, dubbing, broadcast, and viral clipping tabs — organized by the **Grouped 5-Workspace Studio Dock** + **Instant Tab Search** |
+| `/media` | **Media & Design Studio**: All 35 sovereign local video, Render Queue & Self-Diagnostics, Backup/LAN Sync, Distribution & Hardware Ops, Launch Empire Autopilot, NLE stitching, 3D, audio, avatar, music video, ad multiplier, trailer, show bible, dubbing, broadcast, and viral clipping tabs — organized by the **Grouped 5-Workspace Studio Dock** + **Instant Tab Search** |
 | `/code` | **Code Forge**: Generate multi-file application packs directly from Logic Chain runs |
 | `/engagements` | **Engagements**: Customer-owned handoff runbooks and auto-logged Premiere deliveries |
 | `/skills` | **Skills**: Zero-LLM Leave-One-Out Skill Crystallizer and capability library |
@@ -43,7 +43,9 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 
 ---
 
-## 2. Backup/LAN Sync (`v6.5`), Distribution & Hardware Ops (`v6.4`), Launch Empire (`v6.3`) & NLE (`v6.2`)
+## 2. Render Queue & Diagnostics (`v6.6`), Backup/LAN Sync (`v6.5`), Ops (`v6.4`), Launch Empire (`v6.3`) & NLE (`v6.2`)
+
+- **Render Queue & Diagnostics (`v6.6`)** (`/media` → `Render Queue & Diagnostics (v6.6)`): Run the 8-point Local Stack Self-Diagnostics audit (Node/SQLite, FFmpeg, `edge-tts`, NVIDIA RTX GPU, ComfyUI, Ollama, Blender 5.3, Ed25519 self-test), launch any of the 4 Guided 1-Click Starter Blueprints, or queue overnight priority jobs (`P1/P2/P3`) with Pause/Resume, Cancel, Retry, Live SSE worker telemetry, and optional HMAC-SHA256 completion webhooks.
 
 - **Backup, Restore & LAN Sync (`v6.5`)** (`/media` → `Backup, Restore & LAN Sync (v6.5)`): Create Ed25519-signed Portable Studio Snapshot `.zip` backups (SQLite workspace + Digital Twin cast + Playbooks/EDLs with automatic API secret redaction), verify SHA-256 + Ed25519 integrity offline, run Safe Restore (Merge), and scan live Wi-Fi QR codes to open Media Studio or your latest Premiere Screening Room on any phone/tablet. See [`docs/OPERATIONS_GUIDE.md`](OPERATIONS_GUIDE.md) for full runbooks.
 

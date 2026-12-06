@@ -1,6 +1,6 @@
-# FRAYMUS Sovereign Production Operations Guide (`v6.1.0` → `v6.5.0`)
+# FRAYMUS Sovereign Production Operations Guide (`v6.1.0` → `v6.6.0`)
 
-This guide covers the **Sovereign Production Operations Suite** powering **FRAYMUS Logic Agent (`v6.5.0`)** — taking you from local **RTX 5070** rendering and multi-track NLE stitching all the way to 1-click full launch campaigns, HMAC/Ed25519-signed multi-platform webhook distribution, live hardware telemetry, protected vault management, and portable cold-backup / LAN mobile sync.
+This guide covers the **Sovereign Production Operations Suite** powering **FRAYMUS Logic Agent (`v6.6.0`)** — taking you from local **RTX 5070** rendering and multi-track NLE stitching all the way to 1-click full launch campaigns, HMAC/Ed25519-signed multi-platform webhook distribution, live hardware telemetry, protected vault management, portable cold-backup / LAN mobile sync, and overnight GPU-safe background render scheduling with 8-point stack self-diagnostics.
 
 ---
 
@@ -84,3 +84,19 @@ HOST=0.0.0.0 PORT=3002 npm start
 ```
 
 ![Portable Snapshots, Cold-Backup and LAN QR Sync](screenshots/78-backup-restore-lan-sync-v65.png)
+
+---
+
+## 6. Sovereign Render Queue, Overnight Scheduler & 8-Point Self-Diagnostics (`v6.6.0`)
+
+Located at **`/media` → `Render Queue & Diagnostics (v6.6)`**:
+
+- **8-Point Local Stack Self-Diagnostics**:
+  - Verifies **Node.js & SQLite WAL**, **FFmpeg & FFprobe**, **Python `edge-tts` (`python -m edge_tts`)**, **NVIDIA RTX GPU (`nvidia-smi`)**, **Local RTX ComfyUI (`SDXL` / `Wan2.2` / `ACE-Step`)**, **Local Ollama LLM**, **Blender 5.3 Headless 3D**, and a live **Ed25519 Sign+Verify Cryptographic Round-Trip** (`fx_id`).
+  - Displays an instant Readiness Score (`e.g. 88% Ready · 7/8 Live`) with actionable remediation hints for any optional offline engine.
+- **4 Guided 1-Click Starter Blueprints**: Drop ready-to-run starter productions (`High-CTR Thumbnail Pack`, `9:16 Viral Shorts Drop`, `Ed25519 Cold Backup Snapshot`, `Full 6-Stage Launch Empire`) directly into the background queue in a single click.
+- **GPU-Safe Serial Priority Background Worker**:
+  - Executes queued pipelines strictly one-at-a-time by `(Priority P1..P3, FIFO)` so local GPU VRAM never thrashes or OOMs overnight.
+  - Supports **Pause / Resume Worker**, **Cancel**, **Retry**, **Live SSE Telemetry** (`/api/media/render-queue/events`), SQLite job history, and optional **HMAC-SHA256 Signed Completion Webhooks**.
+
+![Sovereign Render Queue and 8-Point Self-Diagnostics](screenshots/79-render-queue-diagnostics-v66.png)

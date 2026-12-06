@@ -402,6 +402,19 @@ export const api = {
   deleteStudioSnapshot: (id) =>
     request(`/api/media/backup-sync/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v6.6.0 — Sovereign Render Queue, Background Scheduler & 8-Point Self-Diagnostics
+  getRenderQueueContext: () => request("/api/media/render-queue/context"),
+  runSelfDiagnostics: () => request("/api/media/render-queue/diagnostics", { method: "POST" }),
+  enqueueRenderJob: (payload) => request("/api/media/render-queue/enqueue", { method: "POST", body: payload }),
+  setRenderQueuePaused: (paused) =>
+    request("/api/media/render-queue/pause", { method: "POST", body: { paused: Boolean(paused) } }),
+  retryRenderJob: (id) =>
+    request(`/api/media/render-queue/${encodeURIComponent(id)}/retry`, { method: "POST" }),
+  cancelRenderJob: (id) =>
+    request(`/api/media/render-queue/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+  deleteRenderJob: (id) =>
+    request(`/api/media/render-queue/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

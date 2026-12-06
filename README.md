@@ -1,13 +1,13 @@
-# FRAYMUS Logic Agent (`v6.5.0`)
+# FRAYMUS Logic Agent (`v6.6.0`)
 
-[![Release: v6.5.0](https://img.shields.io/badge/release-v6.5.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v6.6.0](https://img.shields.io/badge/release-v6.6.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 78 Live Verified](https://img.shields.io/badge/live%20proofs-78%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 79 Live Verified](https://img.shields.io/badge/live%20proofs-79%20screenshots-f59e0b.svg)](docs/README.md)
 
-**A 100% sovereign local AI filmmaking, portable Ed25519 studio snapshots & LAN QR sync, multi-platform signed distribution & RTX hardware telemetry, 1-click full launch empire autopilot, multi-track NLE stitching, neural digital-twin avatar, AI music video, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, multi-language dubbing, and cryptographic multi-agent engineering workstation.**  
+**A 100% sovereign local AI filmmaking, overnight GPU-safe render queue & 8-point stack self-diagnostics, portable Ed25519 studio snapshots & LAN QR sync, multi-platform signed distribution & RTX hardware telemetry, 1-click full launch empire autopilot, multi-track NLE stitching, neural digital-twin avatar, AI music video, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, multi-language dubbing, and cryptographic multi-agent engineering workstation.**  
 Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
 
 ---
@@ -16,20 +16,21 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 | Guide | What You'll Find Inside |
 | :--- | :--- |
-| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (78 live-verified screenshots) |
-| **[`docs/OPERATIONS_GUIDE.md`](docs/OPERATIONS_GUIDE.md)** | **NEW (`v6.1`–`v6.5`)** Production Operations manual: Live RTX Engine, HTTP `206` Streaming, Multi-Track NLE, Launch Empire Autopilot, Signed Webhooks, RTX Telemetry & Ed25519 Cold-Backup / LAN QR Sync |
-| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 34 Media & Design Studio tabs (Grouped 5-Workspace Dock + Search), Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
-| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v6.5.0` |
+| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (79 live-verified screenshots) |
+| **[`docs/OPERATIONS_GUIDE.md`](docs/OPERATIONS_GUIDE.md)** | Production Operations manual (`v6.1`–`v6.6`): Render Queue & 8-Point Self-Diagnostics, Live RTX Engine, HTTP `206` Streaming, Multi-Track NLE, Launch Empire Autopilot, Signed Webhooks, RTX Telemetry & Ed25519 Cold-Backup / LAN QR Sync |
+| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 35 Media & Design Studio tabs (Grouped 5-Workspace Dock + Search), Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
+| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v6.6.0` |
 | **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Deep technical architecture: SQLite WAL schema, HTTP `206` byte-range streaming, deadlock-free FFmpeg filtergraphs, RTX ComfyUI graphs, Ollama & Ed25519 / GlyphSmith cryptography |
 | **[`server/README.md`](server/README.md)** | Backend runtime & module map (`server/` + all `server/media/` engines) |
 | **[`src/README.md`](src/README.md)** | Frontend React 19 + TanStack Router route & component map |
 
 ---
 
-## What Makes FRAYMUS `v6.5.0` Different
+## What Makes FRAYMUS `v6.6.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Sovereign Render Queue, Overnight Scheduler & 8-Point Self-Diagnostics (`v6.6.0`)** | Audits **8 local subsystems** live (`Node.js & SQLite WAL`, `FFmpeg & FFprobe`, `python -m edge_tts`, `NVIDIA RTX GPU`, `Local ComfyUI`, `Ollama`, `Blender 5.3`, and a real **Ed25519 Sign+Verify Self-Test**) with **4 Guided 1-Click Starter Blueprints**, plus a GPU-safe **Serial Background Render Queue** (`P1/P2/P3` priority, Pause/Resume, Cancel, Retry, Live SSE worker telemetry, SQLite history & optional HMAC-SHA256 completion webhooks)! |
 | **Portable Ed25519 Studio Snapshots, Cold-Backup / Restore & LAN QR Sync (`v6.5.0`)** | Exports your entire SQLite workspace, sanitized studio settings (**API secrets automatically redacted**), **Digital Twin cast portraits**, and Playbooks/EDLs into a single **Ed25519 + SHA-256 signed `.zip`**, verifies integrity offline before **Safe Restore (Merge/Replace)**, and renders live **Multi-Machine LAN Wi-Fi QR Codes** for instant mobile/tablet access to Media Studio and your latest `/premiere/:slug` Screening Room! |
 | **Sovereign Distribution Command, Signed Webhooks & Live RTX/Vault Telemetry (`v6.4.0`)** | Compiles platform-native drops across **5 channels** (`YouTube 16:9`, `Shorts / TikTok / Reels CSV`, `X / Twitter Thread`, `LinkedIn Executive Post`, `Client HTML Email`) directly from any Launch Empire run, signs payloads with **HMAC-SHA256 + Ed25519** for live n8n/Discord/Slack webhooks or dry-run bundle export (`.zip`), tracks all published `/premiere/:slug` **Client Sign-Off statuses**, streams real-time **NVIDIA RTX GPU (`nvidia-smi` VRAM/Temp/Util) + CPU/RAM + ComfyUI/Ollama/Blender Telemetry**, and provides a searchable **Media Vault Explorer** with protected-asset locking & **1-Click Safe Temp-File Pruner**! |
 | **1-Click Full Launch Empire Autopilot (`v6.3.0`)** | Give **one campaign brief** and click **Launch Full Sovereign Empire**: runs a live **6-Stage SSE Autopilot** — **Stage 1** Auto-Stitches your top RTX multi-studio renders (`1080p` `-14 LUFS`, `v6.2` NLE) → **Stage 2** Extracts 2× **`9:16` Viral Shorts + `CHAPTERS.txt`** (`v5.0`) → **Stage 3** Auto-Dubs into **`ES / FR / JA` (+4 more)** via local Ollama + native `edge-tts` + WebVTT (`v4.9`) → **Stage 4** Composites **3× `1280×720` High-CTR Thumbnails + 5 Scored Viral Titles** (`v5.4`) → **Stage 5** Publishes & audits a **`10/10` SHA-256 + Ed25519 Verified `/premiere/:slug` Multilingual Screening Room** (`v4.8`) → **Stage 6** Bundles all **21 deliverables + `LAUNCH_PLAYBOOK.md`** into one **Launch Empire `.zip` (`24.52 MB`)** in **`33.7s` live**! |
@@ -96,7 +97,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Portable Ed25519 Studio Snapshots, Cold-Backup / Restore & LAN QR Sync (`v6.5.0`)
+### 1. Sovereign Render Queue, Overnight Scheduler & 8-Point Local Stack Self-Diagnostics (`v6.6.0`)
+
+#### Live `88% Ready (7/8 Live)` Audit (`Node/SQLite`, `FFmpeg 9`, `edge-tts 7.4`, `RTX 5070`, `ComfyUI`, `Blender 5.3`, `Ed25519 Self-Test`) · `4` Guided 1-Click Starters · Serial Priority Background Queue (`Done: 2` in `3.2s` / `7.8s` + `.zip` & HMAC Webhooks)
+![Sovereign Render Queue and 8-Point Self-Diagnostics v6.6.0](docs/screenshots/79-render-queue-diagnostics-v66.png)
+
+---
+
+### 2. Portable Ed25519 Studio Snapshots, Cold-Backup / Restore & LAN QR Sync (`v6.5.0`)
 
 #### `3.29 MB` Signed Cold Backup (`15` Files · `6` Digital Twin Portraits · `6` Playbooks/EDLs · `2` Secrets Auto-Redacted) · Offline Ed25519 + SHA-256 `ALL CHECKS PASSED ✓` · Live Multi-Machine Wi-Fi QR Codes (`Studio` + `Premiere`)
 ![Portable Studio Snapshots Cold-Backup and LAN QR Sync v6.5.0](docs/screenshots/78-backup-restore-lan-sync-v65.png)
@@ -373,7 +381,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`6.5.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`6.6.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST/DELETE /api/media/render-queue/*` | **v6.6** 8-Point Local Stack Self-Diagnostics (incl. Ed25519 self-test), 4 Guided Starters & Serial Priority Background Render Queue with Live SSE + Completion Webhooks |
 | `GET/POST/DELETE /api/media/backup-sync/*` | **v6.5** Portable Ed25519-Signed Studio Snapshots (`.zip` with secret redaction), Offline Verification, Safe Restore & Live LAN Wi-Fi QR Codes |
 | `GET/POST/DELETE /api/media/distribution-command/*` | **v6.4** 5-Platform Signed Distribution Publisher (`HMAC-SHA256 + Ed25519`, `.zip`), Live RTX GPU/System Telemetry & Protected Media Vault Explorer/Pruner |
 | `GET/POST/DELETE /api/media/launch-empire/*` | **v6.3** 1-Click Full Launch Empire Autopilot (6-stage SSE pipeline: NLE Master → Viral `9:16` Shorts → Global Dubs → CTR Lab → Verified `/premiere/:slug` → Unified Empire `.zip`) |
@@ -417,8 +426,9 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v6.5.0`)
+## Release History (`v1.0.0` → `v6.6.0`)
 
+- **`v6.6.0`**: Sovereign Render Queue, Overnight Background Job Scheduler & 8-Point Local Stack Self-Diagnostics (Live readiness check across Node/SQLite, FFmpeg, `edge-tts`, RTX 5070, ComfyUI, Ollama, Blender 5.3 & Ed25519 self-test + 4 Guided 1-Click Starter Blueprints + GPU-safe serial priority worker with Pause/Resume/Cancel/Retry, Live SSE & HMAC-SHA256 completion webhooks)
 - **`v6.5.0`**: Sovereign Portable Studio Snapshots, Cold-Backup / Restore & Multi-Machine LAN Access (Ed25519-signed `.zip` export of SQLite + Digital Twin cast + Playbooks/EDLs with automatic API secret redaction, offline SHA-256/Ed25519 verifier, safe merge/replace restore, live Wi-Fi QR codes for Media Studio & Premiere Screening Rooms, and dedicated `docs/OPERATIONS_GUIDE.md`)
 - **`v6.4.0`**: Sovereign Distribution Command, Signed Webhook Publisher & Live RTX Hardware/Vault Telemetry (5-Platform Drop Compiler + HMAC-SHA256/Ed25519 Signed Webhook & `.zip`, Live `nvidia-smi` RTX GPU/VRAM/Temp + CPU/RAM + ComfyUI/Ollama/Blender Telemetry, Live Premiere Client Sign-Off Rollup, and Protected Media Vault Explorer + Safe Temp Pruner)
 - **`v6.3.0`**: 1-Click Full Launch Empire Autopilot (6-Stage Live SSE Orchestration: Auto-Stitched `1080p` Master Cut → 2× `9:16` Viral Shorts + `CHAPTERS.txt` → Multi-Language Auto-Dubbing + WebVTT → 3× `1280×720` High-CTR Thumbnails + 5 Scored Titles → `10/10` SHA-256 + Ed25519 Verified `/premiere/:slug` Portal → Unified `21`-File Launch Empire `.zip` + `LAUNCH_PLAYBOOK.md` in `33.7s` live)
@@ -454,7 +464,7 @@ HOST=0.0.0.0 PORT=3002 npm start
 ## Tests, Lint & Build
 
 ```bash
-npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v6.5.0, 100% offline deterministic)
+npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v6.6.0, 100% offline deterministic)
 npm run lint     # ESLint (0 errors / 0 warnings)
 npm run build    # Production Vite bundle -> dist/
 ```

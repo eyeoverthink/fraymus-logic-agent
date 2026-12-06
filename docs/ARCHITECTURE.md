@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v6.5.0`) — Technical Architecture
+# FRAYMUS Logic Agent (`v6.6.0`) — Technical Architecture
 
-This document details the engineering patterns, storage schema, HTTP `206` byte-range streaming, FFmpeg filtergraph invariants, local GPU/LLM orchestration, signed webhook distribution, portable Ed25519 snapshots, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v6.5.0`)**.
+This document details the engineering patterns, storage schema, HTTP `206` byte-range streaming, FFmpeg filtergraph invariants, local GPU/LLM orchestration, signed webhook distribution, portable Ed25519 snapshots, serial background render scheduling, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v6.6.0`)**.
 
 ---
 
@@ -57,12 +57,13 @@ Media pipelines in `server/media/` enforce strict FFmpeg invariants verified acr
    - **1-Click Full Launch Empire Autopilot (`v6.3.0`)**: Composes `renderNleTimelineCore` → `extractViralClipsCore` → `dubVideoMultiLanguageCore` → `generateCtrAbPackCore` → `publishPremierePortalCore` + `verifyPremierePortalCore` over a live `EventEmitter` SSE stream (`/api/media/launch-empire/:id/events`) into a single unified pure-Node PKZIP Empire Kit + `LAUNCH_PLAYBOOK.md` + GlyphSmith Ed25519 provenance seal.
    - **Sovereign Distribution Command & Live Hardware/Vault Ops (`v6.4.0`)**: Signs outbound multi-platform JSON envelopes with `HMAC-SHA256` (`X-Fraymus-Signature-256`) + Ed25519 Agency ID behind an SSRF metadata-host guard, probes local NVIDIA GPU telemetry via `nvidia-smi` CSV queries, and enforces a protected-filename reference graph across all Premiere Portals and Launch Empire campaigns before allowing vault deletion or temp-artifact pruning.
    - **Portable Ed25519 Studio Snapshots & LAN QR Sync (`v6.5.0`)**: Exports SQLite workspace + secret-redacted `kv_settings` + Digital Twin portraits + Playbooks/EDLs into a pure-Node PKZIP archive signed with the Agency Ed25519 keypair, verifies ZIP SHA-256 + manifest hash + Ed25519 signature + state hash offline prior to restore, and generates offline PNG Data-URL QR codes bound to the host's local Wi-Fi IPv4 interface.
+   - **Sovereign Render Queue & 8-Point Self-Diagnostics (`v6.6.0`)**: Runs a per-vault serial FIFO/priority (`P1`..`P3`) worker so concurrent RTX GPU jobs never contend for VRAM, emits real-time SSE lifecycle updates (`/api/media/render-queue/events`), optionally signs job-completion webhooks with `HMAC-SHA256`, and runs an 8-point local stack readiness probe including a live Ed25519 sign/verify cryptographic self-test.
 
 ---
 
 ## 4. Local GPU, 3D & Open-Weights Orchestration
 
-| Local Engine | Endpoint / Binary | Role in FRAYMUS `v6.5.0` |
+| Local Engine | Endpoint / Binary | Role in FRAYMUS `v6.6.0` |
 | :--- | :--- | :--- |
 | **ComfyUI (RTX GPU)** | `http://127.0.0.1:8188` | `SDXL 1.0`, `Animagine XL 4.0`, `Wan 2.2 TI2V 5B` (6s Talking & Idle/Blink neural twin loops + cinema clips), `ACE-Step 1.5 Turbo` (stereo music) |
 | **Ollama** | `http://127.0.0.1:11434` | Multi-model Logic Chain Fleet auto-wiring, 7-language script translation (`llama3.1:8b` / `hermes3:8b` / `qwen3:8b`), and Viral Clip retention hook scoring |
