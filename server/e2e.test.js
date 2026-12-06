@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "6.4.0");
+    assert.equal(health.data.version, "6.5.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "6.4.0");
+    assert.equal(exp.data.version, "6.5.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1719,6 +1719,51 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
       method: "DELETE",
     });
     assert.equal(distDel.data.deleted, true);
+
+    // v6.5.0: Sovereign Portable Studio Snapshots, Cold-Backup / Restore & Multi-Machine LAN Access
+    const bkCtx = await apiJson(srv.baseUrl, "/api/media/backup-sync/context");
+    assert.equal(bkCtx.status, 200);
+    assert.ok(bkCtx.data.agency_fx_id);
+    assert.ok(bkCtx.data.lan.studio_url.includes("/media"));
+    assert.ok(bkCtx.data.lan.studio_qr_data_url.startsWith("data:image/png;base64,"));
+
+    const snapCreate = await apiJson(srv.baseUrl, "/api/media/backup-sync/snapshot", {
+      method: "POST",
+      body: {
+        label: "E2E Cold Backup Snapshot",
+        include_digital_twins: true,
+        include_playbooks_edls: true,
+      },
+    });
+    assert.equal(snapCreate.status, 201);
+    const snap = snapCreate.data.snapshot;
+    assert.ok(snap.zip_url.endsWith("_fraymus_backup.zip"));
+    assert.ok(snap.zip_sha256.length === 64);
+
+    const snapZipRes = await fetch(`${srv.baseUrl}${snap.zip_url}`);
+    assert.equal(snapZipRes.status, 200);
+    const snapZipBytes = new Uint8Array(await snapZipRes.arrayBuffer());
+    assert.equal(snapZipBytes[0], 0x50);
+    assert.equal(snapZipBytes[1], 0x4b);
+
+    const snapVerify = await apiJson(srv.baseUrl, `/api/media/backup-sync/${snap.id}/verify`, {
+      method: "POST",
+    });
+    assert.equal(snapVerify.status, 200);
+    assert.equal(snapVerify.data.verification.ok, true);
+    assert.equal(snapVerify.data.verification.signature_valid, true);
+    assert.equal(snapVerify.data.verification.zip_hash_match, true);
+
+    const snapRestore = await apiJson(srv.baseUrl, `/api/media/backup-sync/${snap.id}/restore`, {
+      method: "POST",
+      body: { mode: "merge" },
+    });
+    assert.equal(snapRestore.status, 200);
+    assert.equal(snapRestore.data.restored.ok, true);
+    assert.equal(snapRestore.data.restored.verification.ok, true);
+
+    const snapDel = await apiJson(srv.baseUrl, `/api/media/backup-sync/${snap.id}`, { method: "DELETE" });
+    assert.equal(snapDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

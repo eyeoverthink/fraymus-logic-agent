@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v6.4.0`) — Documentation Hub
+# FRAYMUS Logic Agent (`v6.5.0`) — Documentation Hub
 
-Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v6.4.0`)** — a 100% sovereign local AI filmmaking, signed multi-platform distribution & live RTX telemetry, 1-click full launch empire autopilot, multi-track NLE timeline stitching, neural digital-twin avatar, AI music video director, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, candid UGC realism lab, multi-language broadcast, and cryptographic multi-agent engineering workstation.
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v6.5.0`)** — a 100% sovereign local AI filmmaking, portable Ed25519 backup & LAN sync, signed multi-platform distribution & live RTX telemetry, 1-click full launch empire autopilot, multi-track NLE timeline stitching, neural digital-twin avatar, AI music video director, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, candid UGC realism lab, multi-language broadcast, and cryptographic multi-agent engineering workstation.
 
 ---
 
@@ -8,9 +8,10 @@ Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v6.4
 
 | Document | Scope |
 | :--- | :--- |
-| **[Root README](../README.md)** | Executive overview, Quick Start, Flagship Showcase, Architecture Diagram, Hardware Matrix & Release Timeline (`v1.0.0` → `v6.4.0`) |
-| **[Studio Operator's Guide](STUDIO_GUIDE.md)** | Step-by-step walkthrough of every Media & Design Studio tab (`v2.3` → `v6.4`), Grouped 5-Workspace Dock, Logic Chain, `/approve` Queue, Agent Fleet, and `/premiere/:slug` |
-| **[Complete API Reference](API_REFERENCE.md)** | Full HTTP + SSE REST API specification with routes, request bodies, and response formats across all subsystems (`v1.0.0` → `v6.4.0`) |
+| **[Root README](../README.md)** | Executive overview, Quick Start, Flagship Showcase, Architecture Diagram, Hardware Matrix & Release Timeline (`v1.0.0` → `v6.5.0`) |
+| **[Production Operations Guide](OPERATIONS_GUIDE.md)** | **NEW (`v6.1`–`v6.5`)**: Live RTX 5070 Visuals & HTTP `206` Streaming, Multi-Track NLE Stitcher, 1-Click Launch Empire Autopilot, Signed Webhooks & RTX Telemetry, and Portable Ed25519 Snapshots / LAN QR Sync |
+| **[Studio Operator's Guide](STUDIO_GUIDE.md)** | Step-by-step walkthrough of every Media & Design Studio tab (`v2.3` → `v6.5`), Grouped 5-Workspace Dock, Logic Chain, `/approve` Queue, Agent Fleet, and `/premiere/:slug` |
+| **[Complete API Reference](API_REFERENCE.md)** | Full HTTP + SSE REST API specification with routes, request bodies, and response formats across all subsystems (`v1.0.0` → `v6.5.0`) |
 | **[Technical Architecture](ARCHITECTURE.md)** | Deep-dive into SQLite WAL storage, HTTP `206` streaming, FFmpeg filtergraph engineering, RTX ComfyUI pipelines, Ollama routing, and Ed25519 / GlyphSmith cryptography |
 | **[Backend Module Map](../server/README.md)** | Directory map of `server/` and all sovereign engines inside `server/media/` |
 | **[Frontend Module Map](../src/README.md)** | Directory map of `src/routes/` and all React 19 Media Studio components |
@@ -19,12 +20,13 @@ Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v6.4
 
 ## Live Visual Proof Gallery (`docs/screenshots/`)
 
-Every major release from `v1.0.0` through `v6.4.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
+Every major release from `v1.0.0` through `v6.5.0` is verified live against a real local server (`http://127.0.0.1:3002`), local RTX GPU ComfyUI, Blender 5.3, Ollama, FFmpeg, and `edge-tts` with zero console or HTTP errors.
 
-### Flagship `v4.4.0` → `v6.4.0` Distribution & RTX Telemetry, Launch Empire Autopilot, Multi-Track NLE, Live RTX 5070 & Neural Twin Proofs
+### Flagship `v4.4.0` → `v6.5.0` Cold-Backup/LAN Sync, Distribution & RTX Telemetry, Launch Empire Autopilot, Multi-Track NLE & Neural Twin Proofs
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v6.5.0`** | **Sovereign Portable Studio Snapshots, Cold-Backup / Restore & LAN QR Sync** (`3.29 MB` signed `.zip` · `15` files · `6` Digital Twin portraits · `2` secrets auto-redacted · Offline Ed25519/SHA-256 `ALL CHECKS PASSED ✓` · Dual LAN Wi-Fi QR Codes) | ![v6.5.0 Portable Snapshots and LAN QR Sync](screenshots/78-backup-restore-lan-sync-v65.png) |
 | **`v6.4.0`** | **Sovereign Distribution Command, Signed Webhooks & Live RTX/Vault Telemetry** (`NVIDIA GeForce RTX 5070` live VRAM/Temp + `ComfyUI LIVE` + `Blender 5.3.0` + `513`-file Vault Explorer & Safe Temp Pruner + 5-Platform HMAC-SHA256/Ed25519 Signed Distribution Bundle `.zip` + Premiere Client Sign-Off Rollup) | ![v6.4.0 Distribution and Hardware Ops](screenshots/77-distribution-hardware-ops-v64.png) |
 | **`v6.3.0`** | **1-Click Full Launch Empire Autopilot** (`33.7s` live: `1920x1080` Master `-14.1 LUFS` + `2× 9:16` Viral Shorts `96/93` + `ES/FR/JA` Native Dubs + WebVTT + `3× 1280×720` High-CTR Thumbnails `10.8%` + `10/10` SHA-256/Ed25519 Verified `/premiere/:slug` + `24.52 MB` / `21`-File Empire `.zip`) | ![v6.3.0 Launch Empire Autopilot](screenshots/76-launch-empire-autopilot-v63.png) |
 | **`v6.2.0`** | **Grouped 5-Workspace Studio Dock + Sovereign Multi-Track NLE & Timeline Stitcher** (3-Clip `1080p` Multi-Studio RTX Showcase Reel · `0.5s` Crossfades · De-AI Cinema LUT · `-14.2 LUFS` · Live HTTP `206` Scrubbing · `2.09 MB` `.zip` · 1-Click Cross-Studio Handoff) | ![v6.2.0 Multi-Track NLE Stitcher](screenshots/75-nle-stitcher-workspace-dock-v62.png) |
@@ -56,4 +58,4 @@ Every major release from `v1.0.0` through `v6.4.0` is verified live against a re
 | **`v4.1.0`** | **Sovereign Premiere Delivery Portal & Approve-to-Publish** (`/premiere/:slug` Screening Room + offline SHA-256/Ed25519 audit + Client Sign-Off) | ![v4.1.0 Premiere Screening Room](screenshots/51-sovereign-premiere-screening-room-v41.png) |
 | **`v4.0.0`** | **Autonomous 6-Stage Film Director Agent** (1-Brief → Blender 5.3 `.glb` → Master MP4 → Social Pack → Premiere Dossier in `27.1s`) | ![v4.0.0 Autonomous Director](screenshots/50-autonomous-film-director-v4.png) |
 
-All 77 historical screenshots (from `01` through `77`) live inside [`docs/screenshots/`](screenshots/).
+All 78 historical screenshots (from `01` through `78`) live inside [`docs/screenshots/`](screenshots/).

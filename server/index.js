@@ -74,6 +74,7 @@ import {
   compileCartoonShowBibleCore,
   compileMusicVideoBlueprintCore,
   compileTrailerSequenceCore,
+  createStudioSnapshotCore,
   deleteAdMultiplierPack,
   deleteCartoonSkillBibleRun,
   deleteCloneDirectorRun,
@@ -82,6 +83,7 @@ import {
   deleteLaunchEmpireRun,
   deleteMusicVideoRun,
   deleteNleStitcherRender,
+  deleteStudioSnapshotCore,
   deleteTrailerRun,
   deleteVaultAssetCore,
   deleteDigitalTwin,
@@ -118,6 +120,7 @@ import {
   getAdMultiplierContext,
   getAudioMasteringContext,
   getAutonomousFilmContext,
+  getBackupSyncContext,
   getCartoonSkillBibleContext,
   getChannelBatchContext,
   getCinemaStudioContext,
@@ -179,6 +182,7 @@ import {
   renderWan22TalkingTwinMp4,
   replaceTwinStudioBackdrop,
   resetPhoneCamPose,
+  restoreStudioSnapshotCore,
   runAutonomousFilmAgentCore,
   runBlindJudgeAuditCore,
   runChannelBatchCore,
@@ -210,6 +214,7 @@ import {
   verifyCinemaSequenceProvenanceCore,
   verifyPremierePortalCore,
   verifyProvenanceGlyph,
+  verifyStudioSnapshotCore,
   VIDEO_TRANSITIONS,
   VOICE_PRESETS,
 } from "./media/index.js";
@@ -528,7 +533,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.4.0",
+          version: "6.5.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1887,6 +1892,29 @@ export function createAppServer({
         const distDelMatch = pathname.match(/^\/api\/media\/distribution-command\/([^/]+)$/);
         if (method === "DELETE" && distDelMatch) {
           return sendJson(res, 200, deleteDistributionDispatch(db, decodeURIComponent(distDelMatch[1])));
+        }
+
+        // FRAYMUS v6.5.0 — Sovereign Portable Studio Snapshots, Cold-Backup / Restore & Multi-Machine LAN Sync
+        if (method === "GET" && pathname === "/api/media/backup-sync/context") {
+          const portMatch = String(req.headers.host || "").split(":")[1] || process.env.PORT || "3002";
+          return sendJson(res, 200, await getBackupSyncContext(db, mediaDir, { port: portMatch }));
+        }
+        if (method === "POST" && pathname === "/api/media/backup-sync/snapshot") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, createStudioSnapshotCore(db, mediaDir, body || {}));
+        }
+        const snapVerMatch = pathname.match(/^\/api\/media\/backup-sync\/([^/]+)\/verify$/);
+        if (method === "POST" && snapVerMatch) {
+          return sendJson(res, 200, { verification: verifyStudioSnapshotCore(db, mediaDir, decodeURIComponent(snapVerMatch[1])) });
+        }
+        const snapResMatch = pathname.match(/^\/api\/media\/backup-sync\/([^/]+)\/restore$/);
+        if (method === "POST" && snapResMatch) {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { restored: restoreStudioSnapshotCore(db, mediaDir, decodeURIComponent(snapResMatch[1]), body || {}) });
+        }
+        const snapDelMatch = pathname.match(/^\/api\/media\/backup-sync\/([^/]+)$/);
+        if (method === "DELETE" && snapDelMatch) {
+          return sendJson(res, 200, deleteStudioSnapshotCore(db, mediaDir, decodeURIComponent(snapDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

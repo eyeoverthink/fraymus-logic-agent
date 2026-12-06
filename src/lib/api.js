@@ -392,6 +392,16 @@ export const api = {
   deleteDistributionDispatch: (id) =>
     request(`/api/media/distribution-command/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v6.5.0 — Sovereign Portable Studio Snapshots, Cold-Backup / Restore & LAN Sync
+  getBackupSyncContext: () => request("/api/media/backup-sync/context"),
+  createStudioSnapshot: (payload) => request("/api/media/backup-sync/snapshot", { method: "POST", body: payload }),
+  verifyStudioSnapshot: (id) =>
+    request(`/api/media/backup-sync/${encodeURIComponent(id)}/verify`, { method: "POST" }),
+  restoreStudioSnapshot: (id, payload) =>
+    request(`/api/media/backup-sync/${encodeURIComponent(id)}/restore`, { method: "POST", body: payload }),
+  deleteStudioSnapshot: (id) =>
+    request(`/api/media/backup-sync/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

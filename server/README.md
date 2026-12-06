@@ -1,6 +1,6 @@
 # FRAYMUS Backend Engine (`server/`)
 
-The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.4.0`)** — zero external web frameworks, built-in `node:http` (with RFC 7233 HTTP `206` byte-range streaming), `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
+The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.5.0`)** — zero external web frameworks, built-in `node:http` (with RFC 7233 HTTP `206` byte-range streaming), `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
 
 ---
 
@@ -14,7 +14,7 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.4
 | `server/llm.js` | Provider-agnostic LLM router (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
 | `server/ollama.js` | Local Ollama model discovery and 1-click multi-model Fleet auto-wiring |
 | `server/env.js` | Lightweight `.env` loader |
-| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v6.4.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
+| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v6.5.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
 
 ## Logic Chain Subsystem (`server/chain/`)
 
@@ -28,6 +28,7 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.4
 
 | Module | Milestone | Responsibility |
 | :--- | :--- | :--- |
+| `studioBackupSync.js` | `v6.5.0` | Sovereign Portable Studio Snapshots (Ed25519-signed `.zip` with automatic API secret redaction), Offline SHA-256/Ed25519 Verification, Safe Merge/Replace Restore & Multi-Machine LAN Wi-Fi QR Code Generator |
 | `distributionCommand.js` | `v6.4.0` | 5-Platform Signed Distribution Publisher (`HMAC-SHA256 + Ed25519`, live/dry-run webhooks, `.zip` bundle), Live `nvidia-smi` RTX GPU/System Telemetry, Premiere Client Sign-Off Rollup & Protected Media Vault Explorer/Pruner |
 | `launchEmpireAutopilot.js` | `v6.3.0` | 1-Click Full Launch Empire Autopilot: 6-stage live SSE orchestration (`Master NLE → Viral 9:16 Shorts + CHAPTERS.txt → Multi-Language Auto-Dubs → 3× CTR Thumbnails + 5 Titles → Offline-Verified /premiere/:slug Portal → Unified Empire .zip + LAUNCH_PLAYBOOK.md`) |
 | `nleTimelineStitcher.js` | `v6.2.0` | Sovereign Multi-Track NLE & Timeline Stitcher: `V1` clip normalize/trim/reorder (`hard-cut`/`crossfade`/`dip-black`), optional `V2` Corner RTX Twin PiP, optional `A2` deadlock-free sidechain music bed, De-AI/Broadcast LUTs, `-14 LUFS`, `TIMELINE_EDL.json` & `.zip` |

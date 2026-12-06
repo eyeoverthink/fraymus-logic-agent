@@ -1,0 +1,86 @@
+# FRAYMUS Sovereign Production Operations Guide (`v6.1.0` → `v6.5.0`)
+
+This guide covers the **Sovereign Production Operations Suite** powering **FRAYMUS Logic Agent (`v6.5.0`)** — taking you from local **RTX 5070** rendering and multi-track NLE stitching all the way to 1-click full launch campaigns, HMAC/Ed25519-signed multi-platform webhook distribution, live hardware telemetry, protected vault management, and portable cold-backup / LAN mobile sync.
+
+---
+
+## 1. Live Local RTX 5070 Visual Engine & HTTP `206` Byte-Range Streaming (`v6.1.0`)
+
+- **Real Local Visual Rendering (`$0.00/sec`)**: Automatically routes character, scene, product photography, and concert stage generation through local **ComfyUI (`http://127.0.0.1:8188`)**:
+  - `sd_xl_base_1.0.safetensors` for natural-language Western 2D sitcom cast hard-cuts (`Cold Storage`), UE5 game trailer keyframes (`VICE HORIZON VI`), luxury `4:5` commercial product photography (`ZESTA`), and `8mm` dark-room concert visuals.
+  - `wan2.2_ti2v_5B_fp16.safetensors` for speech-reactive Dual-State Neural Digital Twin loops (`Talking` + `Idle/Blink`).
+  - `acestep_v1.5_turbo.safetensors` + local Fraymus-Band for stereo musical beds.
+- **RFC 7233 HTTP `206 Partial Content` Streaming**: Every media file served from `/api/media-files/*` advertises `Accept-Ranges: bytes` and serves exact byte slices (`Content-Range: bytes start-end/total`) for instant browser video/audio scrubbing with zero stall.
+
+![Live RTX 5070 4-Studio Proof Grid](screenshots/74-rtx-4studio-visual-proof-grid-v61.png)
+
+---
+
+## 2. Grouped 5-Workspace Studio Dock & Multi-Track NLE Timeline Stitcher (`v6.2.0`)
+
+- **Grouped 5-Workspace Studio Dock**: Organizes all **34 creative studios** into 5 clear workspaces (`Avatars & Clones`, `Shorts & Channels`, `Cinema, Trailers & Cartoons`, `Music, Ads & Audio`, `NLE, 3D & Broadcast`) paired with an **Instant Tab Search** filter (`Filter 34 studios...`).
+- **Multi-Track NLE Stitcher (`/media` → `Multi-Track NLE Stitcher (v6.2)`)**:
+  - **V1 Track**: Append any `.mp4` from the Local Media Vault Bin, reorder clips, and trim exact `in_sec` / `out_sec` windows.
+  - **Transitions & Finish Grades**: `Hard Cut`, `Smooth Crossfade (0.5s)` (`xfade` + `acrossfade`), or `Dip-to-Black`, finished with `Clean Broadcast`, `De-AI Cinema LUT`, or `TV Broadcast Finish` at **`-14 LUFS`**.
+  - **V2 & A2 Tracks**: Optional Corner RTX Neural Twin PiP (`V2`) and deadlock-free `sidechaincompress`-ducked Fraymus-Band music bed (`A2`).
+  - **Export & Handoff**: Saves `TIMELINE_EDL.json`, Ed25519-sealed **Master Kit `.zip`**, and provides 1-click handoff buttons straight to Viral Clips (`v5.0`), Global Dubbing (`v4.9`), and CTR Thumbnail Lab (`v5.4`).
+
+![Multi-Track NLE Timeline Stitcher](screenshots/75-nle-stitcher-workspace-dock-v62.png)
+
+---
+
+## 3. 1-Click Full Launch Empire Autopilot (`v6.3.0`)
+
+Located at **`/media` → `Launch Empire Autopilot (v6.3)`**. From a single brief and campaign preset, FRAYMUS executes a live **6-Stage SSE Pipeline**:
+
+| Stage | Subsystem Orchestrated | Deliverable Produced |
+| :--- | :--- | :--- |
+| **1. Master Cut Lock** | `v6.2` Multi-Track NLE Stitcher | `1920×1080` (`-14 LUFS`) stitched master MP4 + `TIMELINE_EDL.json` |
+| **2. Viral `9:16` Shorts** | `v5.0` Viral Clip Extractor | Top `2–3` vertical `9:16` clips (`blurred-pillars` or `center-crop`) + `CHAPTERS.txt` |
+| **3. Global Auto-Dubs** | `v4.7`–`v4.9` Global Dubbing | Local Ollama translations + native `edge-tts` tracks (`ES/FR/JA/DE/BR/IT/IN`) + `.srt`/`.vtt` |
+| **4. CTR A/B Lab** | `v5.4` CTR Thumbnail Lab | `3× 1280×720` High-CTR Thumbnails (Master hero frame + Digital Twin cutout) + 5 scored titles |
+| **5. Premiere Portal** | `v4.1` / `v4.8` Premiere Portal | Zero-login `/premiere/:slug` Screening Room + immediate offline **SHA-256 & Ed25519 Audit** |
+| **6. Empire Kit `.zip`** | Pure-Node PKZIP + GlyphSmith | Unified downloadable `.zip` (`21+` files) + `LAUNCH_PLAYBOOK.md` + Ed25519 receipt |
+
+![1-Click Full Launch Empire Autopilot](screenshots/76-launch-empire-autopilot-v63.png)
+
+---
+
+## 4. Multi-Platform Signed Distribution & Live Hardware/Vault Ops (`v6.4.0`)
+
+Located at **`/media` → `Distribution & Hardware Ops (v6.4)`**:
+
+- **Live Hardware Telemetry Ribbon**:
+  - **Local RTX GPU**: Real-time `nvidia-smi` probe (`NVIDIA GeForce RTX 5070`, VRAM MB & `%`, temperature `°C`, GPU utilization `%`).
+  - **Host System & SQLite**: CPU cores, RAM usage, Node.js runtime, and SQLite DB size.
+  - **Local Sovereign Engines**: Live availability badges for **ComfyUI**, **Ollama**, and **Blender 5.3**.
+  - **Media Vault**: File counts, total MB on disk, category breakdown (`MP4`, `ZIP`, `IMG`, `AUD`), and **1-Click Safe Temp-File Prune**.
+- **5-Platform Distribution Publisher & Signed Webhooks**:
+  - Compiles ready-to-post copy & metadata for **YouTube `16:9`**, **Shorts / TikTok / Reels CSV**, **X / Twitter 3-Part Thread**, **LinkedIn Executive Post**, and **Client Premiere HTML Email**.
+  - Signs every outbound webhook envelope with **`HMAC-SHA256` (`X-Fraymus-Signature-256`) + Ed25519 Agency ID (`X-Fraymus-Fx-Id`)** behind an SSRF metadata-host guard for safe integration with self-hosted **n8n**, **Make**, **Discord**, or **Slack**.
+  - Exports a 1-click **Distribution Bundle `.zip`** (`YOUTUBE_UPLOAD.json`, `SHORTS_SCHEDULE.csv`, `SOCIAL_POSTS.md`, `CLIENT_HANDOFF_EMAIL.html`, `WEBHOOK_PAYLOAD_SIGNED.json`).
+- **Protected Vault Explorer & Premiere Client Sign-Off Rollup**: Tracks all published Screening Rooms and locks every file linked to a Premiere Portal or Launch Empire campaign (`409 Conflict` delete protection).
+
+![Distribution Command and Hardware Telemetry](screenshots/77-distribution-hardware-ops-v64.png)
+
+---
+
+## 5. Sovereign Portable Studio Snapshots, Cold-Backup / Restore & LAN Sync (`v6.5.0`)
+
+Located at **`/media` → `Backup, Restore & LAN Sync (v6.5)`**:
+
+- **Ed25519-Signed Portable Snapshots (`.zip`)**:
+  - Exports `DATABASE_EXPORT.json` (full SQLite workspace + sanitized `kv_settings`), Digital Twin cast portraits (`digital_twins/`), Playbooks/EDLs/Premiere Manifests (`docs/`), `RESTORE_GUIDE.md`, and `SNAPSHOT_MANIFEST.json`.
+  - **Automatic Secret Redaction**: Any API keys, tokens, or secrets (`api_key`, `secret`, `token`, `password`, `private_key`, `seed_hex`) are automatically stripped before writing to disk so portable archives can be stored safely offline.
+- **Offline Cryptographic Verification & Safe Restore**:
+  - Clicking **Verify** checks `ZIP SHA-256`, `Manifest Hash`, `Ed25519 Signature`, and `DATABASE_EXPORT.json State Hash` offline — blocking any tampered archive before restore.
+  - Clicking **Safe Restore (Merge)** restores missing or cleared studio state cleanly without clobbering newer local settings.
+- **Multi-Machine LAN Studio QR Access**:
+  - Automatically detects your local Wi-Fi IPv4 address (`http://<lan-ip>:<port>/media`) and renders two live QR codes: **Media Studio** and your **Latest Premiere Screening Room** for zero-install phone, iPad, or second-workstation review.
+  - To enable LAN Wi-Fi connections from other devices on your network, start FRAYMUS with:
+
+```bash
+HOST=0.0.0.0 PORT=3002 npm start
+```
+
+![Portable Snapshots, Cold-Backup and LAN QR Sync](screenshots/78-backup-restore-lan-sync-v65.png)

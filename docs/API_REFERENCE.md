@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v6.4.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v6.5.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,7 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "6.4.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "6.5.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
 | `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` with full RFC 7233 **HTTP `206 Partial Content`** byte-range seeking (`Accept-Ranges: bytes`, `Content-Range`) |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
@@ -17,10 +17,15 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 ---
 
-## 2. Distribution & Hardware Ops (`v6.4.0`), Launch Empire (`v6.3.0`), Multi-Track NLE (`v6.2.0`), 5-Skill Show Bible (`v6.0.0`) & Trailers (`v5.7`–`v5.9`)
+## 2. Backup & LAN Sync (`v6.5.0`), Distribution & Hardware Ops (`v6.4.0`), Launch Empire (`v6.3.0`), Multi-Track NLE (`v6.2.0`) & Show Bible (`v5.7`–`v6.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |
+| `GET /api/media/backup-sync/context` | Returns `{ agency_fx_id, db_size_kb, counts, snapshots, lan: { lan_ip, studio_url, studio_qr_data_url, latest_premiere_url, premiere_qr_data_url } }` |
+| `POST /api/media/backup-sync/snapshot` | Body: `{ label?, include_digital_twins?, include_playbooks_edls? }` → `201 { snapshot }` (Ed25519-signed portable `.zip` with automatic API secret redaction) |
+| `POST /api/media/backup-sync/:id/verify` | Verifies ZIP SHA-256, Manifest Hash, Ed25519 Signature & State Hash offline → `200 { verification }` |
+| `POST /api/media/backup-sync/:id/restore` | Body: `{ mode: "merge" \| "replace" }` → Verifies Ed25519/SHA-256 first, then restores sanitized studio settings → `200 { restored }` |
+| `DELETE /api/media/backup-sync/:id` | Deletes snapshot archive, manifest, and index record |
 | `GET /api/media/distribution-command/context` | Returns `{ platforms (5), empire_runs, premiere_rollup, dispatches, telemetry, vault }` |
 | `GET /api/media/distribution-command/telemetry` | Live probe of NVIDIA RTX GPU (`nvidia-smi` VRAM/Temp/Util), host CPU/RAM/SQLite DB, ComfyUI, Ollama, Blender & Vault storage |
 | `POST /api/media/distribution-command/dispatch` | Body: `{ empire_run_id?, premiere_slug?, title?, platforms, scheduled_date?, webhook_url?, webhook_secret?, dry_run? }` → `201 { dispatch }` (5-platform copy, HMAC-SHA256 + Ed25519 signed webhook delivery/dry-run & Distribution Bundle `.zip`) |
