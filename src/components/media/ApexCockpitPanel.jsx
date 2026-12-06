@@ -374,7 +374,15 @@ export default function ApexCockpitPanel({ onNavigateTab }) {
                 <div className="truncate">Ed25519 Key: <strong>{passport.ed25519_fingerprint}</strong></div>
                 <div className="truncate text-muted-foreground">{passport.license}</div>
               </div>
-              <div className="flex flex-wrap gap-2 pt-0.5">
+              <div className="flex flex-wrap gap-2.5 pt-0.5">
+                <a
+                  href="/showcase"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-amber-500 hover:underline font-semibold"
+                >
+                  <ExternalLink className="w-3 h-3" /> Public /showcase
+                </a>
                 <a
                   href="/.well-known/agent-card.json"
                   target="_blank"

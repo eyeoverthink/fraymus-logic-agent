@@ -112,6 +112,13 @@ export function CommandWheel({ open, onClose, theme, onToggleTheme, onOpenTour }
       },
       {
         kind: "External",
+        label: "Open Public Eyeoverthink® Showcase & Portfolio (/showcase)",
+        meta: "Zero-Login Showroom Floor",
+        keywords: "showcase portfolio showroom public eyeoverthink",
+        run: () => window.open("/showcase", "_blank", "noopener"),
+      },
+      {
+        kind: "External",
         label: "Open Public Client Lead Funnel (/intake)",
         meta: "Zero-Login Lead Capture Page",
         keywords: "intake funnel public leads form",

@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v8.2.0` Grand Touring) — Complete HTTP, SSE & MCP API Reference
+# FRAYMUS Logic Agent (`v8.3.0` Grand Touring) — Complete HTTP, SSE & MCP API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,8 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "8.2.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "8.3.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /showcase` | **v8.3** Zero-login Obsidian & Champagne-Gold Public Sovereign Creator Showcase & Portfolio Hub auto-populated from SQLite vault |
 | `POST /api/media/creator-vault/:id/viral-whisper-shorts` | **v8.2** Runs local `faster-whisper` STT + Viral `9:16` Shorts extraction (`CHAPTERS.txt` + `.zip`) scored directly from real spoken transcript |
 | `GET /api/media/apex-cockpit/summary` · `POST .../emissions` · `/roadside` | **v8.0 (Grand Touring)** Live RTX/Engine Telemetry Cluster, Auto-Drive Co-Pilot, Owner Registration Passport, 6-Point Ed25519 Emissions Certificate & 1-Click Roadside Assistance Doctor |
 | `POST /api/media/creator-vault/:id/extract-frame` · `/promote-twin` · `/captions` · `/publish-premiere` | **v7.2** Exact-timestamp crop portrait extractor, real-footage Digital Twin promoter, `ffmpeg silencedetect` `.vtt/.srt` captioner & 1-click Multilingual `/premiere/:slug` global publisher |

@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "8.2.0");
+    assert.equal(health.data.version, "8.3.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "8.2.0");
+    assert.equal(exp.data.version, "8.3.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -2066,7 +2066,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     // 7.12. v8.0.0: Grand Touring Apex Cockpit (Summary, Owner Passport, 6-Point Emissions Gate & Roadside Assistance)
     const apexSum = await apiJson(srv.baseUrl, "/api/media/apex-cockpit/summary");
     assert.equal(apexSum.status, 200);
-    assert.equal(apexSum.data.passport.version, "8.2.0");
+    assert.equal(apexSum.data.passport.version, "8.3.0");
     assert.equal(apexSum.data.passport.studio_count, 41);
     assert.ok(apexSum.data.autopilot_suggestions.length >= 1);
 
@@ -2090,6 +2090,14 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(vws.status, 201);
     assert.ok(vws.data.viral_pack.clips.length >= 1);
+
+    // 7.14. v8.3.0: Public Sovereign Creator Showcase & Portfolio Hub (/showcase)
+    const showRes = await fetch(`${srv.baseUrl}/showcase`);
+    assert.equal(showRes.status, 200);
+    const showHtml = await showRes.text();
+    assert.ok(showHtml.includes("SOVEREIGN CREATOR SHOWCASE"));
+    assert.ok(showHtml.includes("Eyeoverthink"));
+    assert.ok(showHtml.includes("/intake?src=showcase"));
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

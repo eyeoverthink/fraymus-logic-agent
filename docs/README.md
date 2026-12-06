@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v8.2.0` Grand Touring) — Documentation Hub
+# FRAYMUS Logic Agent (`v8.3.0` Grand Touring) — Documentation Hub
 
-Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v8.2.0` Grand Touring · Apex Cockpit)** — uniting **41 sovereign studios**, local **`faster-whisper` neural STT**, the **Global Mission & Queue Drawer**, and cohesive Obsidian & Champagne-Gold public `/premiere/:slug` & `/intake` portals with **88 live-verified screenshots**.
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v8.3.0` Grand Touring · Apex Cockpit)** — uniting **41 sovereign studios**, local **`faster-whisper` neural STT**, the **Global Mission & Queue Drawer**, and cohesive Obsidian & Champagne-Gold public `/showcase`, `/premiere/:slug` & `/intake` portals with **89 live-verified screenshots**.
 
 ---
 
@@ -26,6 +26,7 @@ Every major release from `v1.0.0` through `v7.0.0` is verified live against a re
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v8.3.0`** | **Public Sovereign Creator Showcase & Portfolio Hub (`/showcase`) + Real RTX `Wan 2.2` Split-Screen Broadcast** (Zero-login Eyeoverthink® Showroom · Real *Arduino Nano Fireplace* × Promoted RTX `Wan 2.2` *Live Acoustic Twin* Split-Screen `-15.2 LUFS` · Live `10/10 ✓` Premiere · 4-Card Production Grid · Whisper Transcripts · `/intake` CTA) | ![v8.3.0 Public Sovereign Showcase Hub](screenshots/89-public-sovereign-showcase-v83.png) |
 | **`v8.2.0`** | **Global Mission & Queue Drawer, Whisper Spoken-Hook `9:16` Shorts & Grand Touring `/intake` Funnel** (Slide-over Mission Drawer from any page · `4` real `@eyeoverthink4709` videos incl. *Arduino Nano Fireplace* · Whisper `Hook 96/100` `9:16` Shorts · clickable `[MM:SS]` `/premiere/:slug` review pills · Obsidian `/intake` funnel) | ![v8.2.0 Global Mission Drawer](screenshots/88-global-mission-drawer-intake-v82.png) |
 | **`v8.1.0`** | **Local `faster-whisper` Neural STT + Grand Touring Luxury `/premiere/:slug` Theater** (Real `1.8s` local Whisper transcription of 90s `@eyeoverthink4709` audio into `17` `.vtt`/`.srt` cues + Obsidian Theater with `0.75×–1.5×` speed, clickable WebVTT cue seeking, `10/10 SHA-256 + Ed25519 VERIFIED`, and `@ Pin Current Time` sign-off) | ![v8.1.0 Grand Touring Luxury Premiere Theater](screenshots/87-grand-touring-premiere-whisper-v81.png) |
 | **`v8.0.0`** | **Grand Touring "Apex Cockpit" — Obsidian/Pearl Paint, `Ctrl+K` Steering Wheel, Live `RTX 5070` HUD, 6-Point Emissions Gate, Passport, Insurance & Roadside** (41 Studios · 5-Bay Garage · Live `RTX 5070 37°C/41°C` · `6/6 PASS · STREET LEGAL ✓` Ed25519 Emissions Cert · `3,368 KB` Redacted Backup Insurance · `7/8` Roadside Doctor · `0` errors) | ![v8.0.0 Grand Touring Apex Cockpit](screenshots/86-apex-cockpit-grand-touring-v80.png) |
@@ -68,4 +69,4 @@ Every major release from `v1.0.0` through `v7.0.0` is verified live against a re
 | **`v4.1.0`** | **Sovereign Premiere Delivery Portal & Approve-to-Publish** (`/premiere/:slug` Screening Room + offline SHA-256/Ed25519 audit + Client Sign-Off) | ![v4.1.0 Premiere Screening Room](screenshots/51-sovereign-premiere-screening-room-v41.png) |
 | **`v4.0.0`** | **Autonomous 6-Stage Film Director Agent** (1-Brief → Blender 5.3 `.glb` → Master MP4 → Social Pack → Premiere Dossier in `27.1s`) | ![v4.0.0 Autonomous Director](screenshots/50-autonomous-film-director-v4.png) |
 
-All 88 historical screenshots (from `01` through `88`) live inside [`docs/screenshots/`](screenshots/).
+All 89 historical screenshots (from `01` through `89`) live inside [`docs/screenshots/`](screenshots/).

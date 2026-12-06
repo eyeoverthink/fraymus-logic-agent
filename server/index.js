@@ -73,6 +73,7 @@ import {
   buildAgentManifestJson,
   buildAndVerifyMerkleVaultCore,
   buildPublicIntakeHtml,
+  buildPublicShowcaseHtmlCore,
   cancelRenderJobCore,
   capturePublicLeadCore,
   collectHardwareTelemetry,
@@ -585,7 +586,13 @@ export function createAppServer({
         return;
       }
 
-      // ------------------------------------------------- Public No-Login Discovery Lead Funnel (v6.9.0)
+      // ------------------------------------------------- Public No-Login Discovery Lead Funnel (v6.9.0) & Sovereign Showcase (v8.3.0)
+      if (method === "GET" && pathname === "/showcase") {
+        const origin = `http://${req.headers.host || "127.0.0.1:3002"}`;
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(buildPublicShowcaseHtmlCore(db, mediaDir, { origin }));
+        return;
+      }
       if (method === "GET" && pathname === "/intake") {
         const src = urlObj.searchParams.get("src") || "biz-f";
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
@@ -606,7 +613,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "8.2.0",
+          version: "8.3.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,

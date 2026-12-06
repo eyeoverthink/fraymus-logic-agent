@@ -229,15 +229,23 @@ export function MissionDrawer({ open, onClose }) {
             className="h-7 text-[11px] flex-1"
             onClick={() => { dispatchStudioJump(navigate, "apex-cockpit"); onClose(); }}
           >
-            <Sparkles className="w-3 h-3 mr-1 text-primary" /> Apex Cockpit
+            <Sparkles className="w-3 h-3 mr-1 text-primary" /> Cockpit
           </Button>
+          <a
+            href="/showcase"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center justify-center h-7 px-2.5 rounded-md border border-amber-500/40 bg-amber-500/10 text-[11px] font-medium text-amber-500 hover:bg-amber-500/15 flex-1 whitespace-nowrap"
+          >
+            <ExternalLink className="w-3 h-3 mr-1" /> /showcase
+          </a>
           <Button
             size="sm"
             variant="outline"
             className="h-7 text-[11px] flex-1"
             onClick={() => { dispatchStudioJump(navigate, "render-queue"); onClose(); }}
           >
-            <Gauge className="w-3 h-3 mr-1 text-emerald-500" /> Full Queue
+            <Gauge className="w-3 h-3 mr-1 text-emerald-500" /> Queue
           </Button>
         </div>
       </aside>

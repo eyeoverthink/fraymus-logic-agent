@@ -1,11 +1,11 @@
-# FRAYMUS Logic Agent (`v8.2.0` — Grand Touring · Apex Cockpit)
+# FRAYMUS Logic Agent (`v8.3.0` — Grand Touring · Apex Cockpit)
 
-[![Release: v8.2.0](https://img.shields.io/badge/release-v8.2.0%20Grand%20Touring-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v8.3.0](https://img.shields.io/badge/release-v8.3.0%20Grand%20Touring-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 88 Live Verified](https://img.shields.io/badge/live%20proofs-88%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 89 Live Verified](https://img.shields.io/badge/live%20proofs-89%20screenshots-f59e0b.svg)](docs/README.md)
 
 **A 100% sovereign one-stop local AI studio, security & epistemic governance engine, creative/physical merch forge, client agency factory, and self-repairing intelligence workstation — uniting 39 studios, an overnight GPU-safe render queue & 8-point self-diagnostics, SVA v2.1 Security & 14-Attack Adversarial Lab (`server/sva-mcp.mjs`), Physical Merch/3D `.stl` & `2-Bit Game Boy` Forge, Public Lead Funnel `/intake` + Owned Standalone Agent `.zip` Factory + ECS Board, and a Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge Base & Pinned-Key RFC 6962 Merkle Vault.**  
 Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
@@ -26,9 +26,11 @@ Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. E
 
 ---
 
-## What Makes FRAYMUS `v8.2.0` Grand Touring Different
+## What Makes FRAYMUS `v8.3.0` Grand Touring Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
+| :--- | :--- |
+| **Public Sovereign Creator Showcase & Portfolio Hub (`/showcase`) + Real RTX `Wan 2.2` Split-Screen Broadcast (`v8.3.0`)** | Serves a zero-login Obsidian & Champagne-Gold **Eyeoverthink® Public Showroom (`/showcase`)** auto-populated straight from your live SQLite vault — featuring your live **RTX 5070 `Wan 2.2` Live Acoustic Twin × Arduino Nano Fireplace Split-Screen Reaction (`18.1s` · `-15.2 LUFS`)**, live **Multilingual Premiere Screening Rooms (`10/10 SHA-256 ✓`)**, **Multi-Track NLE**, **Viral `9:16` Shorts (`Hook 96/100`)**, **Physical Merch Warhol + `303 KB` 3D `.stl`**, **`2-Bit Game Boy` Edition**, real **`faster-whisper` transcripts**, and direct **`/intake`** + **`/.well-known/agent-card.json`** conversion links! |
 | :--- | :--- |
 | **Global Mission & Queue Drawer, Whisper Spoken-Hook `9:16` Shorts & Grand Touring `/intake` Funnel (`v8.2.0`)** | Adds a persistent slide-over **Global Mission & Queue Drawer** in the top cockpit bar (live `RTX 5070` temp, 1-click Emissions Check & Backup Insurance, clickable Premiere Screening Rooms, and Background Render Queue Pause/Resume from ANY page), adds **`Whisper 9:16 Shorts`** (`POST /api/media/creator-vault/:id/viral-whisper-shorts`) scoring hooks directly from your real `faster-whisper` spoken words (`Hook 96/100` & `93/100`), upgrades `/premiere/:slug` review comments with clickable `[MM:SS]` video-seek pills, and brings the Grand Touring Obsidian & Champagne-Gold Eyeoverthink® aesthetic to the public `/intake` Lead Funnel! |
 | :--- | :--- |
@@ -110,7 +112,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Global Mission & Queue Drawer, Whisper Spoken-Hook `9:16` Shorts & Grand Touring `/intake` Funnel (`v8.2.0`)
+### 1. Public Sovereign Creator Showcase & Portfolio Hub (`/showcase`) + Real RTX `Wan 2.2` Split-Screen Broadcast (`v8.3.0`)
+
+#### Zero-Login Eyeoverthink® Showroom (`EMISSIONS: 6/6 PASS ✓` · `ED25519 VERIFIED`) Headlined by Real *Arduino Nano WS2812B Fireplace* × Promoted RTX 5070 `Wan 2.2` *Live Acoustic Twin* Split-Screen (`-15.2 LUFS`) + Live Multilingual Theater + 4-Card Production Grid
+![FRAYMUS v8.3.0 Public Sovereign Creator Showcase Hub](docs/screenshots/89-public-sovereign-showcase-v83.png)
+
+---
+
+### 2. Global Mission & Queue Drawer, Whisper Spoken-Hook `9:16` Shorts & Grand Touring `/intake` Funnel (`v8.2.0`)
 
 #### Slide-Over Global Mission Drawer (`RTX 5070 46°C · 88% Ready` · `6/6 PASS` Controls · Live `10/10 ✓` Premiere Links · Render Queue) + `4` Real `@eyeoverthink4709` Videos (incl. *Arduino Nano WS2812B Fireplace* Short) + Whisper Spoken-Hook `9:16` Shorts (`Hook 96/100`)
 ![FRAYMUS v8.2.0 Global Mission and Queue Drawer](docs/screenshots/88-global-mission-drawer-intake-v82.png)
@@ -457,7 +466,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`8.2.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`8.3.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /showcase` | **v8.3** Zero-login Obsidian & Champagne-Gold Public Sovereign Creator Showcase & Portfolio Hub auto-populated from SQLite vault |
 | `GET /api/media/apex-cockpit/summary` · `POST .../emissions` · `/roadside` | **v8.0 (Grand Touring)** Live RTX/Engine Telemetry Cluster, Auto-Drive Co-Pilot suggestions, Owner Registration Passport, 6-Point Ed25519 Emissions Gate (`STREET_LEGAL_PASS`) & Roadside Self-Healing Doctor |
 | `POST /api/media/creator-vault/:id/extract-frame` · `/promote-twin` · `/captions` · `/publish-premiere` | **v7.2** Exact-timestamp frame crop, real-footage Digital Twin promotion, FFmpeg `silencedetect` `.vtt/.srt` captioning & 1-click Multilingual `/premiere/:slug` launch (`ES/FR/JA` + CTR + Ed25519 verify) |
 | `GET/POST/DELETE /api/media/creator-vault/*` | **v7.1** Sovereign Creator Vault Importer (`yt-dlp` ingest + `<=12s` vocal/voice clip & hero frame extraction) & 4-Studio Real-Content Benchmark |
@@ -509,7 +519,9 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v8.2.0`)
+## Release History (`v1.0.0` → `v8.3.0`)
+
+- **`v8.3.0`**: Public Sovereign Creator Showcase & Portfolio Hub (`GET /showcase`, zero-login Obsidian & Champagne-Gold Eyeoverthink® Showroom linked from Owner Passport, `Ctrl+K` Command Wheel & Global Mission Drawer) + real RTX 5070 `Wan 2.2 TI2V 5B` Split-Screen Broadcast pairing *Arduino Nano WS2812B Fireplace* (`npAFCBkWvvI`) with promoted *Vaughn Scott · Live Acoustic Twin* (`-15.2 LUFS`)
 
 - **`v8.2.0`**: Slide-Over Global Mission & Queue Drawer (`MissionDrawer.jsx`, accessible from every page), Whisper Spoken-Hook `9:16` Viral Shorts (`POST /api/media/creator-vault/:id/viral-whisper-shorts`, verified live `Hook 96/100` on real speech + *Arduino Nano WS2812B Fireplace* Short ingested), clickable `[MM:SS]` video-seek pills in `/premiere/:slug` review notes, and Grand Touring Obsidian & Champagne-Gold redesign of the public `/intake` Lead Funnel
 
