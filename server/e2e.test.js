@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "5.9.0");
+    assert.equal(health.data.version, "6.0.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "5.9.0");
+    assert.equal(exp.data.version, "6.0.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1528,6 +1528,40 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const trlDel = await apiJson(srv.baseUrl, `/api/media/trailer/${trlDraft.data.run.id}`, { method: "DELETE" });
     assert.equal(trlDel.data.deleted, true);
+
+    // v6.0.0: 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine
+    const cartCtx = await apiJson(srv.baseUrl, "/api/media/cartoon-bible/context");
+    assert.equal(cartCtx.status, 200);
+    assert.equal(cartCtx.data.presets.length, 3);
+    assert.equal(cartCtx.data.default_cast.length, 2);
+
+    const cartProd = await apiJson(srv.baseUrl, "/api/media/cartoon-bible/produce", {
+      method: "POST",
+      body: {
+        preset_id: "adult-sitcom-2d",
+        show_title: "E2E Cold Storage",
+        offline_only: true,
+      },
+    });
+    assert.equal(cartProd.status, 201);
+    assert.equal(cartProd.data.run.skills_count, 5);
+    assert.equal(cartProd.data.run.broadcast_finish_applied, true);
+    assert.equal(cartProd.data.run.mouthless_robot_lock, true);
+    assert.ok(cartProd.data.run.timed_beats.length >= 4);
+    assert.ok(cartProd.data.run.voice_timed_prompt.includes("MOUTHLESS ROBOT LOCK"));
+    assert.ok(cartProd.data.run.location_plate_url.endsWith("_empty_location_plate.png"));
+    assert.ok(cartProd.data.run.episode_video_url.endsWith("_episode_broadcast_finish.mp4"));
+    assert.ok(cartProd.data.run.tail_3s_video_url.endsWith("_tail3s_continuity.mp4"));
+    assert.ok(cartProd.data.run.zip_url.endsWith(".zip"));
+
+    const cartZipRes = await fetch(`${srv.baseUrl}${cartProd.data.run.zip_url}`);
+    assert.equal(cartZipRes.status, 200);
+    const cartZipBytes = new Uint8Array(await cartZipRes.arrayBuffer());
+    assert.equal(cartZipBytes[0], 0x50);
+    assert.equal(cartZipBytes[1], 0x4b);
+
+    const cartDel = await apiJson(srv.baseUrl, `/api/media/cartoon-bible/${cartProd.data.run.id}`, { method: "DELETE" });
+    assert.equal(cartDel.data.deleted, true);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

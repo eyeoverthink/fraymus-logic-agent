@@ -362,6 +362,13 @@ export const api = {
   deleteTrailerRun: (id) =>
     request(`/api/media/trailer/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v6.0.0 — 5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine
+  getCartoonSkillBibleContext: () => request("/api/media/cartoon-bible/context"),
+  compileCartoonSkillBible: (payload) => request("/api/media/cartoon-bible/compile", { method: "POST", body: payload }),
+  produceCartoonEpisodePack: (payload) => request("/api/media/cartoon-bible/produce", { method: "POST", body: payload }),
+  deleteCartoonSkillBibleRun: (id) =>
+    request(`/api/media/cartoon-bible/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

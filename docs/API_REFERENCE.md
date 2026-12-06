@@ -1,4 +1,4 @@
-# FRAYMUS Logic Agent (`v5.6.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v6.0.0`) — Complete HTTP & SSE API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
@@ -9,7 +9,7 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "5.6.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /api/health` | Returns `{ ok, app, version: "6.0.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
 | `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
@@ -17,7 +17,32 @@ All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is 
 
 ---
 
-## 2. Clone Timeline Director (`v5.6.0`) & AI Influencer Realism Lab + Voice Lock (`v5.5.0`)
+## 2. 5-Skill Show Bible (`v6.0.0`), Trailer Architect (`v5.9.0`), Ad Multiplier (`v5.8.0`) & Music Video (`v5.7.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/cartoon-bible/context` | Returns `{ presets (3), default_cast (2), default_script, runs }` |
+| `POST /api/media/cartoon-bible/compile` | Compiles 5 portable `SKILL.md` files + `references/visual-style.md` (`STYLE` vs `FINISH`), Outfit-Only `@image1` prompt & Empty `2.0m` Location Plate prompt |
+| `POST /api/media/cartoon-bible/produce` | Synthesizes locked voices (+ Robot Bandpass DSP), auto-times hard-cut beats via `ffprobe`, renders Broadcast `FINISH` MP4 + `3s` Tail Continuity (`-sseof -3`) + Empty Plate + 5-Skill `.zip` → `201 { run }` |
+| `DELETE /api/media/cartoon-bible/:id` | Deletes a saved 5-Skill Show Bible run |
+| `GET /api/media/trailer/context` | Returns `{ soundtracks (3), default_shots (4), runs }` |
+| `POST /api/media/trailer/compile` | Compiles 8-Block Multi-Shot Sequence (`[GOAL]..[MAINTAIN CONSISTENCY]`), 2-View `18%` Gray Prop prompt & Location-Without-Reference text prompt |
+| `POST /api/media/trailer/draft` | Renders Music-First `480p` Draft MP4 + 2-View `18%` Gray Prop Sheet + Phone-Speaker Bandpass Dialogue (`-14 LUFS`) → `201 { run }` |
+| `POST /api/media/trailer/:id/patch-shot` | Body: `{ shot_num, critique_note }` → Patches ONLY target `[SHOT N]` block without altering locked cast/prop refs |
+| `POST /api/media/trailer/:id/finalize` | Upscales approved Draft to `1920×1080` + De-AI Optical Depth/LUT Finishing Pass + Master Kit `.zip` |
+| `DELETE /api/media/trailer/:id` | Deletes a saved Trailer Architect run |
+| `GET /api/media/ad-multiplier/context` | Returns `{ lookbooks (4), platform_modes (2), default_skus (3), available_videos, packs }` |
+| `POST /api/media/ad-multiplier/blueprint` | Runs Zero-Subject Style Block validator, Swappable Mood Levers, SHA-256 SKU dedupe & Shot-Scale Typography Guardrail |
+| `POST /api/media/ad-multiplier/produce` | Renders `4:5` Product Sheet (`@Image1`), `@Image2` Front Label Authority PNGs, and exact-ms trimmed (`-an` + Master Audio re-mux) SKU Variant MP4s + `.zip` → `201 { pack }` |
+| `DELETE /api/media/ad-multiplier/:id` | Deletes a saved Ad Multiplier pack |
+| `GET /api/media/music-video/context` | Returns `{ style_presets (4), default_cast (3), digital_twins, available_videos, runs }` |
+| `POST /api/media/music-video/blueprint` | Compiles Multi-Voice lyrics, Suno `Exclude Styles` guard, `6-Panel A-Pose` & `8mm` Fisheye Swap prompts, and BPM-grid cut timing plan |
+| `POST /api/media/music-video/produce` | Synthesizes Isolated Vocal-Only Stem + `<=15s` Lip-Sync Chunks + BPM Beat Track + 6-Panel Contact Sheet + BPM-Grid Beat-Synced Master MP4 (`-14 LUFS`) + `.zip` → `201 { run }` |
+| `DELETE /api/media/music-video/:id` | Deletes a saved Music Video Director run |
+
+---
+
+## 3. Clone Timeline Director (`v5.6.0`) & AI Influencer Realism Lab + Voice Lock (`v5.5.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |

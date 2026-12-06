@@ -1,12 +1,13 @@
-# FRAYMUS Studio Operator's Guide (`v5.6.0`)
+# FRAYMUS Studio Operator's Guide (`v6.0.0`)
 
-This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v5.6.0`)** — covering all 26 sovereign Media & Design Studio workflows from Sovereign Avatar Clone Timeline Direction, AI Influencer Realism Lab & 4-Stage Voice Lock, CTR Thumbnail A/B Lab, Split-Screen Reaction Studio, Channel Batch Autopilot, and 8-Bit Last-Frame Chaining to Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
+This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v6.0.0`)** — covering all 30 sovereign Media & Design Studio workflows from 5-Skill Modular Cartoon Show Bibles, Music-First Game Trailers, Ad Multiplier SKU Factories, AI Music Videos, Clone Timeline Direction, and UGC Realism to Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
 
 ---
 
 ## Table of Contents
 1. [Global Navigation & Sovereign Pages](#1-global-navigation--sovereign-pages)
-2. [Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)](#2-clone-timeline-director-v56--ugc-realism-lab--voice-lock-v55)
+2. [5-Skill Show Bible (`v6.0`), Trailer Architect (`v5.9`), Ad Multiplier (`v5.8`) & AI Music Video (`v5.7`)](#2-5-skill-show-bible-v60-trailer-architect-v59-ad-multiplier-v58--ai-music-video-v57)
+3. [Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)](#3-clone-timeline-director-v56--ugc-realism-lab--voice-lock-v55)
 3. [CTR Thumbnail A/B Lab (`v5.4`), Split-Screen Reaction Studio (`v5.3`) & Channel Batch Autopilot (`v5.2`)](#3-ctr-thumbnail-ab-lab-v54-split-screen-reaction-studio-v53--channel-batch-autopilot-v52)
 4. [8-Bit Retro Game Edutainment & Last-Frame Chain (`v5.1`)](#4-8-bit-retro-game-edutainment--last-frame-chain-v51)
 5. [Viral Clips & Chapters (`v5.0`)](#5-viral-clips--chapters-v50)
@@ -27,7 +28,7 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 | :--- | :--- |
 | `/` | **Logic Chain**: 4-stage multi-model reasoning (`Architect → Algorithm → Critic → Integrator`), Privacy Membrane, JEV consensus & Ed25519 receipts |
 | `/approve` | **Approve Queue**: 1-tap human-in-the-loop governance gate for Logic Chain votes, media renders, and Approve-to-Publish Premiere portals |
-| `/media` | **Media & Design Studio**: All 26 sovereign local video, 3D, audio, avatar, clone timeline, realism, dubbing, broadcast, and viral clipping tabs |
+| `/media` | **Media & Design Studio**: All 30 sovereign local video, 3D, audio, avatar, music video, ad multiplier, trailer, show bible, dubbing, broadcast, and viral clipping tabs |
 | `/code` | **Code Forge**: Generate multi-file application packs directly from Logic Chain runs |
 | `/engagements` | **Engagements**: Customer-owned handoff runbooks and auto-logged Premiere deliveries |
 | `/skills` | **Skills**: Zero-LLM Leave-One-Out Skill Crystallizer and capability library |
@@ -41,7 +42,16 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 
 ---
 
-## 2. Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)
+## 2. 5-Skill Show Bible (`v6.0`), Trailer Architect (`v5.9`), Ad Multiplier (`v5.8`) & AI Music Video (`v5.7`)
+
+- **5-Skill Show Bible (`v6.0`)** (`/media` → `5-Skill Show Bible (v6.0)`): Pick a 2D cartoon bible preset, browse all 5 portable `SKILL.md` tabs (`/cartoon-master-style` separating `STYLE` vs `FINISH`, `/cartoon-character-sheet`, `/cartoon-location-plate`, `/cartoon-prop-sheet`, `/cartoon-animation-prompt`), edit the multi-speaker `SPEAKER: line` script and Outfit-Only turnaround wardrobe, and export a voice-timed Broadcast `FINISH` MP4 + `3s` Tail Continuity clip + Empty `2.0m` Doorway Plate + 5-Skill `.zip` pack.
+- **Game Trailer Architect (`v5.9`)** (`/media` → `Game Trailer Architect (v5.9)`): Lock the **Music-First** soundtrack BPM & arc first, configure Hero Prop (`@image1`) and Location-Without-Reference text, run **Step 1 (480p Draft + 2-View 18% Gray Prop Sheet)**, apply surgical **Step 2 (Shot-Level Critique Patches)** without altering locked cast/props, and run **Step 3 (1080p De-AI Optical Depth + LUT Finalize & Master Kit `.zip`)**.
+- **Ad Studio & Multiplier (`v5.8`)** (`/media` → `Ad Studio & Multiplier (v5.8)`): Choose a Zero-Subject Lookbook + Swappable Mood Levers, select Social Scroll-Stopper (`9:16`, `<=5s` interrupt) or Benefit Narrative (`16:9`), inspect the Shot-Scale Typography Guardrail, and produce a `4:5` Product Sheet (`@Image1`) + `@Image2` Front Label Authority PNGs + 3 SHA-256 deduplicated SKU variants trimmed to exact millisecond duration (`0ms` audio drift) + `.zip`.
+- **AI Music Video Director (`v5.7`)** (`/media` → `AI Music Video Director (v5.7)`): Configure BPM, Suno `Exclude Styles` negative guard, and multi-voice `[Intro]/[Pre-Chorus]/[Chorus]/[Bridge]` lyrics, then produce an **Isolated Vocal-Only Stem** + `<=15s` lip-sync chunks + 6-Panel A-Pose & `8mm` Fisheye Swap Sheet + BPM-Grid beat-synced Master MP4 (`-14 LUFS`) + `.zip`.
+
+---
+
+## 3. Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)
 
 - **Clone Timeline Director (`v5.6`)** (`/media` → `Clone Timeline Director (v5.6)`):
   1. Select any Digital Twin from your vault and click **`Lock Outfit`** to bind a **Dual-Anchor (`@image_1` facial reference + `@image_2` full-body outfit lock)**.

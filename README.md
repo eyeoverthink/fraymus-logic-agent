@@ -1,13 +1,13 @@
-# FRAYMUS Logic Agent (`v5.6.0`)
+# FRAYMUS Logic Agent (`v6.0.0`)
 
-[![Release: v5.6.0](https://img.shields.io/badge/release-v5.6.0-8b5cf6.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v6.0.0](https://img.shields.io/badge/release-v6.0.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 69 Live Verified](https://img.shields.io/badge/live%20proofs-69%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 73 Live Verified](https://img.shields.io/badge/live%20proofs-73%20screenshots-f59e0b.svg)](docs/README.md)
 
-**A 100% sovereign local AI filmmaking, neural digital-twin avatar, clone timeline direction, candid UGC realism, multi-language global dubbing, viral short-form clipping, and cryptographic multi-agent engineering workstation.**  
+**A 100% sovereign local AI filmmaking, neural digital-twin avatar, AI music video, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, multi-language dubbing, and cryptographic multi-agent engineering workstation.**  
 Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
 
 ---
@@ -16,19 +16,23 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 | Guide | What You'll Find Inside |
 | :--- | :--- |
-| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (69 live-verified screenshots) |
-| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 26 Media & Design Studio tabs, Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
-| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v5.6.0` |
+| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (73 live-verified screenshots) |
+| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 30 Media & Design Studio tabs, Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
+| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v6.0.0` |
 | **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Deep technical architecture: SQLite WAL schema, deadlock-free FFmpeg filtergraphs, RTX ComfyUI graphs, Ollama & Ed25519 / GlyphSmith cryptography |
 | **[`server/README.md`](server/README.md)** | Backend runtime & module map (`server/` + all `server/media/` engines) |
 | **[`src/README.md`](src/README.md)** | Frontend React 19 + TanStack Router route & component map |
 
 ---
 
-## What Makes FRAYMUS `v5.6.0` Different
+## What Makes FRAYMUS `v6.0.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine (`v6.0.0`)** | Exports **5 Portable `SKILL.md` Files + `references/visual-style.md`** strictly separating **`STYLE` (Drawing Treatment)** vs **`FINISH` (Broadcast Picture Finish)** with zero source-show names, compiles **Outfit-Only `@image1` Turnaround Edits** & **Empty Location Plates + `2.0m` Doorway Scale Anchors**, auto-times hard-cut animation beats (`0.0s / 3.6s / 7.7s / 11.0s`) via `ffprobe` on synthesized dialogue + **Mouthless Robot Rig Lock** + **Robot Bandpass DSP**, renders deterministic **Broadcast `FINISH` MP4 (`-15.7 LUFS`) + 3s Tail Continuity (`-sseof -3`) + Next-Part Frame** into one **5-Skill Show Bible `.zip`**! |
+| **Music-First Game Trailer Architect & 8-Block Sequence Compiler (`v5.9.0`)** | Locks **Soundtrack BPM & Music Arc (`[Intro]/[Build]/[Riser]/[Silence]/[Drop]/[Final Hit]`)** FIRST, renders a **2-View `18%` Neutral Gray Prop/Vehicle Sheet (`@image1`)** + **Location-Without-Reference Pure Text Conversion**, binds **Video Character Elements (`@video1/@video2`)** with anti-voice-swap locks & **Phone-Speaker Bandpass DSP**, compiles the **8-Block Multi-Shot Sequence (`[GOAL]..[MAINTAIN CONSISTENCY]`)**, and executes **480p Draft → Shot-Level Critique Patch Loop → `1920×1080` De-AI Optical Depth/LUT Finalize + Master Kit `.zip`**! |
+| **Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory (`v5.8.0`)** | **Lookbook-to-Style-Block Compiler** with **Zero-Subject/Pose/Camera Validator** + **3 Swappable Mood Levers**, **Platform Split** (`<=5s` `9:16` Scroll-Stopper vs `16:9` Benefit Narrative), **`4:5` Product Reference Sheet (`@Image1`) + Front Label Close-Up Typography Authority (`@Image2`)** with **Shot-Scale Typography Guardrail**, and **Ad Multiplier SKU-Swap Engine** (SHA-256 asset dedupe, No-Global-Preset lock, exact-ms `ffprobe` trim `8000ms` with `0ms` drift across 3 SKU variants + Launch Pack `.zip`)! |
+| **AI Music Video Director & BPM Beat-Grid Studio (`v5.7.0`)** | **Multi-Voice Song Blueprint** (`Voice 1/2/3/All Chorus`) + **Suno v5.5 `Exclude Styles` Negative Guard**, **Mandatory Vocal-Only Stem Isolation & `<=15s` Phrase-Aligned Chunker** (never lip-syncs to instruments!), **6-Panel A-Pose & `8mm` Dark-Room Fisheye Character Swap Contact Sheet**, **Vocal-Driven Dual-State RTX Twin**, and **BPM-Grid Beat-Synced Auto-Assembler** (`124 BPM · 10 Beat Cuts`, clip audio stripped `-an`, re-muxed to `-14 LUFS` Full Master Mix + `.zip`)! |
 | **Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (`v5.6.0`)** | Compiles the full **8-Section Verbatim Timeline Prompt** (`FORMAT / SUBJECT / WARDROBE / ENVIRONMENT / STYLE ANCHOR / DELIVERY / LOGIC RULE / NEGATIVE PROMPT / ACTION`) with **Dual-Anchor Face (`@image_1`) + Full-Body Outfit Lock (`@image_2`)**, **5 Clone Use-Case Formats** (`Studio Talking-Head`, `Tokyo Street Vlog`, `VFX Reel Hook`, `Brand Spec Ad`, `AI Podcast Host`), **4 Natural Gaze Choreography Presets**, **I2V Reference Shortcut**, **Automatic Micro-Pause Injection (`[pause 0.45s]`)**, **`<= 13s` Audio Reference Chunker** (auto-slicing `.mp3` chunks guaranteed under 13s for Kling/Seedance/Wan lipsync), **Dual-State Speech-Reactive RTX Neural Twin Clone Preview (`-14.7 LUFS`)**, **GlyphSmith Ed25519**, and a 1-click **Timeline Kit `.zip`**! |
 | **AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Lock (`v5.5.0`)** | 9-Question Realism Intake Skill + **Anti-AI Vocabulary Rewriter** (`"freckles"` → `"subtle melanin clustering with irregular sizing and organic depth"`) + **6 Skin Imperfection Anchors + 3-Layer Lived-In Room + Anti-Plastic Negative Prompt** → generates genuine candid smartphone-selfie personas on local **RTX SDXL (`15.8s`)** with a deterministic **`24mm` Optical Phone-Cam FX** pass (barrel distortion, vignette, indoor sensor grain), PLUS a **4-Stage Sovereign Voice Consistency Pipeline** (Spectral Speech Enhance `75–90%` wet/dry + Locked Voice Identity + Procedural Café/Car/Street Ambience Re-Injection + `-14 LUFS` MP4 re-mux in `2.9s`)! |
 | **Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator (`v5.4.0`)** | Generates **3 competing `1280×720` High-CTR Thumbnail Variants** (`Curiosity Gold`, `Cyan/Crimson Split`, `Arcade Neon Pop`) with oversized baked impact typography & your circular Digital Twin reaction cutout + **5 scored Viral Title Variants** (`Curiosity Gap`, `Clarity`, `Mobile-Safe Length` via local Ollama or CTR heuristics), lets you live-test any Thumbnail × Title combo inside a **YouTube Desktop & Mobile Home Feed A/B Simulator**, and exports a 1-click Ed25519-sealed **CTR Launch Pack `.zip`** (`0.6s` live)! |
@@ -86,7 +90,35 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (`v5.6.0`)
+### 1. 5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine (`v6.0.0`)
+
+#### 5 Portable `SKILL.md` Files (`STYLE` vs `FINISH`) · `ffprobe` Voice-Timed Hard Cuts (`0.0s–14.1s`) + Mouthless Robot Lock · Broadcast `FINISH` (`-15.7 LUFS`) + `3s` Tail Continuity + `2.0m` Doorway Plate (`0.83 MB` `.zip`)
+![5-Skill Modular Cartoon Show Bible and Voice-Timed Episode Engine v6.0.0](docs/screenshots/73-cartoon-5skill-show-bible-v60.png)
+
+---
+
+### 2. Music-First Game Trailer Architect & 8-Block Sequence Compiler (`v5.9.0`)
+
+#### `110 BPM` Music-First Anchor · 2-View `18%` Neutral Gray Prop Sheet · 8-Block Multi-Shot Prompt · Shot #2 Critique Patch · `1920×1080` De-AI LUT Finalize (`-16.2 LUFS` · `0.79 MB` `.zip`)
+![Music-First Game Trailer Architect and 8-Block Sequence Compiler v5.9.0](docs/screenshots/72-trailer-architect-8block-v59.png)
+
+---
+
+### 3. Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory (`v5.8.0`)
+
+#### Zero-Subject Style Block (`CLEAN ✓`) · `4:5` Product Sheet (`@Image1`) + Front Label Lock (`@Image2`) · 3 Deduplicated SKU Variants Locked to `8000ms` (`0ms` Drift · `-15.9 LUFS` · `0.88 MB` `.zip`)
+![Cinematic Ad Studio Label Authority and Ad Multiplier v5.8.0](docs/screenshots/71-ad-multiplier-label-authority-v58.png)
+
+---
+
+### 4. AI Music Video Director & BPM Beat-Grid Studio (`v5.7.0`)
+
+#### `124 BPM · 10 Beat Cuts` · Suno `Exclude Styles` Guard · Isolated Vocal-Only Stem + `2× <=15s` Lip-Sync Chunks · 8mm Dark-Room Fisheye RTX Twin (`-15.3 LUFS` · `2.56 MB` `.zip`)
+![AI Music Video Director and BPM Beat-Grid Studio v5.7.0](docs/screenshots/70-music-video-director-v57.png)
+
+---
+
+### 5. Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (`v5.6.0`)
 
 #### Dual-Anchor `@image_1 + @image_2` + Compiled 8-Section Verbatim Timeline Prompt (`FORMAT..ACTION` + `[pause 0.45s]`) + `2× <=13s` `.mp3` Audio Chunks + Dual-State RTX Twin Preview (`-14.7 LUFS` · `1.51 MB` `.zip` Kit)
 ![Sovereign Avatar Clone Timeline Director and Dual-Anchor Outfit Lock v5.6.0](docs/screenshots/69-avatar-clone-timeline-director-v56.png)
@@ -300,7 +332,11 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`5.6.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`6.0.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST/DELETE /api/media/cartoon-bible/*` | **v6.0** 5-Skill Portable Cartoon Show Bible (`SKILL.md` + `visual-style.md`), Outfit-Only Edit, Empty `2.0m` Plate, Voice-Timed Cuts & `3s` Tail `.zip` |
+| `GET/POST/DELETE /api/media/trailer/*` | **v5.9** Music-First Game Trailer Architect (`2-View 18% Gray Prop`, 8-Block Compiler, `480p` Draft → Shot Patch → `1080p` De-AI Master `.zip`) |
+| `GET/POST/DELETE /api/media/ad-multiplier/*` | **v5.8** Cinematic Ad Studio (Zero-Subject Lookbook, `4:5` Sheet + `@Image2` Label Lock, SHA-256 Exact-ms SKU Multiplier `.zip`) |
+| `GET/POST/DELETE /api/media/music-video/*` | **v5.7** AI Music Video Director (Multi-Voice Blueprint, Vocal-Only Stem Isolation & `<=15s` Chunks, 8mm Fisheye Swap & BPM-Grid Master `.zip`) |
 | `GET/POST/DELETE /api/media/clone-director/*` | **v5.6** Sovereign Avatar Clone Timeline Director (Dual-Anchor Outfit Lock, 8-Section Timeline Prompt, `<=13s` Audio Chunker, Dual-State Preview & `.zip`) |
 | `GET/POST/DELETE /api/media/realism-lab/*` | **v5.5** 9-Question UGC Realism Intake, Anti-AI Rewriter, `24mm` Phone-Cam Optical FX & 4-Stage Voice Consistency Lock |
 | `GET/POST/DELETE /api/media/ctr-lab/*` | **v5.4** Sovereign CTR Thumbnail A/B Lab (`3× 1280×720` Thumbnails, 5 Scored Titles, Feed Preview & `.zip`) |
@@ -335,8 +371,12 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v5.6.0`)
+## Release History (`v1.0.0` → `v6.0.0`)
 
+- **`v6.0.0`**: 5-Skill Modular Cartoon Show Bible & Voice-Timed Multi-Shot Episode Engine (5 Portable `SKILL.md` Files separating `STYLE` vs `FINISH`, Outfit-Only `@image1` Edit, Empty Location Plate + `2.0m` Doorway Scale Anchor, `ffprobe` Voice-Timed Hard Cuts, Mouthless Robot Lock, Broadcast `FINISH` Post-Processor & `3s` Tail Continuity `.zip`)
+- **`v5.9.0`**: Music-First Game Trailer Architect & 8-Block Sequence Compiler (Soundtrack BPM Lock, 2-View `18%` Neutral Gray Prop/Vehicle Sheet, Location-Without-Reference Pure Text Trick, Video Character Elements + Phone-Speaker DSP, 8-Block Prompt, `480p` Draft → Shot Critique Patch → `1080p` De-AI Optical Depth/LUT Finalize)
+- **`v5.8.0`**: Sovereign Cinematic Ad Studio, Label Authority & Ad Multiplier SKU Factory (Zero-Subject Lookbook Style Block + 3 Levers, `<=5s` `9:16` Scroll-Stopper vs Benefit Narrative, `4:5` Product Sheet + `@Image2` Label Authority + Shot-Scale Typography Guardrail, SHA-256 Deduplicated Exact-ms SKU Multiplier `.zip`)
+- **`v5.7.0`**: Sovereign AI Music Video Director & BPM Beat-Grid Studio (Multi-Voice Song Blueprint, Suno v5.5 `Exclude Styles` Guard, Mandatory Vocal-Only Stem Isolation & `<=15s` Chunks, 6-Panel A-Pose & `8mm` Fisheye Swap Contact Sheet, BPM-Grid Beat-Synced Master at `-14 LUFS`)
 - **`v5.6.0`**: Sovereign Avatar Clone Timeline Director & Dual-Anchor Outfit Lock (Dual-Anchor `@image_1 + @image_2`, 5 Clone Use-Case Formats, 4 Natural Gaze Choreography Presets, 8-Section Verbatim Timeline Prompt, `[pause 0.45s]` Natural Pause Injector, `<=13s` `.mp3` Audio Chunker, Dual-State RTX Twin Preview at `-14 LUFS`, GlyphSmith Ed25519 & Timeline Kit `.zip`)
 - **`v5.5.0`**: AI Influencer Realism Lab, `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Consistency Lock (9-Question Realism Intake, Anti-AI Vocabulary Rewriter, 6 Skin Imperfection Anchors + 3-Layer Lived-In Room, RTX SDXL Candid Portrait + `24mm` Optical FX & 4-Stage Spectral Enhance + Ambience + `-14 LUFS` Voice Lock)
 - **`v5.4.0`**: Sovereign CTR Thumbnail A/B Lab & Hook Title Simulator (`3× 1280×720` Thumbnails, 5 Scored Viral Titles, Live YouTube Desktop/Mobile Feed A/B Previewer & CTR Launch Pack `.zip`)
@@ -363,7 +403,7 @@ HOST=0.0.0.0 PORT=3002 npm start
 ## Tests, Lint & Build
 
 ```bash
-npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v5.6.0, 100% offline deterministic)
+npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v6.0.0, 100% offline deterministic)
 npm run lint     # ESLint (0 errors / 0 warnings)
 npm run build    # Production Vite bundle -> dist/
 ```

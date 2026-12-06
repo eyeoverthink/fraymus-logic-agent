@@ -70,9 +70,11 @@ import {
   deleteChannelBatch,
   deleteCinemaSequence,
   compileAdBlueprintCore,
+  compileCartoonShowBibleCore,
   compileMusicVideoBlueprintCore,
   compileTrailerSequenceCore,
   deleteAdMultiplierPack,
+  deleteCartoonSkillBibleRun,
   deleteCloneDirectorRun,
   deleteCtrAbPack,
   deleteMusicVideoRun,
@@ -110,6 +112,7 @@ import {
   getAdMultiplierContext,
   getAudioMasteringContext,
   getAutonomousFilmContext,
+  getCartoonSkillBibleContext,
   getChannelBatchContext,
   getCinemaStudioContext,
   getCloneDirectorContext,
@@ -142,6 +145,7 @@ import {
   probeBlender,
   probeComfyUI,
   produceAdMultiplierPackCore,
+  produceCartoonEpisodePackCore,
   produceCloneTimelinePackCore,
   produceDialogueEpisodeCore,
   produceMusicVideoPackCore,
@@ -511,7 +515,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "5.9.0",
+          version: "6.0.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1755,6 +1759,24 @@ export function createAppServer({
         const trlDelMatch = pathname.match(/^\/api\/media\/trailer\/([^/]+)$/);
         if (method === "DELETE" && trlDelMatch) {
           return sendJson(res, 200, deleteTrailerRun(db, decodeURIComponent(trlDelMatch[1])));
+        }
+
+        // FRAYMUS v6.0.0 — Sovereign 5-Skill Modular Cartoon Show Bible & Voice-Timed Episode Engine
+        if (method === "GET" && pathname === "/api/media/cartoon-bible/context") {
+          return sendJson(res, 200, getCartoonSkillBibleContext(db));
+        }
+        if (method === "POST" && pathname === "/api/media/cartoon-bible/compile") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { bible: compileCartoonShowBibleCore(body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/cartoon-bible/produce") {
+          const body = await readJsonBody(req);
+          const out = await produceCartoonEpisodePackCore(db, mediaDir, body || {});
+          return sendJson(res, 201, out);
+        }
+        const cbibDelMatch = pathname.match(/^\/api\/media\/cartoon-bible\/([^/]+)$/);
+        if (method === "DELETE" && cbibDelMatch) {
+          return sendJson(res, 200, deleteCartoonSkillBibleRun(db, decodeURIComponent(cbibDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

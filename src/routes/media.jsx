@@ -68,6 +68,7 @@ import AvatarCloneDirectorPanel from "@/components/media/AvatarCloneDirectorPane
 import MusicVideoDirectorPanel from "@/components/media/MusicVideoDirectorPanel";
 import AdMultiplierPanel from "@/components/media/AdMultiplierPanel";
 import TrailerArchitectPanel from "@/components/media/TrailerArchitectPanel";
+import CartoonSkillBiblePanel from "@/components/media/CartoonSkillBiblePanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -380,7 +381,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v5.9
+              FORGE Pro Studio · v6.0
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -464,6 +465,9 @@ export default function MediaForgePage() {
           </TabsTrigger>
           <TabsTrigger value="trailer-architect" className="text-xs gap-1.5 font-semibold">
             <Film className="w-3.5 h-3.5 text-amber-500" /> Game Trailer Architect (v5.9)
+          </TabsTrigger>
+          <TabsTrigger value="cartoon-bible" className="text-xs gap-1.5 font-semibold">
+            <BookOpen className="w-3.5 h-3.5 text-violet-500" /> 5-Skill Show Bible (v6.0)
           </TabsTrigger>
           <TabsTrigger value="studio" className="text-xs gap-1.5">
             <Film className="w-3.5 h-3.5" /> Pro Video Studio
@@ -580,6 +584,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: MUSIC-FIRST GAME TRAILER ARCHITECT (v5.9.0) */}
         <TabsContent value="trailer-architect" className="space-y-5">
           <TrailerArchitectPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: 5-SKILL MODULAR CARTOON SHOW BIBLE (v6.0.0) */}
+        <TabsContent value="cartoon-bible" className="space-y-5">
+          <CartoonSkillBiblePanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

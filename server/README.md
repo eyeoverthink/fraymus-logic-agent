@@ -1,6 +1,6 @@
 # FRAYMUS Backend Engine (`server/`)
 
-The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.6.0`)** — zero external web frameworks, built-in `node:http`, `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
+The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.0.0`)** — zero external web frameworks, built-in `node:http`, `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
 
 ---
 
@@ -14,7 +14,7 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.6
 | `server/llm.js` | Provider-agnostic LLM router (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
 | `server/ollama.js` | Local Ollama model discovery and 1-click multi-model Fleet auto-wiring |
 | `server/env.js` | Lightweight `.env` loader |
-| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v5.6.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
+| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v6.0.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
 
 ## Logic Chain Subsystem (`server/chain/`)
 
@@ -28,6 +28,10 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v5.6
 
 | Module | Milestone | Responsibility |
 | :--- | :--- | :--- |
+| `cartoonSkillBible.js` | `v6.0.0` | 5-Skill Portable Cartoon Show Bible (`SKILL.md` + `visual-style.md` separating `STYLE` vs `FINISH`), Outfit-Only `@image1` Edit, Empty `2.0m` Doorway Plate, `ffprobe` Voice-Timed Hard Cuts, Mouthless Robot Lock, Broadcast `FINISH` & `3s` Tail Continuity `.zip` |
+| `trailerArchitect.js` | `v5.9.0` | Music-First Game Trailer Architect, 2-View `18%` Gray Prop Sheet, Location-Without-Reference Text Trick, Phone-Speaker DSP, 8-Block Sequence Compiler, `480p` Draft → Shot Critique Patch → `1080p` De-AI LUT Finalize `.zip` |
+| `adMultiplierStudio.js` | `v5.8.0` | Lookbook Zero-Subject Style Block + 3 Levers, `4:5` Product Sheet + `@Image2` Label Authority + Typography Guardrail, SHA-256 Deduplicated Exact-ms SKU Multiplier `.zip` |
+| `musicVideoDirector.js` | `v5.7.0` | Multi-Voice Lyric Blueprint, Suno `Exclude Styles` Guard, Mandatory Vocal-Only Stem Isolation & `<=15s` Chunks, 6-Panel A-Pose & `8mm` Fisheye Swap Sheet, BPM-Grid Beat-Synced Master (`-14 LUFS`) `.zip` |
 | `avatarCloneDirector.js` | `v5.6.0` | Dual-Anchor Outfit Lock (`@image_1 + @image_2`), 5 Clone Use Cases, 4 Gaze Presets, 8-Section Verbatim Timeline Prompt, `[pause 0.45s]` Injector, `<=13s` `.mp3` Audio Chunker, Dual-State RTX Twin Preview (`-14 LUFS`) & `.zip` Kit |
 | `influencerRealismLab.js` | `v5.5.0` | 9-Question UGC Realism Intake, Anti-AI Vocabulary Rewriter, 6 Skin Imperfection Anchors + 3-Layer Lived-In Room, RTX SDXL + `24mm` Phone-Cam Optical FX & 4-Stage Sovereign Voice Consistency Lock |
 | `thumbnailCtrLab.js` | `v5.4.0` | 3-variant `1280×720` High-CTR Thumbnail compositor (with circular Digital Twin cutout) + 5-title Ollama/heuristic CTR scorer + CTR Launch Pack `.zip` |
