@@ -9,6 +9,7 @@ import path from "node:path";
 import { getOrCreateAgencyKeypair } from "../sva.js";
 import { listAutonomousFilmRuns, updateAutonomousFilmRun } from "./autonomousFilmAgent.js";
 import { stampProvenanceGlyph, verifyProvenanceGlyph } from "./glyphsmith.js";
+import { triagePremiereRevisionCore } from "./agencyOs.js";
 
 // ========================================================================= Pure-Node.js PKZIP Builder (Zero Deps)
 const CRC32_TABLE = (() => {
@@ -655,7 +656,9 @@ export function recordPremiereFeedbackCore(
     });
   }
 
-  return { portal: updated, feedback: entry };
+  const revisionTriage = triagePremiereRevisionCore(db, slug, entry);
+
+  return { portal: updated, feedback: entry, revision_triage: revisionTriage };
 }
 
 // ========================================================================= Standalone Cinema Screening Room HTML (/premiere/:slug)
@@ -732,6 +735,11 @@ export function buildPremierePortalHtml(portal) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Premiere Screening Room — ${escapeHtml(portal.title)}</title>
+  <meta property="og:title" content="Premiere Screening Room — ${escapeHtml(portal.title)}" />
+  <meta property="og:description" content="${escapeHtml(portal.brief || "Sovereign Ed25519-verified premiere screening room.")}" />
+  <meta property="og:type" content="video.other" />
+  ${thumbUrl ? `<meta property="og:image" content="${thumbUrl}" />` : ""}
+  <meta name="twitter:card" content="summary_large_image" />
   <style>
     :root { --bg:#070911; --panel:#0d111e; --border:#1f2740; --text:#f3f5fa; --muted:#94a3b8; --emerald:#10b981; --amber:#f59e0b; --cyan:#38bdf8; --indigo:#8b5cf6; }
     * { box-sizing: border-box; }
@@ -824,7 +832,6 @@ export function buildPremierePortalHtml(portal) {
         <a class="btn btn-primary" href="${escapeHtml(portal.release_zip_url)}" download>⬇ Download Release Kit .zip (${zipSizeLabel})</a>
         <button class="btn btn-violet" type="button" id="copy-share-btn">🔗 Copy Share Link</button>
         ${hasThreeJs ? `<a class="btn btn-cyan" href="${escapeHtml(portal.extra_assets.standalone_html_url)}" target="_blank" rel="noreferrer">◈ Open 3D Showcase ↗</a>` : ""}
-        <a class="btn btn-ghost" href="/media">← Apex Cockpit</a>
         <a class="btn btn-ghost" href="${escapeHtml(portal.manifest_url)}" download>Manifest JSON</a>
       </div>
     </header>
@@ -847,13 +854,14 @@ export function buildPremierePortalHtml(portal) {
                   <button type="button" id="cc-toggle" class="cc-btn">CC ON · WebVTT</button>
                 </div>
               </div>`
-            : `<div class="tabs">
-                <button class="tab active" type="button" data-view="yt">16:9 YouTube Master</button>
-                <button class="tab" type="button" data-view="reels">9:16 Shorts / Reels</button>
-                <button class="tab" type="button" data-view="sq">1:1 LinkedIn / X</button>
-                <button class="tab" type="button" data-view="thumb">1280×720 Thumbnail</button>
-              </div>`
+            : ""
         }
+        <div class="tabs">
+          <button class="tab active" type="button" data-view="yt">16:9 YouTube Master</button>
+          <button class="tab" type="button" data-view="reels">9:16 Shorts / Reels</button>
+          <button class="tab" type="button" data-view="sq">1:1 LinkedIn / X</button>
+          <button class="tab" type="button" data-view="thumb">1280×720 Thumbnail</button>
+        </div>
         <div class="stage-box" id="stage-box">
           <video id="main-video" src="${ytUrl}" poster="${thumbUrl}" controls playsinline crossorigin="anonymous">
             ${defaultLoc?.vtt_url ? `<track id="main-track" kind="subtitles" srclang="${escapeHtml(defaultLoc.code)}" label="${escapeHtml(defaultLoc.name)}" src="${escapeHtml(defaultLoc.vtt_url)}" default />` : ""}

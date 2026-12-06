@@ -1,8 +1,21 @@
 #!/usr/bin/env node
-// FRAYMUS v6.7.0 — Zero-Dependency Stdio JSON-RPC 2.0 MCP Server (6 SVA v2.1 Verification Tools)
-// Drop into Claude Code, Cursor, Codex, or any MCP client: `node server/sva-mcp.mjs`
+// FRAYMUS v9.0.0 — Zero-Dependency MCP Server (16 TDQS A-Grade Verification, Agency & Studio Tools)
+// Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
+import path from "node:path";
 import readline from "node:readline";
+import { fileURLToPath } from "node:url";
+import { createDatabase } from "./db.js";
+import { runChainCore } from "./chain/engine.js";
+import { getOrCreateAgencyKeypair } from "./sva.js";
+import { createDiscoveryBriefCore } from "./media/agencyFactoryHub.js";
+import {
+  auditRightsClearanceCore,
+  exportTimelineOtioCore,
+  generateAgencyQuoteCore,
+  triagePremiereRevisionCore,
+} from "./media/agencyOs.js";
+import { listPremierePortals, verifyPremierePortalCore } from "./media/premierePortal.js";
 import {
   normalizeSpokenPii,
   runAll14AdversarialAttacks,
@@ -12,98 +25,645 @@ import {
   scanUnicodeStego,
 } from "./media/svaSecurityHub.js";
 
-const TOOLS = [
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(__dirname, "..");
+
+export const TOOLS = [
   {
     name: "sva_seal_stream",
+    title: "SVA Streaming PII & Secret Sealer",
     description: "Split-token streaming PII & API-key redaction with strict round-trip unseal verification.",
-    inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+    annotations: {
+      title: "SVA Streaming PII & Secret Sealer",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        text: { type: "string", description: "Raw text or secret-containing payload to seal across token boundaries." },
+      },
+      required: ["text"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        sealed_text: { type: "string", description: "Redacted text with deterministic placeholders." },
+        sealed_count: { type: "number", description: "Number of redacted secrets/PII tokens." },
+        strict_unseal_roundtrip_ok: { type: "boolean", description: "Whether strict unseal round-trip matches original." },
+      },
+    },
   },
   {
     name: "sva_scan_unicode_stego",
+    title: "Unicode Stego & Injection Scanner",
     description: "Detect and strip zero-width, bidi, variation-selector & tag Unicode stego and prompt injections.",
-    inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+    annotations: {
+      title: "Unicode Stego & Injection Scanner",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        text: { type: "string", description: "Untrusted text to scan for invisible Unicode stego and prompt injections." },
+      },
+      required: ["text"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        flagged: { type: "boolean" },
+        hidden_char_count: { type: "number" },
+        injection_hits: { type: "array", items: { type: "string" } },
+        cleaned_text: { type: "string" },
+      },
+    },
   },
   {
     name: "sva_voice_shield",
+    title: "Spoken-PII Voice Shield",
     description: "Normalize spoken-word digits into canonical numbers and redact PII before TTS synthesis.",
-    inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+    annotations: {
+      title: "Spoken-PII Voice Shield",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        text: { type: "string", description: "Voice script containing spoken-word numbers or sensitive PII." },
+      },
+      required: ["text"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        normalized: { type: "string" },
+        converted_runs: { type: "number" },
+        sealed: { type: "object" },
+      },
+    },
   },
   {
     name: "sva_scan_l0_exploits",
+    title: "L0 CVE & Exploit Pattern Scanner",
     description: "NFKC + multi-decode + Log4j lookup folding scanner for CVE-2021-44228, CVE-2024-3400, CVE-2022-22965 & secrets.",
-    inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+    annotations: {
+      title: "L0 CVE & Exploit Pattern Scanner",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        text: { type: "string", description: "Logs, config, or untrusted text to scan for L0 exploit payloads." },
+      },
+      required: ["text"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        finding_count: { type: "number" },
+        genesis_root: { type: "string" },
+        findings: { type: "array", items: { type: "object" } },
+      },
+    },
   },
   {
     name: "sva_epistemic_judge",
+    title: "Calibrated 2-Pass Epistemic Judge",
     description: "Calibrated 2-pass Epistemic Judge verifying verbatim quotes, invented new_terms, planted-fake trap & Wilson CI.",
+    annotations: {
+      title: "Calibrated 2-Pass Epistemic Judge",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: "object",
-      properties: { source_text: { type: "string" }, draft_text: { type: "string" } },
+      additionalProperties: false,
+      properties: {
+        source_text: { type: "string", description: "Ground-truth reference document." },
+        draft_text: { type: "string", description: "Draft claim or output to audit against source_text." },
+      },
       required: ["source_text", "draft_text"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        verdict: { type: "string" },
+        wilson_ci: { type: "object" },
+      },
     },
   },
   {
     name: "sva_run_14_attacks",
+    title: "14-Attack Adversarial HMAC & Stego Lab",
     description: "Run deterministic sequential 14-attack adversarial HMAC-SHA256 & stego verification lab.",
-    inputSchema: { type: "object", properties: { replayProtection: { type: "boolean" } } },
+    annotations: {
+      title: "14-Attack Adversarial HMAC & Stego Lab",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        replayProtection: { type: "boolean", description: "Enable replay nonce verification defense (default true)." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        all_defended: { type: "boolean" },
+        passed_count: { type: "number" },
+        total_attacks: { type: "number" },
+      },
+    },
+  },
+  {
+    name: "fraymus_health_summary",
+    title: "FRAYMUS Studio Health & Key Summary",
+    description: "Read studio version 9.0.0, agency Ed25519 fx_id, fleet slot count, chain run count, and published premiere count.",
+    annotations: {
+      title: "FRAYMUS Studio Health & Key Summary",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {},
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        version: { type: "string" },
+        fx_id: { type: "string" },
+        fleet_count: { type: "number" },
+        chain_runs_count: { type: "number" },
+        premieres_count: { type: "number" },
+      },
+    },
+  },
+  {
+    name: "fraymus_list_agents",
+    title: "List FRAYMUS Agent Fleet Slots",
+    description: "List seeded & forged Chandra and MD Media agent slots filtered optionally by domain or role.",
+    annotations: {
+      title: "List FRAYMUS Agent Fleet Slots",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        domain: { type: "string", description: "Optional filter: core, software, media, or research." },
+        role: { type: "string", description: "Optional filter: Architect, Algorithm, Critic, Integrator, Reviewer, Specialist." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        count: { type: "number" },
+        agents: { type: "array", items: { type: "object" } },
+      },
+    },
+  },
+  {
+    name: "fraymus_run_logic_chain",
+    title: "Run 4-Stage FRAYMUS Logic Chain",
+    description: "Execute the 4-stage Architect->Algorithm->Critic->Integrator Logic Chain with JEV voting and Ed25519 SVA receipt.",
+    annotations: {
+      title: "Run 4-Stage FRAYMUS Logic Chain",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        prompt: { type: "string", description: "Task prompt to synthesize and audit." },
+        task_mode: { type: "string", enum: ["software", "media", "research"], description: "Chain specialization mode." },
+        auto_promote_memory: { type: "boolean", description: "Automatically promote verified claim to Chandra memory." },
+      },
+      required: ["prompt"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        run_id: { type: "string" },
+        jev_status: { type: "string" },
+        jev_score: { type: "number" },
+        fx_id: { type: "string" },
+        final_artifact: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "fraymus_intake_lead",
+    title: "Classify & Store Discovery Lead",
+    description: "Classify a client discovery inquiry (A/B/C opportunity) with verbatim pain quotes and persist it to FRAYMUS leads.",
+    annotations: {
+      title: "Classify & Store Discovery Lead",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        client_name: { type: "string", description: "Lead person or company name." },
+        email: { type: "string", description: "Contact email address." },
+        website_url: { type: "string", description: "Optional client website URL." },
+        source_code: { type: "string", description: "Attribution source tag (e.g. mcp, biz-f, showcase)." },
+        notes: { type: "string", description: "Discovery notes describing pain points and goals." },
+      },
+      required: ["client_name", "notes"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        lead: { type: "object" },
+      },
+    },
+  },
+  {
+    name: "fraymus_generate_quote",
+    title: "Generate Good/Better/Best Agency Quote",
+    description: "Mint an Ed25519-signed Good/Better/Best Statement of Work & pricing quote with local GPU estimates and deposit splits.",
+    annotations: {
+      title: "Generate Good/Better/Best Agency Quote",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        client_name: { type: "string", description: "Client name." },
+        project_title: { type: "string", description: "Project or campaign title." },
+        deliverables: { type: "array", items: { type: "string" }, description: "Requested deliverables list." },
+        languages: { type: "array", items: { type: "string" }, description: "Target language codes (e.g. ['en', 'es'])." },
+        rush: { type: "boolean", description: "Rush turnaround multiplier." },
+        commercial_buyout: { type: "boolean", description: "Include full paid-media commercial buyout." },
+      },
+      required: ["client_name", "project_title"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        quote: { type: "object" },
+      },
+    },
+  },
+  {
+    name: "fraymus_list_premieres",
+    title: "List Published Premiere Portals",
+    description: "List published Sovereign Client Premiere Screening Rooms (/premiere/:slug) and their client sign-off status.",
+    annotations: {
+      title: "List Published Premiere Portals",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {},
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        count: { type: "number" },
+        items: { type: "array", items: { type: "object" } },
+      },
+    },
+  },
+  {
+    name: "fraymus_verify_premiere",
+    title: "Verify Premiere Portal Cryptography",
+    description: "Run offline Ed25519 signature + SHA-256 multi-file release bundle integrity check for a published premiere slug.",
+    annotations: {
+      title: "Verify Premiere Portal Cryptography",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        slug: { type: "string", description: "Premiere portal URL slug." },
+      },
+      required: ["slug"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        signature_valid: { type: "boolean" },
+        all_files_intact: { type: "boolean" },
+        checked_count: { type: "number" },
+      },
+    },
+  },
+  {
+    name: "fraymus_triage_revision",
+    title: "Triage Premiere Client Revision",
+    description: "Parse timecode, dubbing language, audio mix, and thumbnail notes from client feedback into patch tickets and sync engagements.",
+    annotations: {
+      title: "Triage Premiere Client Revision",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        slug: { type: "string", description: "Premiere portal slug." },
+        reviewer_name: { type: "string", description: "Client reviewer name." },
+        verdict: { type: "string", enum: ["approved_for_launch", "revision_requested"] },
+        notes: { type: "string", description: "Client feedback notes with optional [MM:SS] timecodes." },
+      },
+      required: ["slug", "notes"],
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        slug: { type: "string" },
+        verdict: { type: "string" },
+        patch_tickets: { type: "array", items: { type: "object" } },
+        synced_engagement_id: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "fraymus_export_otio",
+    title: "Export NLE Timeline to OTIO + FCPXML",
+    description: "Export multi-track video/audio timeline clips into portable OpenTimelineIO (.otio v0.16 JSON) and Final Cut Pro XML (FCPXML 1.10).",
+    annotations: {
+      title: "Export NLE Timeline to OTIO + FCPXML",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        title: { type: "string", description: "Timeline project title." },
+        fps: { type: "number", description: "Frame rate (default 24)." },
+        clips: { type: "array", items: { type: "object" }, description: "Video clip sequence entries." },
+        audio_clips: { type: "array", items: { type: "object" }, description: "Optional audio stem clip entries." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        clip_count: { type: "number" },
+        total_duration_sec: { type: "number" },
+        otio: { type: "object" },
+        fcpxml: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "fraymus_check_rights_clearance",
+    title: "Check Pre-Premiere Rights Clearance",
+    description: "Evaluate commercial TTS licensing, Digital Twin consent, third-party asset rights & C2PA readiness before distribution (ALLOW/WARN/BLOCK).",
+    annotations: {
+      title: "Check Pre-Premiere Rights Clearance",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        title: { type: "string", description: "Production or campaign title." },
+        commercial_use: { type: "boolean", description: "Whether release is for commercial/paid distribution." },
+        strict_commercial: { type: "boolean", description: "Escalate consumer TTS warnings to BLOCK." },
+        voice_engine: { type: "string", description: "TTS/voice engine identifier (e.g. edge-tts, voicestudio, piper)." },
+        uses_digital_twin: { type: "boolean", description: "Whether a human Digital Twin likeness appears." },
+        twin_consent_verified: { type: "boolean", description: "Whether signed biometric likeness consent is verified." },
+        music_source: { type: "string", description: "Origin of music stems (e.g. procedural, ace-step, licensed)." },
+        c2pa_ready: { type: "boolean", description: "Whether Ed25519 / C2PA provenance manifest is attached." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        status: { type: "string" },
+        ok: { type: "boolean" },
+        blockers: { type: "array", items: { type: "object" } },
+        warnings: { type: "array", items: { type: "object" } },
+        clearance_hash: { type: "string" },
+      },
+    },
   },
 ];
 
-function send(obj) {
-  process.stdout.write(`${JSON.stringify(obj)}\n`);
-}
+export function createFraymusMcpHandler({ getDb, mediaDir } = {}) {
+  let cachedDb = null;
+  const resolveDb = () => {
+    if (getDb) return getDb();
+    if (!cachedDb) {
+      const dbPath = process.env.FRAYMUS_DB_PATH || path.join(ROOT_DIR, "data", "fraymus.db");
+      cachedDb = createDatabase(dbPath);
+      cachedDb.seedWorkspaceIfEmpty();
+    }
+    return cachedDb;
+  };
+  const resolvedMediaDir = mediaDir || process.env.FRAYMUS_MEDIA_DIR || path.join(ROOT_DIR, "data", "media");
 
-function handleCall(name, args = {}) {
-  if (name === "sva_seal_stream") return runStreamSealScan(args.text || "");
-  if (name === "sva_scan_unicode_stego") return scanUnicodeStego(args.text || "");
-  if (name === "sva_voice_shield") {
-    const v = normalizeSpokenPii(args.text || "");
-    return { ...v, sealed: runStreamSealScan(v.normalized) };
-  }
-  if (name === "sva_scan_l0_exploits") return scanL0Exploits(args.text || "");
-  if (name === "sva_epistemic_judge") return runEpistemicJudgeAudit(null, args);
-  if (name === "sva_run_14_attacks") return runAll14AdversarialAttacks({ replayProtection: args.replayProtection !== false });
-  throw new Error(`Unknown MCP tool: ${name}`);
-}
+  async function callTool(name, args = {}) {
+    // 6 Stateless SVA Security & Verification tools (no SQLite init needed)
+    if (name === "sva_seal_stream") return runStreamSealScan(args.text || "");
+    if (name === "sva_scan_unicode_stego") return scanUnicodeStego(args.text || "");
+    if (name === "sva_voice_shield") {
+      const v = normalizeSpokenPii(args.text || "");
+      return { ...v, sealed: runStreamSealScan(v.normalized) };
+    }
+    if (name === "sva_scan_l0_exploits") return scanL0Exploits(args.text || "");
+    if (name === "sva_epistemic_judge") return runEpistemicJudgeAudit(null, args);
+    if (name === "sva_run_14_attacks") return runAll14AdversarialAttacks({ replayProtection: args.replayProtection !== false });
+    if (name === "fraymus_export_otio") return exportTimelineOtioCore(args || {});
 
-const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
-rl.on("line", (line) => {
-  const trimmed = line.trim();
-  if (!trimmed) return;
-  let req;
-  try {
-    req = JSON.parse(trimmed);
-  } catch {
-    return;
+    // DB-backed FRAYMUS tools
+    const db = resolveDb();
+
+    if (name === "fraymus_check_rights_clearance") {
+      return auditRightsClearanceCore(db, args || {});
+    }
+    if (name === "fraymus_health_summary") {
+      const kp = getOrCreateAgencyKeypair(db);
+      return {
+        version: "9.0.0",
+        fx_id: kp.fxId,
+        fleet_count: db.listAgentSlots().length,
+        chain_runs_count: db.listChainRuns({ limit: 500 }).length,
+        premieres_count: listPremierePortals(db).length,
+        mcp_tools_count: TOOLS.length,
+      };
+    }
+    if (name === "fraymus_list_agents") {
+      const agents = db.listAgentSlots({
+        domain: args.domain || undefined,
+        role: args.role || undefined,
+      });
+      return {
+        count: agents.length,
+        agents: agents.map((a) => ({
+          id: a.id,
+          slot_code: a.slot_code,
+          name: a.name,
+          role: a.role,
+          domain: a.domain,
+          is_active: a.is_active,
+          runs_completed: a.runs_completed,
+        })),
+      };
+    }
+    if (name === "fraymus_run_logic_chain") {
+      const res = await runChainCore(db, {
+        prompt: String(args.prompt || ""),
+        task_mode: args.task_mode || "software",
+        auto_promote_memory: Boolean(args.auto_promote_memory),
+      });
+      return {
+        run_id: res.run.id,
+        title: res.run.title,
+        jev_status: res.run.jev_status,
+        jev_score: res.run.jev_score,
+        fx_id: res.sva?.fxId || "",
+        specialists_recruited: res.sva?.specialists_recruited || [],
+        stage0_crystallized: res.sva?.stage0_crystallized || null,
+        final_artifact: res.run.final_artifact,
+      };
+    }
+    if (name === "fraymus_intake_lead") {
+      return createDiscoveryBriefCore(db, args || {});
+    }
+    if (name === "fraymus_generate_quote") {
+      return generateAgencyQuoteCore(db, args || {});
+    }
+    if (name === "fraymus_list_premieres") {
+      const items = listPremierePortals(db);
+      return { count: items.length, items };
+    }
+    if (name === "fraymus_verify_premiere") {
+      return verifyPremierePortalCore(db, resolvedMediaDir, String(args.slug || ""));
+    }
+    if (name === "fraymus_triage_revision") {
+      return triagePremiereRevisionCore(db, String(args.slug || ""), args || {});
+    }
+
+    throw new Error(`Unknown MCP tool: ${name}`);
   }
-  const { id, method, params } = req;
-  if (method === "initialize") {
-    return send({
-      jsonrpc: "2.0",
-      id,
-      result: {
-        protocolVersion: "2024-11-05",
-        capabilities: { tools: {} },
-        serverInfo: { name: "fraymus-sva-mcp", version: "6.7.0" },
-      },
-    });
-  }
-  if (method === "tools/list") {
-    return send({ jsonrpc: "2.0", id, result: { tools: TOOLS } });
-  }
-  if (method === "tools/call") {
-    try {
-      const out = handleCall(params?.name, params?.arguments || {});
-      return send({
+
+  async function handleJsonRpc(req) {
+    if (!req || typeof req !== "object") {
+      return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } };
+    }
+    const { id, method, params } = req;
+
+    if (method === "notifications/initialized" || method === "initialized") {
+      return null;
+    }
+    if (method === "ping") {
+      return { jsonrpc: "2.0", id, result: {} };
+    }
+    if (method === "initialize") {
+      return {
         jsonrpc: "2.0",
         id,
-        result: { content: [{ type: "text", text: JSON.stringify(out, null, 2) }] },
-      });
-    } catch (err) {
-      return send({ jsonrpc: "2.0", id, error: { code: -32000, message: err.message } });
+        result: {
+          protocolVersion: "2025-11-25",
+          capabilities: { tools: {} },
+          serverInfo: { name: "fraymus-sva-mcp", version: "9.0.0" },
+        },
+      };
     }
+    if (method === "tools/list") {
+      return { jsonrpc: "2.0", id, result: { tools: TOOLS } };
+    }
+    if (method === "tools/call") {
+      try {
+        const out = await callTool(params?.name, params?.arguments || {});
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            content: [{ type: "text", text: JSON.stringify(out, null, 2) }],
+            structuredContent: out && typeof out === "object" ? out : { result: out },
+          },
+        };
+      } catch (err) {
+        return { jsonrpc: "2.0", id, error: { code: -32000, message: err.message } };
+      }
+    }
+    if (id !== undefined) {
+      return { jsonrpc: "2.0", id, result: {} };
+    }
+    return null;
   }
-  if (id !== undefined) {
-    send({ jsonrpc: "2.0", id, result: {} });
-  }
-});
+
+  return { handleJsonRpc, callTool };
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const mcp = createFraymusMcpHandler();
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  rl.on("line", async (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let req;
+    try {
+      req = JSON.parse(trimmed);
+    } catch {
+      return;
+    }
+    const reply = await mcp.handleJsonRpc(req);
+    if (reply) {
+      process.stdout.write(`${JSON.stringify(reply)}\n`);
+    }
+  });
+}

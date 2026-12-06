@@ -7,6 +7,7 @@ import { z } from "zod";
 import { loadEnv } from "./env.js";
 import { createDatabase } from "./db.js";
 import { resolveProviderConfig, testProviderConnection } from "./llm.js";
+import { createFraymusMcpHandler } from "./sva-mcp.mjs";
 import {
   castJevVoteCore,
   dispatchEventWorkflows,
@@ -35,6 +36,7 @@ import {
   ASPECT_GEOMETRY,
   assembleStudioProjectCore,
   attachTwinOutfitAnchorCore,
+  auditRightsClearanceCore,
   AVATAR_EMOTIONS,
   AVATAR_RIGS,
   AVATAR_STAGES,
@@ -113,14 +115,17 @@ import {
   enqueueRenderJobCore,
   exportShapedAlphaVideo,
   exportSocialMultiPackCore,
+  exportTimelineOtioCore,
   extractCreatorCaptionsCore,
   extractCreatorFrameCore,
   extractViralClipsCore,
   extractWhisperViralShortsCore,
   filmPartsBuildInBlenderCore,
   finalizeTrailer1080pCore,
+  forkShowCartridgeCore,
   FREE_NODE_REGISTRY,
   generateAceStepMusic,
+  generateAgencyQuoteCore,
   generateAgentWorkspaceZipCore,
   generateAvatarPortrait,
   generateCharacterSheetCore,
@@ -174,6 +179,7 @@ import {
   ingestStarterPackCore,
   listDigitalTwins,
   listPremierePortals,
+  listShowCartridges,
   listWorldBibleSheets,
   LIVE_ACTION_LOOKS,
   LOCATION_SHEET_PRESETS,
@@ -236,6 +242,7 @@ import {
   runThinkSelfRepairLoopCore,
   runUnifiedSecurityScanCore,
   runVisualDag,
+  safeSecretEqual,
   sanitizePhoneCamBaseUrl,
   sanitizePhoneCamSessionId,
   saveCreatorDna,
@@ -339,9 +346,22 @@ function isAuthorized(req) {
   const expected = (process.env.FRAYMUS_ACCESS_KEY || "").trim();
   if (!expected) return true;
   const auth = req.headers.authorization || "";
-  const headerKey = req.headers["x-fraymus-key"] || "";
+  const headerKey = String(req.headers["x-fraymus-key"] || "").trim();
   const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  return bearer === expected || headerKey === expected;
+  return safeSecretEqual(bearer, expected) || safeSecretEqual(headerKey, expected);
+}
+
+const feedbackRateMap = new Map();
+function checkFeedbackRateLimit(ip) {
+  const now = Date.now();
+  const key = String(ip || "127.0.0.1");
+  const entry = feedbackRateMap.get(key);
+  if (!entry || now - entry.windowStart > 60_000) {
+    feedbackRateMap.set(key, { windowStart: now, count: 1 });
+    return true;
+  }
+  entry.count += 1;
+  return entry.count <= 20;
 }
 
 const ExecuteChainSchema = z.object({
@@ -568,6 +588,8 @@ export function createAppServer({
   const db = createDatabase(dbPath);
   db.seedWorkspaceIfEmpty();
   recoverStuckRenderJobs(db, mediaDir);
+  const mcpHandler = createFraymusMcpHandler({ getDb: () => db, mediaDir });
+  const a2aTasks = new Map();
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -607,7 +629,78 @@ export function createAppServer({
       if (method === "POST" && pathname === "/api/leads") {
         const body = await readJsonBody(req);
         const ip = String(req.socket?.remoteAddress || "127.0.0.1");
-        return sendJson(res, 201, capturePublicLeadCore(db, { ip, body: body || {} }));
+        const out = capturePublicLeadCore(db, { ip, body: body || {} });
+        const recentEv = db.listBusEvents({ limit: 3 }).filter((e) => e.event_type === "studio.discovery.brief_created");
+        if (recentEv.length) dispatchEventWorkflows(db, [recentEv[0]], 0, recentEv[0].payload_summary).catch(() => {});
+        return sendJson(res, 201, out);
+      }
+
+      // ------------------------------------------------- Streamable HTTP MCP Endpoint (v9.0.0 · 16 Tools)
+      if (method === "POST" && pathname === "/mcp") {
+        if (!isAuthorized(req)) {
+          return sendJson(res, 401, { error: "Unauthorized: valid FRAYMUS_ACCESS_KEY required" });
+        }
+        const rpcReq = await readJsonBody(req);
+        const rpcRes = await mcpHandler.handleJsonRpc(rpcReq);
+        if (!rpcRes) {
+          res.writeHead(202, { "Cache-Control": "no-store" });
+          res.end();
+          return;
+        }
+        return sendJson(res, 200, rpcRes);
+      }
+
+      // ------------------------------------------------- A2A JSON-RPC Task Endpoint (v9.0.0)
+      if (method === "POST" && pathname === "/a2a") {
+        if (!isAuthorized(req)) {
+          return sendJson(res, 401, { error: "Unauthorized: valid FRAYMUS_ACCESS_KEY required" });
+        }
+        const rpcReq = await readJsonBody(req);
+        const { id, method: rpcMethod, params } = rpcReq || {};
+        if (rpcMethod === "tasks/send") {
+          const taskId = String(params?.id || `a2a_${crypto.randomBytes(5).toString("hex")}`);
+          const textParts = Array.isArray(params?.message?.parts)
+            ? params.message.parts.filter((p) => p && typeof p.text === "string").map((p) => p.text)
+            : [];
+          const prompt = String(params?.prompt || textParts.join("\n") || "Synthesize FRAYMUS verification brief.");
+          const taskMode = ["software", "media", "research"].includes(params?.task_mode) ? params.task_mode : "software";
+          const chainRes = await runChainCore(db, { prompt, task_mode: taskMode });
+          const task = {
+            id: taskId,
+            status: { state: "completed", timestamp: new Date().toISOString() },
+            artifacts: [
+              {
+                name: chainRes.run.title,
+                parts: [{ type: "text", text: chainRes.run.final_artifact }],
+                metadata: {
+                  run_id: chainRes.run.id,
+                  jev_status: chainRes.run.jev_status,
+                  jev_score: chainRes.run.jev_score,
+                  fx_id: chainRes.sva?.fxId || "",
+                },
+              },
+            ],
+          };
+          a2aTasks.set(taskId, task);
+          return sendJson(res, 200, { jsonrpc: "2.0", id: id ?? null, result: task });
+        }
+        if (rpcMethod === "tasks/get") {
+          const taskId = String(params?.id || "");
+          const task = a2aTasks.get(taskId);
+          if (!task) {
+            return sendJson(res, 200, {
+              jsonrpc: "2.0",
+              id: id ?? null,
+              error: { code: -32004, message: `Task "${taskId}" not found` },
+            });
+          }
+          return sendJson(res, 200, { jsonrpc: "2.0", id: id ?? null, result: task });
+        }
+        return sendJson(res, 200, {
+          jsonrpc: "2.0",
+          id: id ?? null,
+          error: { code: -32601, message: `Unsupported A2A method: ${rpcMethod}` },
+        });
       }
 
       // ------------------------------------------------- Health
@@ -618,9 +711,10 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "8.3.0",
+          version: "9.0.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
+          mcp_tools: 16,
           membrane_enabled: saved.membrane_enabled !== false,
           provider: provider.provider,
           model: provider.model,
@@ -761,7 +855,7 @@ export function createAppServer({
         const expectedSecret = getOrCreateWebhookSecret(db);
         const suppliedSecret =
           String(req.headers["x-webhook-secret"] || urlObj.searchParams.get("secret") || "").trim();
-        if (!suppliedSecret || suppliedSecret !== expectedSecret) {
+        if (!safeSecretEqual(suppliedSecret, expectedSecret)) {
           return sendJson(res, 401, { error: "Invalid or missing webhook secret (use X-Webhook-Secret header)" });
         }
         const eventType = webhookMatch[1];
@@ -815,9 +909,16 @@ export function createAppServer({
       }
       const premiereFeedbackPublic = pathname.match(/^\/api\/media\/premieres\/([^/]+)\/feedback$/);
       if (method === "POST" && premiereFeedbackPublic) {
+        const ip = String(req.socket?.remoteAddress || "127.0.0.1");
+        if (!checkFeedbackRateLimit(ip)) {
+          return sendJson(res, 429, { error: "Rate limit exceeded for premiere feedback" });
+        }
         const slug = decodeURIComponent(premiereFeedbackPublic[1]);
-        const body = await readJsonBody(req);
-        return sendJson(res, 200, recordPremiereFeedbackCore(db, slug, body || {}));
+        const body = await readJsonBody(req, 16_000);
+        const out = recordPremiereFeedbackCore(db, slug, body || {});
+        const recentEv = db.listBusEvents({ limit: 4 }).filter((e) => e.event_type === "studio.premiere.client_signoff");
+        if (recentEv.length) dispatchEventWorkflows(db, [recentEv[0]], 0, recentEv[0].payload_summary).catch(() => {});
+        return sendJson(res, 200, out);
       }
 
       // ------------------------------------------------- API Auth Guard
@@ -2204,7 +2305,30 @@ export function createAppServer({
         }
         if (method === "POST" && pathname === "/api/media/agency-factory/discovery") {
           const body = await readJsonBody(req);
-          return sendJson(res, 201, createDiscoveryBriefCore(db, body || {}));
+          const out = createDiscoveryBriefCore(db, body || {});
+          const recentEv = db.listBusEvents({ limit: 3 }).filter((e) => e.event_type === "studio.discovery.brief_created");
+          if (recentEv.length) dispatchEventWorkflows(db, [recentEv[0]], 0, recentEv[0].payload_summary).catch(() => {});
+          return sendJson(res, 201, out);
+        }
+        // FRAYMUS v9.0.0 — Sovereign Agency OS, Commercial Clearance, OTIO/FCPXML Export & Show Cartridges
+        if (method === "POST" && pathname === "/api/agency/quote") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, generateAgencyQuoteCore(db, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/agency/clearance") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, auditRightsClearanceCore(db, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/nle/export-otio") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, exportTimelineOtioCore(body || {}));
+        }
+        if (method === "GET" && pathname === "/api/media/cartridges") {
+          return sendJson(res, 200, { cartridges: listShowCartridges(db) });
+        }
+        if (method === "POST" && pathname === "/api/media/cartridges/fork") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, forkShowCartridgeCore(db, body || {}));
         }
         const leadPromMatch = pathname.match(/^\/api\/media\/agency-factory\/leads\/([^/]+)\/promote$/);
         if (method === "POST" && leadPromMatch) {

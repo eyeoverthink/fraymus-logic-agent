@@ -383,13 +383,13 @@ export default function NleTimelineStitcherPanel({ onNavigateTab }) {
                       1-Click Cross-Studio Handoff (Master is Live in Vault):
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onNavigateTab("viral-clips")}>
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onNavigateTab("viral-clips", { videoUrl: activeRender.video_url, title: activeRender.title, sourceTab: "nle-stitcher" })}>
                         Send to Viral Clips (v5.0)
                       </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onNavigateTab("global-dubbing")}>
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onNavigateTab("global-dubbing", { videoUrl: activeRender.video_url, title: activeRender.title, sourceTab: "nle-stitcher" })}>
                         Send to Global Dubbing (v4.9)
                       </Button>
-                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onNavigateTab("ctr-lab")}>
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => onNavigateTab("ctr-lab", { videoUrl: activeRender.video_url, title: activeRender.title, sourceTab: "nle-stitcher" })}>
                         Send to CTR Thumbnail Lab (v5.4)
                       </Button>
                     </div>

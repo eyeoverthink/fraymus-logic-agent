@@ -334,17 +334,109 @@ export function generateAgentWorkspaceZipCore(
   };
 
   const runtimeJs = `// Owned Standalone Agent Workspace for ${business_name} (${licenseId})
-// Zero external dependencies — Node.js >= 22.5
-import http from "node:http";
+// Zero external dependencies — Node.js >= 22.5 (embedded SQLite WAL + Least-Privilege Tool Enforcement)
+import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
 const manifest = JSON.parse(fs.readFileSync("./ecs/app.manifest.json", "utf8"));
-http.createServer((req, res) => {
-  res.writeHead(200, { "Content-Type": "application/json" });
-  res.end(JSON.stringify({ ok: true, workspace: manifest.business_name, license_id: manifest.license_id, agents: manifest.agents }));
-}).listen(process.env.PORT || 8080, () => console.log("Workspace live on port", process.env.PORT || 8080));
+fs.mkdirSync("./data", { recursive: true });
+const db = new DatabaseSync(path.resolve("./data/workspace.db"));
+db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;");
+db.exec(\`
+  CREATE TABLE IF NOT EXISTS audit_log (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    input_json TEXT NOT NULL,
+    output_json TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS kv_store (
+    k TEXT PRIMARY KEY,
+    v TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+\`);
+
+function isAuthorized(req) {
+  const expected = String(process.env.AGENT_ACCESS_KEY || "").trim();
+  if (!expected) return true;
+  const raw = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "").trim();
+  const a = Buffer.from(raw, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      try {
+        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {});
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function json(res, status, data) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(data, null, 2));
+}
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url || "/", "http://127.0.0.1");
+  if (!isAuthorized(req)) return json(res, 401, { error: "Unauthorized" });
+
+  if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
+    return json(res, 200, {
+      ok: true,
+      workspace: manifest.business_name,
+      license_id: manifest.license_id,
+      fx_id: manifest.fx_id || "",
+      sqlite: "wal",
+      agents_count: manifest.agents.length,
+      agents: manifest.agents,
+    });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/agents") {
+    return json(res, 200, { agents: manifest.agents });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/audit") {
+    const rows = db.prepare("SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 50").all();
+    return json(res, 200, { entries: rows });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/tools/call") {
+    const body = await readJson(req).catch(() => ({}));
+    const agent = manifest.agents.find((a) => a.id === body.agent_id || a.name === body.agent_id);
+    if (!agent) return json(res, 403, { error: "Unknown agent_id (fail-closed)" });
+    if (!Array.isArray(agent.tools) || !agent.tools.includes(body.tool)) {
+      return json(res, 403, { error: \`Tool "\${body.tool}" is not allowed for agent "\${agent.id}"\` });
+    }
+    const auditId = "aud_" + crypto.randomBytes(4).toString("hex");
+    const ts = new Date().toISOString();
+    const output = { ok: true, agent_id: agent.id, tool: body.tool, executed_at: ts, echo: body.input ?? {} };
+    const sha256 = crypto.createHash("sha256").update(JSON.stringify({ agent_id: agent.id, tool: body.tool, input: body.input ?? {}, output })).digest("hex");
+    db.prepare("INSERT INTO audit_log (id, agent_id, tool, input_json, output_json, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(auditId, agent.id, body.tool, JSON.stringify(body.input ?? {}), JSON.stringify(output), sha256, ts);
+    return json(res, 200, { ok: true, audit_id: auditId, sha256, output });
+  }
+
+  return json(res, 404, { error: "Not found" });
+}).listen(process.env.PORT || 8080, () => console.log("OwnStack Workspace live on port", process.env.PORT || 8080));
 `;
 
-  const envExample = `PORT=8080\nLLM_PROVIDER=local\nOLLAMA_HOST=http://127.0.0.1:11434\nOPENAI_API_KEY=\n`;
+  const envExample = `PORT=8080\nAGENT_ACCESS_KEY=\nLLM_PROVIDER=local\nOLLAMA_HOST=http://127.0.0.1:11434\nOPENAI_API_KEY=\n`;
 
   const readmeMd = [
     `# ${business_name} — Owned Agent Workspace`,

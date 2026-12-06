@@ -10,6 +10,7 @@ import { invokeStructuredLLM, resolveProviderConfig, resolveSlotProviderConfig }
 import {
   evaluateSvaJevCompliance,
   mintRunSvaReceipt,
+  routeWithCrystallizedSkill,
   scanArtifactFactualDrift,
   screenAndSealText,
 } from "../sva.js";
@@ -48,11 +49,18 @@ export function resolveStageSlots(db, mode, overrides = {}) {
       );
     }
     if (!chosen) {
-      chosen =
-        activeSlots.find((s) => s.role === role && s.domain === mode) ||
-        activeSlots.find((s) => s.role === role && s.domain === "core") ||
-        activeSlots.find((s) => s.role === role) ||
-        null;
+      if (mode === "media") {
+        chosen = activeSlots.find(
+          (s) => s.role === role && s.domain === "media" && String(s.slot_code || "").startsWith("MD-")
+        );
+      }
+      if (!chosen) {
+        chosen =
+          activeSlots.find((s) => s.role === role && s.domain === mode) ||
+          activeSlots.find((s) => s.role === role && s.domain === "core") ||
+          activeSlots.find((s) => s.role === role) ||
+          null;
+      }
     }
 
     result[role] = chosen || {
@@ -68,6 +76,20 @@ export function resolveStageSlots(db, mode, overrides = {}) {
   }
 
   return result;
+}
+
+export function resolveSpecialistSlots(db, mode, limit = 2) {
+  const activeSpecialists = db.listAgentSlots({ role: "Specialist", activeOnly: true });
+  const domainMatches = activeSpecialists.filter((s) => s.domain === mode);
+  const coreMatches = activeSpecialists.filter((s) => s.domain === "core");
+  const picked = [];
+  for (const pool of [domainMatches, coreMatches]) {
+    for (const slot of pool) {
+      if (picked.length >= limit) break;
+      if (!picked.some((p) => p.id === slot.id)) picked.push(slot);
+    }
+  }
+  return picked;
 }
 
 export function resolveReviewerSlots(db, mode, count = 3) {
@@ -531,13 +553,33 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
   // 0b. Proactive Memory & Never-Drop Conflict Recall (OpenAI Dots-style constraint check)
   const recalledContext = recallRelevantContext(db, { prompt: safePrompt, domain: mode, limit: 6 });
 
+  // 0c. Zero-LLM Stage-0 Skill Crystallizer Router Check
+  let stage0Crystallized = null;
+  const crystallizedList = typeof db.listCrystallizedSkills === "function" ? db.listCrystallizedSkills() : [];
+  for (const csk of crystallizedList) {
+    const routed = routeWithCrystallizedSkill(csk, safePrompt);
+    if (routed?.matched) {
+      stage0Crystallized = {
+        skill_id: csk.id,
+        skill_name: csk.name,
+        extracted_input: routed.input,
+        latency_ms: routed.latency_ms,
+      };
+      if (typeof db.recordCrystallizedSkillStat === "function") {
+        db.recordCrystallizedSkillStat(csk.id, true);
+      }
+      break;
+    }
+  }
+
   // 1. Fixed skill domain mapping (software -> code, media -> media, research -> agentic)
   const skillDomain = modeToSkillDomain(mode);
   const skills = skillsForDomain(skillDomain);
   const skillPackText = skillPromptPack(skillDomain);
 
-  // 2. Resolve real active AgentSlots from SQLite
+  // 2. Resolve real active AgentSlots from SQLite (including domain Specialists)
   const slots = resolveStageSlots(db, mode, data.slot_overrides);
+  const specialists = resolveSpecialistSlots(db, mode, 2);
   const reviewers = resolveReviewerSlots(db, mode, 3);
 
   // 3. Execute 4 stages sequentially (true multi-stage pipeline with per-slot multi-model routing)
@@ -678,6 +720,13 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
     merkleRoot: mintedReceipt.receipt.statement?.merkleRoot || "",
     entryCount: mintedReceipt.receipt.entries?.length || 0,
     membrane: membraneStats,
+    stage0_crystallized: stage0Crystallized,
+    specialists_recruited: specialists.map((s) => ({
+      id: s.id,
+      slot_code: s.slot_code,
+      name: s.name,
+      domain: s.domain,
+    })),
     jevCompliance,
     factualDrift,
     recalled: {
@@ -701,6 +750,7 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
   // 6. Increment real runs_completed on participating AgentSlots
   const usedSlotIds = [
     ...Object.values(slots).map((s) => s.id),
+    ...specialists.map((s) => s.id),
     ...reviewers.map((r) => r.id),
   ].filter(Boolean);
   db.incrementAgentRuns(usedSlotIds);
@@ -715,6 +765,17 @@ export async function runChainCore(db, data, { triggerDepth = 0 } = {}) {
       severity: "info",
       payload_summary: `Started 4-stage ${mode} chain "${title}" (${config.provider}) using ${Object.values(slots).map((s) => s.slot_code).join(" → ")}.`,
     },
+    ...(stage0Crystallized
+      ? [
+          {
+            event_type: "chain.skill.crystallized_hit",
+            chain_run_id: finalizedRun.id,
+            source_system: "crystallizer",
+            severity: "success",
+            payload_summary: `Zero-LLM Stage-0 Skill Crystallizer matched "${stage0Crystallized.skill_name}" (${JSON.stringify(stage0Crystallized.extracted_input)}).`,
+          },
+        ]
+      : []),
     ...(recalledContext.totalRecalled > 0
       ? [
           {

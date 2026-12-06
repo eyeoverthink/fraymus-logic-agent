@@ -51,8 +51,8 @@ export function buildOwnerPassport(db, origin = "http://127.0.0.1:3002") {
     intake_funnel_url: `${origin}/intake`,
     showcase_url: `${origin}/showcase`,
     license: "Apache-2.0 · 100% Owner-Operated · Zero Cloud Lock-In",
-    version: "8.3.0",
-    edition: "Grand Touring · Apex Cockpit",
+    version: "9.0.0",
+    edition: "Sovereign Agency OS · v9.0.0",
     studio_count: 41,
   };
 }
@@ -442,6 +442,11 @@ export function buildPublicShowcaseHtmlCore(db, mediaDir, { origin = "http://127
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escHtml(passport.brand)} · Sovereign AI Creator Showcase & Portfolio</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="${escHtml(passport.brand)} — Sovereign AI Creator Showcase" />
+  <meta property="og:description" content="Locally produced AI cinema, live coding, acoustic vocals, multilingual screening rooms, and physical 3D merch signed by ${escHtml(passport.agency_fx_id)}." />
+  ${featuredVideoUrl ? `<meta property="og:video" content="${escHtml(featuredVideoUrl)}" />` : ""}
+  <meta name="twitter:card" content="summary_large_image" />
   <style>
     * { box-sizing: border-box; }
     :root { --bg:#070911; --panel:#0d111e; --border:#1f2740; --text:#f3f5fa; --muted:#94a3b8; --emerald:#10b981; --amber:#f59e0b; --violet:#8b5cf6; --cyan:#38bdf8; }
@@ -511,8 +516,6 @@ export function buildPublicShowcaseHtmlCore(db, mediaDir, { origin = "http://127
       <div class="actions">
         <a class="btn btn-primary" href="/intake?src=showcase">Book Free 15-Min Consult →</a>
         ${latestPrem ? `<a class="btn btn-violet" href="${escHtml(latestPrem.premiere_url)}">Enter Live Premiere Theater</a>` : ""}
-        <a class="btn btn-ghost" href="/media">← Apex Cockpit</a>
-        <a class="btn btn-ghost" href="/.well-known/agent-card.json" target="_blank" rel="noreferrer">Agent Card JSON</a>
       </div>
     </header>
 
@@ -585,7 +588,7 @@ export function buildPublicShowcaseHtmlCore(db, mediaDir, { origin = "http://127
 
     <footer>
       <span>${escHtml(passport.brand)} · ${escHtml(passport.owner_name)} · Ed25519 Key: ${escHtml(passport.ed25519_fingerprint)}</span>
-      <span><a href="/intake">Book Consult (/intake)</a> · <a href="/.well-known/agent-card.json">Open Agentic Web</a> · <a href="/media">Apex Cockpit</a></span>
+      <span><a href="/intake">Book Consult (/intake)</a> · Verified with Ed25519 &amp; SHA-256</span>
     </footer>
   </div>
 </body>

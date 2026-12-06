@@ -31,6 +31,7 @@ export function createDatabase(dbPath) {
   const db = new DatabaseSync(resolved);
   if (resolved !== ":memory:") {
     db.exec("PRAGMA journal_mode = WAL;");
+    db.exec("PRAGMA synchronous = NORMAL;");
     db.exec("PRAGMA busy_timeout = 5000;");
   }
   db.exec("PRAGMA foreign_keys = ON;");
@@ -1050,6 +1051,42 @@ export function createDatabase(dbPath) {
     },
 
     // --------------------------------------------------------- Settings
+    getSetting(key, fallback = undefined) {
+      const row = db.prepare("SELECT value FROM app_settings WHERE key = ?").get(key);
+      if (!row) return fallback;
+      try {
+        return JSON.parse(row.value);
+      } catch {
+        return row.value;
+      }
+    },
+
+    setSetting(key, value) {
+      const ts = nowIso();
+      db.prepare(`
+        INSERT INTO app_settings (key, value, updated_date)
+        VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_date = excluded.updated_date
+      `).run(key, JSON.stringify(value), ts);
+      return value;
+    },
+
+    withTransaction(fn) {
+      db.exec("BEGIN IMMEDIATE;");
+      try {
+        const out = fn();
+        db.exec("COMMIT;");
+        return out;
+      } catch (err) {
+        try {
+          db.exec("ROLLBACK;");
+        } catch {
+          /* ignore rollback error */
+        }
+        throw err;
+      }
+    },
+
     getSettings() {
       const rows = db.prepare("SELECT key, value FROM app_settings").all();
       const out = {};
@@ -1273,7 +1310,7 @@ export function createDatabase(dbPath) {
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "8.3.0",
+        version: "9.0.0",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),

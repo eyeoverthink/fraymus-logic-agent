@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
@@ -44,42 +44,42 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MediaAssetCard from "@/components/media/MediaAssetCard";
 import CompareSlider from "@/components/media/CompareSlider";
-import ProVideoStudio from "@/components/media/ProVideoStudio";
-import ForgeArenaAndDnaPanel from "@/components/media/ForgeArenaAndDnaPanel";
-import HypitReaShapedPanel from "@/components/media/HypitReaShapedPanel";
-import BroadcastBandGlyphPanel from "@/components/media/BroadcastBandGlyphPanel";
-import BlenderPrevizPanel from "@/components/media/BlenderPrevizPanel";
-import WorldBiblePanel from "@/components/media/WorldBiblePanel";
-import CinemaSequencerPanel from "@/components/media/CinemaSequencerPanel";
-import BlenderByPartsPanel from "@/components/media/BlenderByPartsPanel";
-import ShowrunnerStudioPanel from "@/components/media/ShowrunnerStudioPanel";
-import SocialCoveragePanel from "@/components/media/SocialCoveragePanel";
-import AutonomousFilmAgentPanel from "@/components/media/AutonomousFilmAgentPanel";
-import AudioMasteringPanel from "@/components/media/AudioMasteringPanel";
-import VirtualSwitcherPanel from "@/components/media/VirtualSwitcherPanel";
-import GlobalDubbingPanel from "@/components/media/GlobalDubbingPanel";
-import ViralClipExtractorPanel from "@/components/media/ViralClipExtractorPanel";
-import PixelExplainerPanel from "@/components/media/PixelExplainerPanel";
-import ChannelBatchPanel from "@/components/media/ChannelBatchPanel";
-import SplitScreenReactionPanel from "@/components/media/SplitScreenReactionPanel";
-import ThumbnailCtrLabPanel from "@/components/media/ThumbnailCtrLabPanel";
-import InfluencerRealismPanel from "@/components/media/InfluencerRealismPanel";
-import AvatarCloneDirectorPanel from "@/components/media/AvatarCloneDirectorPanel";
-import MusicVideoDirectorPanel from "@/components/media/MusicVideoDirectorPanel";
-import AdMultiplierPanel from "@/components/media/AdMultiplierPanel";
-import TrailerArchitectPanel from "@/components/media/TrailerArchitectPanel";
-import CartoonSkillBiblePanel from "@/components/media/CartoonSkillBiblePanel";
-import NleTimelineStitcherPanel from "@/components/media/NleTimelineStitcherPanel";
-import LaunchEmpirePanel from "@/components/media/LaunchEmpirePanel";
-import DistributionCommandPanel from "@/components/media/DistributionCommandPanel";
-import BackupSyncPanel from "@/components/media/BackupSyncPanel";
-import RenderQueueDiagnosticsPanel from "@/components/media/RenderQueueDiagnosticsPanel";
-import SvaSecurityHubPanel from "@/components/media/SvaSecurityHubPanel";
-import CreativeForgeExpansionPanel from "@/components/media/CreativeForgeExpansionPanel";
-import AgencyFactoryHubPanel from "@/components/media/AgencyFactoryHubPanel";
-import IntelligenceLoopPanel from "@/components/media/IntelligenceLoopPanel";
-import CreatorVaultImporterPanel from "@/components/media/CreatorVaultImporterPanel";
-import ApexCockpitPanel from "@/components/media/ApexCockpitPanel";
+const ProVideoStudio = lazy(() => import("@/components/media/ProVideoStudio"));
+const ForgeArenaAndDnaPanel = lazy(() => import("@/components/media/ForgeArenaAndDnaPanel"));
+const HypitReaShapedPanel = lazy(() => import("@/components/media/HypitReaShapedPanel"));
+const BroadcastBandGlyphPanel = lazy(() => import("@/components/media/BroadcastBandGlyphPanel"));
+const BlenderPrevizPanel = lazy(() => import("@/components/media/BlenderPrevizPanel"));
+const WorldBiblePanel = lazy(() => import("@/components/media/WorldBiblePanel"));
+const CinemaSequencerPanel = lazy(() => import("@/components/media/CinemaSequencerPanel"));
+const BlenderByPartsPanel = lazy(() => import("@/components/media/BlenderByPartsPanel"));
+const ShowrunnerStudioPanel = lazy(() => import("@/components/media/ShowrunnerStudioPanel"));
+const SocialCoveragePanel = lazy(() => import("@/components/media/SocialCoveragePanel"));
+const AutonomousFilmAgentPanel = lazy(() => import("@/components/media/AutonomousFilmAgentPanel"));
+const AudioMasteringPanel = lazy(() => import("@/components/media/AudioMasteringPanel"));
+const VirtualSwitcherPanel = lazy(() => import("@/components/media/VirtualSwitcherPanel"));
+const GlobalDubbingPanel = lazy(() => import("@/components/media/GlobalDubbingPanel"));
+const ViralClipExtractorPanel = lazy(() => import("@/components/media/ViralClipExtractorPanel"));
+const PixelExplainerPanel = lazy(() => import("@/components/media/PixelExplainerPanel"));
+const ChannelBatchPanel = lazy(() => import("@/components/media/ChannelBatchPanel"));
+const SplitScreenReactionPanel = lazy(() => import("@/components/media/SplitScreenReactionPanel"));
+const ThumbnailCtrLabPanel = lazy(() => import("@/components/media/ThumbnailCtrLabPanel"));
+const InfluencerRealismPanel = lazy(() => import("@/components/media/InfluencerRealismPanel"));
+const AvatarCloneDirectorPanel = lazy(() => import("@/components/media/AvatarCloneDirectorPanel"));
+const MusicVideoDirectorPanel = lazy(() => import("@/components/media/MusicVideoDirectorPanel"));
+const AdMultiplierPanel = lazy(() => import("@/components/media/AdMultiplierPanel"));
+const TrailerArchitectPanel = lazy(() => import("@/components/media/TrailerArchitectPanel"));
+const CartoonSkillBiblePanel = lazy(() => import("@/components/media/CartoonSkillBiblePanel"));
+const NleTimelineStitcherPanel = lazy(() => import("@/components/media/NleTimelineStitcherPanel"));
+const LaunchEmpirePanel = lazy(() => import("@/components/media/LaunchEmpirePanel"));
+const DistributionCommandPanel = lazy(() => import("@/components/media/DistributionCommandPanel"));
+const BackupSyncPanel = lazy(() => import("@/components/media/BackupSyncPanel"));
+const RenderQueueDiagnosticsPanel = lazy(() => import("@/components/media/RenderQueueDiagnosticsPanel"));
+const SvaSecurityHubPanel = lazy(() => import("@/components/media/SvaSecurityHubPanel"));
+const CreativeForgeExpansionPanel = lazy(() => import("@/components/media/CreativeForgeExpansionPanel"));
+const AgencyFactoryHubPanel = lazy(() => import("@/components/media/AgencyFactoryHubPanel"));
+const IntelligenceLoopPanel = lazy(() => import("@/components/media/IntelligenceLoopPanel"));
+const CreatorVaultImporterPanel = lazy(() => import("@/components/media/CreatorVaultImporterPanel"));
+const ApexCockpitPanel = lazy(() => import("@/components/media/ApexCockpitPanel"));
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -127,6 +127,7 @@ export default function MediaForgePage() {
   const [workspaceFilter, setWorkspaceFilter] = useState("cockpit");
   const [tabQuery, setTabQuery] = useState("");
   const [incomingBrief, setIncomingBrief] = useState(null);
+  const [handoffAsset, setHandoffAsset] = useState(null);
   const [assets, setAssets] = useState([]);
   const [capabilities, setCapabilities] = useState(null);
   const [jobs, setJobs] = useState([]);
@@ -483,6 +484,21 @@ export default function MediaForgePage() {
         </div>
       </header>
 
+      {handoffAsset && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Badge variant="secondary" className="font-mono text-[10px]">HANDOFF</Badge>
+            <span className="font-semibold truncate">{handoffAsset.title || "Master Render"}</span>
+            {handoffAsset.videoUrl && (
+              <code className="font-mono text-[11px] text-muted-foreground truncate max-w-md">{handoffAsset.videoUrl}</code>
+            )}
+          </div>
+          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setHandoffAsset(null)}>
+            Dismiss
+          </Button>
+        </div>
+      )}
+
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         {/* v6.2.0 Grouped 5-Workspace Studio Dock + Instant Tab Search */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card/80 p-2">
@@ -571,6 +587,7 @@ export default function MediaForgePage() {
             ))}
         </TabsList>
 
+        <Suspense fallback={<div className="p-6 text-sm text-muted-foreground font-mono">Loading studio module…</div>}>
         {/* ================================================= TAB: AUTONOMOUS FILM DIRECTOR AGENT (v4.0.0) */}
         <TabsContent value="director-agent" className="space-y-5">
           <AutonomousFilmAgentPanel />
@@ -588,12 +605,12 @@ export default function MediaForgePage() {
 
         {/* ================================================= TAB: 1-CLICK MULTI-LANGUAGE AUTO-DUBBING (v4.7.0) */}
         <TabsContent value="global-dubbing" className="space-y-5">
-          <GlobalDubbingPanel />
+          <GlobalDubbingPanel handoffAsset={handoffAsset} onClearHandoff={() => setHandoffAsset(null)} />
         </TabsContent>
 
         {/* ================================================= TAB: 1-CLICK VIRAL CLIP EXTRACTOR & CHAPTERS (v5.0.0) */}
         <TabsContent value="viral-clips" className="space-y-5">
-          <ViralClipExtractorPanel />
+          <ViralClipExtractorPanel handoffAsset={handoffAsset} onClearHandoff={() => setHandoffAsset(null)} />
         </TabsContent>
 
         {/* ================================================= TAB: 8-BIT RETRO GAME EDUTAINMENT & LAST-FRAME CHAIN (v5.1.0) */}
@@ -613,7 +630,7 @@ export default function MediaForgePage() {
 
         {/* ================================================= TAB: SOVEREIGN CTR THUMBNAIL A/B LAB (v5.4.0) */}
         <TabsContent value="ctr-lab" className="space-y-5">
-          <ThumbnailCtrLabPanel />
+          <ThumbnailCtrLabPanel handoffAsset={handoffAsset} onClearHandoff={() => setHandoffAsset(null)} />
         </TabsContent>
 
         {/* ================================================= TAB: AI INFLUENCER REALISM & VOICE LOCK (v5.5.0) */}
@@ -648,7 +665,14 @@ export default function MediaForgePage() {
 
         {/* ================================================= TAB: SOVEREIGN MULTI-TRACK NLE STITCHER (v6.2.0) */}
         <TabsContent value="nle-stitcher" className="space-y-5">
-          <NleTimelineStitcherPanel onNavigateTab={(tab) => { setWorkspaceFilter("all"); setActiveTab(tab); }} />
+          <NleTimelineStitcherPanel
+            onNavigateTab={(tab, payload) => {
+              if (payload) setHandoffAsset(payload);
+              const bay = STUDIO_WORKSPACES.find((w) => w.tabs?.includes(tab));
+              setWorkspaceFilter(bay ? bay.id : "all");
+              setActiveTab(tab);
+            }}
+          />
         </TabsContent>
 
         {/* ================================================= TAB: 1-CLICK FULL LAUNCH EMPIRE AUTOPILOT (v6.3.0) */}
@@ -776,6 +800,7 @@ export default function MediaForgePage() {
         <TabsContent value="broadcast" className="space-y-5">
           <BroadcastBandGlyphPanel capabilities={capabilities} />
         </TabsContent>
+        </Suspense>
 
         {/* ================================================= TAB 1: MEDIA KITS */}
         <TabsContent value="kits" className="space-y-5">

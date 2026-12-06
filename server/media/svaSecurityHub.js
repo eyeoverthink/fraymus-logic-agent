@@ -398,7 +398,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     nanda_agent_facts: "MIT-NANDA-AGENTFACTS/0.3",
     oaw_profile: "open-agentic-web-mvp-0.3",
     name: "FRAYMUS Sovereign Logic & Media Studio",
-    version: "6.7.0",
+    version: "9.0.0",
     publisher: "eyeoverthink",
     agency_fx_id: kp.fxId,
     public_key_ed25519_hex: kp.publicKeyHex,
@@ -407,9 +407,20 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
       streaming_sse: true,
       http_206_byte_ranges: true,
       mcp_stdio_server: "server/sva-mcp.mjs",
+      mcp_http_endpoint: `${origin}/mcp`,
+      a2a_endpoint: `${origin}/a2a`,
       offline_ed25519_verification: true,
     },
-    protocols: ["SVA-ER/1", "OPEG/1", "SVA-JEV/1", "AER-1-v0.4", "FRAYMUS-PREMIERE-RELEASE/1"],
+    protocols: [
+      "MCP-2025-11-25",
+      "A2A-JSONRPC/1",
+      "SVA-ER/1",
+      "OPEG/1",
+      "SVA-JEV/1",
+      "AER-1-v0.4",
+      "FRAYMUS-PREMIERE-RELEASE/1",
+      "FRAYMUS-SHOW-CARTRIDGE/1",
+    ],
     security: {
       byok_isolation: true,
       key_disclosed_to_peers: false,
@@ -419,9 +430,14 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     },
     endpoints: {
       health: `${origin}/api/health`,
+      mcp_http: `${origin}/mcp`,
+      a2a_rpc: `${origin}/a2a`,
       agent_manifest: `${origin}/agent-manifest.json`,
       security_scan: `${origin}/api/media/security-hub/scan`,
       epistemic_judge: `${origin}/api/media/security-hub/judge`,
+      agency_quote: `${origin}/api/agency/quote`,
+      rights_clearance: `${origin}/api/agency/clearance`,
+      cartridges: `${origin}/api/media/cartridges`,
     },
   };
 }
@@ -430,6 +446,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
   const kp = getOrCreateAgencyKeypair(db);
   return {
     schema: "OAW-MANIFEST/0.3",
+    version: "9.0.0",
     id: "fraymus_sovereign_hub",
     fx_id: kp.fxId,
     origin,
@@ -442,6 +459,16 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "sva_voice_shield", effect: "read", description: "Spoken-PII normalization & redaction before TTS" },
       { name: "sva_epistemic_judge", effect: "read", description: "Calibrated 2-pass Epistemic Judge with planted-fake trap & Wilson CI" },
       { name: "sva_run_14_attacks", effect: "read", description: "Deterministic 14-attack adversarial HMAC/stego lab" },
+      { name: "fraymus_health_summary", effect: "read", description: "Studio version, fleet count, runs & agency fx_id" },
+      { name: "fraymus_list_agents", effect: "read", description: "List seeded & forged Chandra + MD Media fleet slots" },
+      { name: "fraymus_run_logic_chain", effect: "write", description: "Run 4-stage Logic Chain with JEV voting and SVA receipt" },
+      { name: "fraymus_intake_lead", effect: "write", description: "Classify and store a discovery lead brief" },
+      { name: "fraymus_generate_quote", effect: "write", description: "Generate signed Good/Better/Best agency quote & SOW" },
+      { name: "fraymus_list_premieres", effect: "read", description: "List published /premiere/:slug portals" },
+      { name: "fraymus_verify_premiere", effect: "read", description: "Verify Ed25519 signature & SHA-256 release files" },
+      { name: "fraymus_triage_revision", effect: "write", description: "Parse revision notes into studio patch tickets & sync engagement" },
+      { name: "fraymus_export_otio", effect: "read", description: "Export NLE timeline to OpenTimelineIO (.otio) + FCPXML 1.10" },
+      { name: "fraymus_check_rights_clearance", effect: "read", description: "Commercial rights, TTS license, twin consent & C2PA gate" },
     ],
   };
 }

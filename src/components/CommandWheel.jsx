@@ -36,6 +36,7 @@ export const COMMAND_STUDIOS = [
   { id: "realism-lab", label: "UGC Realism & Voice Lock (v5.5)", bay: "Bay 2 · Avatars & Voice", keywords: "24mm phone cam voice consistency" },
   { id: "global-dubbing", label: "Global Dubbing & Twin Lip-Sync (v4.9)", bay: "Bay 2 · Avatars & Voice", keywords: "translate spanish french japanese edge-tts" },
   { id: "reaction-studio", label: "Split-Screen Reaction (v5.3)", bay: "Bay 2 · Avatars & Voice", keywords: "wireframe duet tutorial commentary" },
+  { id: "broadcast", label: "LooseScrew · Band · GlyphSmith", bay: "Bay 2 · Avatars & Voice", keywords: "radio live band glyphsmith provenance" },
   { id: "cartoon-bible", label: "5-Skill Show Bible (v6.0)", bay: "Bay 4 · Cinema & 3D", keywords: "cartoon episode skill.md style finish" },
   { id: "trailer-architect", label: "Game Trailer Architect (v5.9)", bay: "Bay 4 · Cinema & 3D", keywords: "8-block bpm ue5 18% gray prop" },
   { id: "ad-multiplier", label: "Ad Studio & Multiplier (v5.8)", bay: "Bay 4 · Cinema & 3D", keywords: "commercial sku label authority" },
@@ -46,6 +47,17 @@ export const COMMAND_STUDIOS = [
   { id: "blender", label: "Blender 3D Previz & 10-Block", bay: "Bay 4 · Cinema & 3D", keywords: "3d phone-cam gyro" },
   { id: "parts3d", label: "3D Parts -> Three.js", bay: "Bay 4 · Cinema & 3D", keywords: "glb blender-by-parts webgl" },
   { id: "studio", label: "Pro Video Studio", bay: "Bay 4 · Cinema & 3D", keywords: "digital twin wan2.2" },
+  { id: "cinema", label: "Cinema Sequencer", bay: "Bay 4 · Cinema & 3D", keywords: "cast locked multi shot continuity" },
+  { id: "showrunner", label: "Showrunner & VFX", bay: "Bay 4 · Cinema & 3D", keywords: "style dna green screen chroma key" },
+  { id: "worldbible", label: "Cast & World Bible", bay: "Bay 4 · Cinema & 3D", keywords: "character reference sheet bible" },
+  { id: "hyperframes", label: "HyperFrames Video", bay: "Bay 4 · Cinema & 3D", keywords: "html timeline programmatic video mp4" },
+  { id: "hypit", label: "Hypit · Shaped · REA", bay: "Bay 4 · Cinema & 3D", keywords: "shaped player remix rea" },
+  { id: "dag", label: "Visual DAG & REA", bay: "Bay 4 · Cinema & 3D", keywords: "nodes flux birefnet realesrgan workflow" },
+  { id: "cantor", label: "Cantor & MCP Bridges", bay: "Bay 4 · Cinema & 3D", keywords: "music stems voicestudio photocraft" },
+  { id: "forge", label: "FORGE Arena & DNA", bay: "Bay 4 · Cinema & 3D", keywords: "pitch arena creator dna competition" },
+  { id: "kits", label: "Media Kits", bay: "Bay 4 · Cinema & 3D", keywords: "director media kit image cascade" },
+  { id: "shorts", label: "Story Shorts (18 Rules)", bay: "Bay 3 · Shorts & Merch", keywords: "ass captions kenburns 18-rule vertical" },
+  { id: "distribution", label: "Coverage · B-Roll · Social", bay: "Bay 3 · Shorts & Merch", keywords: "4-angle b-roll multi-export social" },
 ];
 
 const CORE_ROUTES = [

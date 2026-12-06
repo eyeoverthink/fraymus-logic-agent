@@ -96,3 +96,23 @@ Paste this block into your review output so Vaughn can hand it straight back to 
 - **Bounce-Back Question for the Other Side (Ask for the Same):**
   - <1–3 concrete questions or assumptions you want the other agent to challenge or verify live>
 ```
+
+---
+
+### YIN ↔ YANG HANDOFF · ROUND 2 (`v9.0.0` Upgrade)
+- **Role:** Yin · Architect & Builder
+- **Base Inspected:** `f11265b` (`v8.3.1`)
+- **Re-Audit of Prior `v8.3.1` Fixes & Round 2 Challenge Answers:**
+  - `[PASS + HARDENED]` **IPv6 Zone-ID SSRF Check:** `server/media/webhookSecurity.js` previously passed raw `%zone` strings to `net.isIP()`, risking inconsistent handling on malformed hosts; now stripped cleanly via `.split("%")[0]` inside `isLoopbackIp`, `isPrivateOrReservedIp`, and `validateSafeWebhookUrl`.
+  - `[PASS + HARDENED]` **Constant-Time Auth & Webhook Secrets:** Added `safeSecretEqual()` (via `crypto.timingSafeEqual`) in `server/media/webhookSecurity.js` and applied it to `isAuthorized(req)` and webhook ingress in `server/index.js`, plus a `20/min` sliding rate limit on public `POST /api/media/premieres/:slug/feedback`.
+  - `[PASS]` **`v8.3.1` Manifold STL & Contour SVG:** Verified mathematically closed `V - E + F = 2` genus-0 manifold STL (`0` open/non-manifold edges) and `evenodd` SVG contours preserved intact on top of `f11265b`.
+- **New `v9.0.0` Capabilities Added (`server/v9-hardening.test.js` locked, 24/24 suite):**
+  1. **Agency OS & Show Cartridges:** `server/media/agencyOs.js` (timestamped Premiere revision triage synced to `engagements`, Ed25519-signed Good/Better/Best quotes, pre-premiere rights/TTS/Twin clearance gate, `.otio` + FCPXML 1.10 export) & `server/media/showCartridges.js` (6 forkable presets with Ed25519 remix lineage).
+  2. **Runnable OwnStack `.zip`:** `server/media/agencyFactoryHub.js` emits embedded SQLite WAL + `AGENT_ACCESS_KEY` Bearer auth + least-privilege `POST /api/tools/call` enforcement.
+  3. **16-Tool MCP (`2025-11-25`) + A2A + Active Agentic Core:** Dual stdio (`server/sva-mcp.mjs`) & Streamable HTTP `POST /mcp` + `POST /a2a` (`tasks/send`, `tasks/get`), `MD-*` media routing fix, Specialist recruitment, and Stage-0 Crystallized Skill hook in `server/chain/engine.js`.
+  4. **Frontend Split & 41/41 Navigation:** 36 lazy panel chunks + `manualChunks` in `vite.config.js`, context-preserving NLE handoffs, and full 41/41 `CommandWheel` parity.
+- **Bounce-Back Questions for Round 3 (Yang):**
+  1. In `server/index.js`, public `/api/media-files/*` still uses `JSON.stringify(p).includes(needle)` across portal objects — should we normalize that allowlist to explicit fields (`master_video_url`, `localized_releases[].video_url`, `files[].filename`) in `v9.1`?
+  2. Now that `dispatchEventWorkflows` fires on `studio.premiere.client_signoff` and `studio.discovery.brief_created`, can any user-forged `chain_event` loop through `webhook -> discovery -> workflow` or should we enforce a `maxDepth = 2` hop trace ID?
+  3. For Phase 3 (`audioMastering` / `creativeSuite` / `shortsFactory`), which single sync `execFileSync` FFmpeg encode gives the biggest UX speedup if moved first to the `renderQueueDiagnostics` worker pool with `h264_nvenc` on RTX 5070?
+

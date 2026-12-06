@@ -1,12 +1,18 @@
-# FRAYMUS Logic Agent (`v8.3.1` — Grand Touring · Apex Cockpit · Phase 0 Hardened)
+# FRAYMUS Logic Agent (`v9.0.0` — Sovereign Agency OS · Hardened Studio & 16-Tool MCP/A2A)
 
-[![Release: v8.3.1](https://img.shields.io/badge/release-v8.3.1%20Hardened-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v9.0.0](https://img.shields.io/badge/release-v9.0.0%20Sovereign%20Agency%20OS-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: RTX ComfyUI · Blender 5.3 · Whisper · Ollama · FFmpeg](https://img.shields.io/badge/local%20stack-RTX%20ComfyUI%20%C2%B7%20Blender%205.3%20%C2%B7%20Whisper%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#3-system-architecture)
-[![Yin/Yang Audit Loop](https://img.shields.io/badge/Yin%2FYang%20Protocol-Round%202%20Open-ef4444.svg)](YIN_YANG_PROTOCOL.md)
+[![Yin/Yang Audit Loop](https://img.shields.io/badge/Yin%2FYang%20Protocol-Round%202%20Integrated-ef4444.svg)](YIN_YANG_PROTOCOL.md)
 [![Visual Proofs: 89 Live Verified](https://img.shields.io/badge/live%20proofs-89%20screenshots-f59e0b.svg)](#5-flagship-live-visual-proofs)
+
+> **What's New in `v9.0.0` (Built cleanly on top of `v8.3.1` Phase 0 Hardening):**
+> - **Round 2 Security Hardening (`webhookSecurity.js`, `server/index.js`, `premierePortal.js`, `apexCockpitEngine.js`):** Stripped IPv6 zone IDs (`fe80::1%eth0`) from SSRF validation, added constant-time `safeSecretEqual`, per-IP public feedback rate-limiting (`20/min`), OG/Twitter meta tags, and removed internal `/media` links from public `/showcase` and `/premiere/:slug`.
+> - **SQLite Durability, Code Splitting & Navigation Parity:** Added `PRAGMA synchronous = NORMAL`, single-key `getSetting`/`setSetting`, `withTransaction`, lazy code-splitting across 36 studio panels via `React.lazy()` + `manualChunks`, context-preserving NLE cross-studio handoffs, 41/41 `CommandWheel` studio coverage, and GitHub Actions CI + Dependabot.
+> - **Agency OS, Show Cartridges & Runnable OwnStack:** Timestamped Premiere revision triage synced to Client Engagements, Ed25519-signed Good/Better/Best SOW Quotes, pre-premiere commercial rights clearance gate, OpenTimelineIO (`.otio`) + FCPXML 1.10 export, 6 portable forkable Show Cartridges, and embedded SQLite WAL + least-privilege tool enforcement inside exported OwnStack `.zip` workspaces.
+> - **16-Tool MCP (`2025-11-25`) + A2A + Active Agentic Core:** Upgraded `server/sva-mcp.mjs` to 16 TDQS A-grade tools (stdio + Streamable HTTP `POST /mcp`), mounted `POST /a2a` (`tasks/send`, `tasks/get`), activated `MD-*` media routing + Specialist recruitment + Stage-0 Crystallizer hook in `server/chain/engine.js`, and locked **24/24 tests** (`engine`, `media`, `e2e`, `security_phase0`, `v9-hardening`).
 
 **FRAYMUS** is a local-first, single-operator sovereign AI workstation, logic-chain execution engine, multi-studio media/3D/merch production factory, cryptographic governance lab, and client-delivery portal built on **zero-framework Node.js 22.5+ (`node:http`, `node:sqlite`, `node:crypto`)** and **React 19 + Vite 6**.
 

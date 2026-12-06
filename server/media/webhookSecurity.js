@@ -24,7 +24,7 @@ function ipv4ToInt(ip) {
 }
 
 export function isLoopbackIp(ip) {
-  const s = String(ip || "").trim().toLowerCase();
+  const s = String(ip || "").trim().toLowerCase().split("%")[0];
   if (s === "::1" || s === "0:0:0:0:0:0:0:1") return true;
   if (s.startsWith("::ffff:")) return isLoopbackIp(s.slice(7));
   const v4 = ipv4ToInt(s);
@@ -33,7 +33,7 @@ export function isLoopbackIp(ip) {
 }
 
 export function isPrivateOrReservedIp(ip) {
-  const raw = String(ip || "").trim().toLowerCase();
+  const raw = String(ip || "").trim().toLowerCase().split("%")[0];
   if (!raw) return true;
 
   // Handle IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1 or ::ffff:169.254.169.254)
@@ -90,7 +90,7 @@ export async function validateSafeWebhookUrl(rawUrl, { allowLoopback = false } =
     return { safe: false, reason: "Embedded credentials in webhook URL are forbidden" };
   }
 
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   if (!host) return { safe: false, reason: "Missing webhook hostname" };
 
   if (BLOCKED_HOSTNAMES.has(host) || host.endsWith(".internal") || host.endsWith(".local")) {
@@ -143,4 +143,14 @@ export function getOrCreatePrivateWebhookSecret(db) {
 export function signWebhookPayloadHmac(db, payloadStr, explicitSecret = "") {
   const secret = String(explicitSecret || "").trim() || getOrCreatePrivateWebhookSecret(db);
   return crypto.createHmac("sha256", secret).update(String(payloadStr || ""), "utf8").digest("hex");
+}
+
+export function safeSecretEqual(supplied, expected) {
+  const aStr = String(supplied || "").trim();
+  const bStr = String(expected || "").trim();
+  if (!aStr || !bStr) return false;
+  const a = Buffer.from(aStr, "utf8");
+  const b = Buffer.from(bStr, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
