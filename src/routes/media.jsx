@@ -74,6 +74,7 @@ import LaunchEmpirePanel from "@/components/media/LaunchEmpirePanel";
 import DistributionCommandPanel from "@/components/media/DistributionCommandPanel";
 import BackupSyncPanel from "@/components/media/BackupSyncPanel";
 import RenderQueueDiagnosticsPanel from "@/components/media/RenderQueueDiagnosticsPanel";
+import SvaSecurityHubPanel from "@/components/media/SvaSecurityHubPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -85,7 +86,7 @@ const ASPECTS = [
 const MEDIA_SKILLS = skillsForDomain("media");
 
 const STUDIO_WORKSPACES = [
-  { id: "all", label: "All Studios (35)", tabs: null },
+  { id: "all", label: "All Studios (36)", tabs: null },
   {
     id: "avatars",
     label: "Avatars & Clones",
@@ -109,7 +110,7 @@ const STUDIO_WORKSPACES = [
   {
     id: "nle-3d",
     label: "NLE, 3D & Broadcast",
-    tabs: ["render-queue", "backup-sync", "distribution-command", "launch-empire", "nle-stitcher", "virtual-switcher", "blender", "parts3d", "hyperframes", "hypit", "dag"],
+    tabs: ["security-hub", "render-queue", "backup-sync", "distribution-command", "launch-empire", "nle-stitcher", "virtual-switcher", "blender", "parts3d", "hyperframes", "hypit", "dag"],
   },
 ];
 
@@ -417,7 +418,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v6.6
+              FORGE Pro Studio · v6.7
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -482,7 +483,7 @@ export default function MediaForgePage() {
             <Input
               value={tabQuery}
               onChange={(e) => setTabQuery(e.target.value)}
-              placeholder="Filter 35 studios (e.g. Queue, Backup, NLE)..."
+              placeholder="Filter 36 studios (e.g. SVA, Queue, NLE)..."
               className="h-7 text-xs"
             />
           </div>
@@ -490,6 +491,7 @@ export default function MediaForgePage() {
 
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           {[
+            { value: "security-hub", label: "SVA v2.1 Security & Judge (v6.7)", icon: <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />, bold: true },
             { value: "render-queue", label: "Render Queue & Diagnostics (v6.6)", icon: <Cpu className="w-3.5 h-3.5 text-emerald-500" />, bold: true },
             { value: "backup-sync", label: "Backup, Restore & LAN Sync (v6.5)", icon: <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />, bold: true },
             { value: "distribution-command", label: "Distribution & Hardware Ops (v6.4)", icon: <Share2 className="w-3.5 h-3.5 text-cyan-500" />, bold: true },
@@ -638,6 +640,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: SOVEREIGN RENDER QUEUE & SELF-DIAGNOSTICS (v6.6.0) */}
         <TabsContent value="render-queue" className="space-y-5">
           <RenderQueueDiagnosticsPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: SVA v2.1 SECURITY HUB & EPISTEMIC JUDGE (v6.7.0) */}
+        <TabsContent value="security-hub" className="space-y-5">
+          <SvaSecurityHubPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

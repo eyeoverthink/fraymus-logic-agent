@@ -46,6 +46,7 @@ export * from "./launchEmpireAutopilot.js";
 export * from "./distributionCommand.js";
 export * from "./studioBackupSync.js";
 export * from "./renderQueueDiagnostics.js";
+export * from "./svaSecurityHub.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

@@ -69,6 +69,8 @@ import {
   deleteBroadcastRecording,
   deleteChannelBatch,
   deleteCinemaSequence,
+  buildAgentCardJson,
+  buildAgentManifestJson,
   cancelRenderJobCore,
   collectHardwareTelemetry,
   compileAdBlueprintCore,
@@ -144,6 +146,7 @@ import {
   getRealismLabContext,
   getRenderQueueContext,
   getShowrunnerContext,
+  getSvaSecurityHubContext,
   getTrailerArchitectContext,
   getViralClipsContext,
   getVirtualSwitcherContext,
@@ -189,14 +192,17 @@ import {
   restoreStudioSnapshotCore,
   retryRenderJobCore,
   runAutonomousFilmAgentCore,
+  runAll14AdversarialAttacks,
   runBlindJudgeAuditCore,
   runChannelBatchCore,
+  runEpistemicJudgeAudit,
   runForgePitchArena,
   runFraymusBandSession,
   runLaunchEmpireAutopilotCore,
   runReaEvidenceTeardown,
   runSelfDiagnosticsCore,
   runStoryShortsPlanner,
+  runUnifiedSecurityScanCore,
   runVisualDag,
   saveCreatorDna,
   saveDigitalTwin,
@@ -533,6 +539,22 @@ export function createAppServer({
       const pathname = urlObj.pathname;
       const method = req.method || "GET";
 
+      // ------------------------------------------------- Open Agentic Web (MVP Profile 0.3 / MIT NANDA / A2A)
+      if (method === "GET" && (pathname === "/.well-known/agent-card.json" || pathname === "/agent-manifest.json")) {
+        const origin = `http://${req.headers.host || "127.0.0.1:3002"}`;
+        const body =
+          pathname === "/.well-known/agent-card.json"
+            ? buildAgentCardJson(db, { origin })
+            : buildAgentManifestJson(db, { origin });
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Access-Control-Allow-Origin": "*",
+          "Cache-Control": "no-store",
+        });
+        res.end(JSON.stringify(body, null, 2));
+        return;
+      }
+
       // ------------------------------------------------- Health
       if (method === "GET" && pathname === "/api/health") {
         const saved = db.getSettings();
@@ -541,7 +563,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.6.0",
+          version: "6.7.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -1967,6 +1989,24 @@ export function createAppServer({
         const rqDelMatch = pathname.match(/^\/api\/media\/render-queue\/([^/]+)$/);
         if (method === "DELETE" && rqDelMatch) {
           return sendJson(res, 200, deleteRenderJobCore(db, decodeURIComponent(rqDelMatch[1])));
+        }
+
+        // FRAYMUS v6.7.0 — SVA v2.1 Security Hub, Calibrated Epistemic Judge, 14-Attack Lab & Open Agentic Web
+        if (method === "GET" && pathname === "/api/media/security-hub/context") {
+          const origin = `http://${req.headers.host || "127.0.0.1:3002"}`;
+          return sendJson(res, 200, getSvaSecurityHubContext(db, { origin }));
+        }
+        if (method === "POST" && pathname === "/api/media/security-hub/scan") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { scan: runUnifiedSecurityScanCore(db, body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/security-hub/judge") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { audit: runEpistemicJudgeAudit(db, body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/security-hub/attacks") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { lab: runAll14AdversarialAttacks({ replayProtection: body?.replayProtection !== false }) });
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

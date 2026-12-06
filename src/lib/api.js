@@ -415,6 +415,12 @@ export const api = {
   deleteRenderJob: (id) =>
     request(`/api/media/render-queue/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // FRAYMUS v6.7.0 — SVA v2.1 Security Hub, Epistemic Judge & 14-Attack Lab
+  getSvaSecurityHubContext: () => request("/api/media/security-hub/context"),
+  runSvaSecurityScan: (payload) => request("/api/media/security-hub/scan", { method: "POST", body: payload }),
+  runSvaEpistemicJudge: (payload) => request("/api/media/security-hub/judge", { method: "POST", body: payload }),
+  runSva14Attacks: (payload) => request("/api/media/security-hub/attacks", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
