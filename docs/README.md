@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v7.0.0`) — Documentation Hub
+# FRAYMUS Logic Agent (`v7.1.0`) — Documentation Hub
 
-Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v7.0.0`)** — a 100% sovereign one-stop local AI studio, SVA v2.1 security & epistemic governance engine, physical merch & `2-Bit Game Boy` forge, client discovery & owned agent factory, and self-repairing intelligence workstation uniting **39 studios** with **83 live-verified screenshots**.
+Welcome to the official documentation directory for **FRAYMUS Logic Agent (`v7.1.0`)** — a 100% sovereign one-stop local AI studio, SVA v2.1 security & epistemic governance engine, physical merch & `2-Bit Game Boy` forge, client discovery & owned agent factory, self-repairing intelligence workstation, and **Sovereign Creator Vault Importer** uniting **40 studios** with **84 live-verified screenshots**.
 
 ---
 
@@ -26,6 +26,7 @@ Every major release from `v1.0.0` through `v7.0.0` is verified live against a re
 
 | Release | Feature Verified Live | Proof Screenshot |
 | :--- | :--- | :--- |
+| **`v7.1.0`** | **Sovereign Creator Vault Importer & Real-Content 4-Studio Benchmark** (Pulled 3 real `@eyeoverthink4709` videos via `yt-dlp`, extracted `<=12s` vocal/voice clips & hero frames, and passed 4 real studios in `18.4s`: NLE Sizzle Reel · Viral `9:16` Shorts `Hook 96/100` · Warhol + `303 KB` 3D `.stl` Merch Pack · `2-Bit Game Boy` Remix) | ![v7.1.0 Creator Vault Importer and Real-Content Benchmark](screenshots/84-creator-vault-real-benchmark-v71.png) |
 | **`v7.0.0`** | **Wave 4 — Self-Repairing Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault** (`4 Ops · 4 Verified Goals` Zero-Regression Guard · Model Pool `1ms` Core / `4ms` RTX ComfyUI · `56`-Section Offline Cited RAG `4ms` · Pinned-Key RFC 6962 `PINNED ✓` Root + Inclusion Proof) | ![v7.0.0 Intelligence Loop and RFC 6962 Merkle Vault](screenshots/83-intelligence-loop-merkle-v70.png) |
 | **`v6.9.0`** | **Wave 3 — Client Discovery Copilot, Public `/intake` Funnel, Owned Agent `.zip` Factory & ECS Mission Board** (Zero-login `/intake` Lead Capture + Tier `A` Classifier + 1-Click Promote to `/engagements` · `100%` Client-Owned Standalone Node.js Agent `.zip` · Deterministic Fixed-Timestep ECS Board) | ![v6.9.0 Agency Factory and ECS Board](screenshots/82-agency-factory-ecs-v69.png) |
 | **`v6.8.0`** | **Wave 2 — Pro Layer Thumbnail Forge, Physical Merch Stencil Studio (`.svg`/`.stl`) & `2-Bit Game Boy` Recipes** (`EXAMPLE - REPLACE` Thumbnail Guardrail · Vinyl `.svg` + Mirrored HTV `.png`/`.svg` + 4-Panel Warhol `.png` + Watertight 3D Relief `.stl` · `2-Bit Game Boy` & Comic Video Recipes + `ai_tools_log.txt`) | ![v6.8.0 Creative Forge, Merch STL and 2-Bit](screenshots/81-creative-forge-merch-2bit-v68.png) |
@@ -63,4 +64,4 @@ Every major release from `v1.0.0` through `v7.0.0` is verified live against a re
 | **`v4.1.0`** | **Sovereign Premiere Delivery Portal & Approve-to-Publish** (`/premiere/:slug` Screening Room + offline SHA-256/Ed25519 audit + Client Sign-Off) | ![v4.1.0 Premiere Screening Room](screenshots/51-sovereign-premiere-screening-room-v41.png) |
 | **`v4.0.0`** | **Autonomous 6-Stage Film Director Agent** (1-Brief → Blender 5.3 `.glb` → Master MP4 → Social Pack → Premiere Dossier in `27.1s`) | ![v4.0.0 Autonomous Director](screenshots/50-autonomous-film-director-v4.png) |
 
-All 83 historical screenshots (from `01` through `83`) live inside [`docs/screenshots/`](screenshots/).
+All 84 historical screenshots (from `01` through `84`) live inside [`docs/screenshots/`](screenshots/).

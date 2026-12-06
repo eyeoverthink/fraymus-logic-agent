@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "7.0.0");
+    assert.equal(health.data.version, "7.1.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "7.0.0");
+    assert.equal(exp.data.version, "7.1.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -2007,6 +2007,33 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(mkBad.status, 200);
     assert.equal(mkBad.data.merkle.inclusion_verified, false);
+
+    // 7.10. v7.1.0: Sovereign Creator Vault Importer (@eyeoverthink4709) & 4-Studio Real-Content Benchmark (dry_run offline)
+    const cvCtx = await apiJson(srv.baseUrl, "/api/media/creator-vault/context");
+    assert.equal(cvCtx.status, 200);
+    assert.equal(cvCtx.data.channel.handle, "@eyeoverthink4709");
+    assert.equal(cvCtx.data.channel.videos.length, 10);
+
+    const cvStarter = await apiJson(srv.baseUrl, "/api/media/creator-vault/ingest-starter", {
+      method: "POST",
+      body: { dry_run: true },
+    });
+    assert.equal(cvStarter.status, 201);
+    assert.equal(cvStarter.data.starter_count, 3);
+    assert.ok(cvStarter.data.imported[0].video_url.startsWith("/api/media-files/yt_"));
+    assert.ok(cvStarter.data.imported[0].voice_mp3_url.endsWith("_voice12s.mp3"));
+    assert.ok(cvStarter.data.imported[0].frame_url.endsWith("_frame.png"));
+
+    const cvBench = await apiJson(srv.baseUrl, "/api/media/creator-vault/benchmark", {
+      method: "POST",
+      body: { title: "E2E Eyeoverthink Benchmark", offline_only: true },
+    });
+    assert.equal(cvBench.status, 201);
+    assert.equal(cvBench.data.benchmark.all_passed, true);
+    assert.ok(cvBench.data.benchmark.stages.nle_sizzle.video_url.startsWith("/api/media-files/nle_"));
+    assert.ok(cvBench.data.benchmark.stages.viral_shorts.top_clip_url.startsWith("/api/media-files/vclip_"));
+    assert.ok(cvBench.data.benchmark.stages.physical_merch.stl_url.endsWith(".stl"));
+    assert.ok(cvBench.data.benchmark.stages.retro_2bit.video_url.endsWith("_2bit-gameboy.mp4"));
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

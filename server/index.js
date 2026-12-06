@@ -85,6 +85,7 @@ import {
   deleteAdMultiplierPack,
   deleteCartoonSkillBibleRun,
   deleteCloneDirectorRun,
+  deleteCreatorImportCore,
   deleteCtrAbPack,
   deleteDistributionDispatch,
   deleteLaunchEmpireRun,
@@ -138,6 +139,7 @@ import {
   getCinemaStudioContext,
   getCloneDirectorContext,
   getCreatorDna,
+  getCreatorVaultContext,
   getCreativeForgeExpansionContext,
   getCtrLabContext,
   getDistributionCommandContext,
@@ -162,7 +164,9 @@ import {
   hydrateProject,
   HYPERFRAMES_PRESETS,
   ingestCustomAvatarVoice,
+  ingestCreatorVideoCore,
   ingestKnowledgeNoteCore,
+  ingestStarterPackCore,
   listDigitalTwins,
   listPremierePortals,
   listWorldBibleSheets,
@@ -190,6 +194,7 @@ import {
   publishPremierePortalCore,
   queryOfflineKnowledgeCore,
   recordPremiereFeedbackCore,
+  runCreatorBenchmarkCore,
   recordVirtualBroadcastCore,
   renderAllStudioShotsCore,
   renderAvatarBroadcastMp4,
@@ -593,7 +598,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "7.0.0",
+          version: "7.1.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -2099,6 +2104,27 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/intelligence-loop/merkle") {
           const body = await readJsonBody(req);
           return sendJson(res, 200, { merkle: buildAndVerifyMerkleVaultCore(db, mediaDir, body || {}) });
+        }
+
+        // FRAYMUS v7.1.0 — Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark
+        if (method === "GET" && pathname === "/api/media/creator-vault/context") {
+          return sendJson(res, 200, getCreatorVaultContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/creator-vault/ingest") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, ingestCreatorVideoCore(db, mediaDir, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/creator-vault/ingest-starter") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, ingestStarterPackCore(db, mediaDir, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/creator-vault/benchmark") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, await runCreatorBenchmarkCore(db, mediaDir, body || {}));
+        }
+        const cvDelMatch = pathname.match(/^\/api\/media\/creator-vault\/([^/]+)$/);
+        if (method === "DELETE" && cvDelMatch) {
+          return sendJson(res, 200, deleteCreatorImportCore(db, mediaDir, decodeURIComponent(cvDelMatch[1])));
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

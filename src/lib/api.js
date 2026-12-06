@@ -445,6 +445,15 @@ export const api = {
     request("/api/media/intelligence-loop/knowledge/ingest", { method: "POST", body: payload }),
   verifyMerkleVault: (payload) => request("/api/media/intelligence-loop/merkle", { method: "POST", body: payload }),
 
+  // FRAYMUS v7.1.0 — Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark
+  getCreatorVaultContext: () => request("/api/media/creator-vault/context"),
+  ingestCreatorVideo: (payload) => request("/api/media/creator-vault/ingest", { method: "POST", body: payload }),
+  ingestCreatorStarterPack: (payload) =>
+    request("/api/media/creator-vault/ingest-starter", { method: "POST", body: payload || {} }),
+  runCreatorBenchmark: (payload) => request("/api/media/creator-vault/benchmark", { method: "POST", body: payload || {} }),
+  deleteCreatorImport: (id) =>
+    request(`/api/media/creator-vault/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),

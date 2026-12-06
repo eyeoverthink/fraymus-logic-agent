@@ -1,11 +1,11 @@
-# FRAYMUS Logic Agent (`v7.0.0`)
+# FRAYMUS Logic Agent (`v7.1.0`)
 
-[![Release: v7.0.0](https://img.shields.io/badge/release-v7.0.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v7.1.0](https://img.shields.io/badge/release-v7.1.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 83 Live Verified](https://img.shields.io/badge/live%20proofs-83%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 84 Live Verified](https://img.shields.io/badge/live%20proofs-84%20screenshots-f59e0b.svg)](docs/README.md)
 
 **A 100% sovereign one-stop local AI studio, security & epistemic governance engine, creative/physical merch forge, client agency factory, and self-repairing intelligence workstation — uniting 39 studios, an overnight GPU-safe render queue & 8-point self-diagnostics, SVA v2.1 Security & 14-Attack Adversarial Lab (`server/sva-mcp.mjs`), Physical Merch/3D `.stl` & `2-Bit Game Boy` Forge, Public Lead Funnel `/intake` + Owned Standalone Agent `.zip` Factory + ECS Board, and a Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge Base & Pinned-Key RFC 6962 Merkle Vault.**  
 Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
@@ -26,10 +26,11 @@ Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. E
 
 ---
 
-## What Makes FRAYMUS `v7.0.0` Different
+## What Makes FRAYMUS `v7.1.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark (`v7.1.0`)** | Pre-loaded with Vaughn Scott's (`@eyeoverthink4709` / Eyeoverthink®) 10-video catalog + any custom YouTube URL/Short: pulls clean local H.264 MP4s via `python -m yt_dlp`, auto-extracts `<=12s` spoken/vocal reference clips (`.mp3`/`.wav`) & hero portrait frames (`.png`) for all **40 studios**, and runs a 1-click **4-Studio Real-Content Benchmark** (`NLE Sizzle Reel` + `2× 9:16 Viral Shorts` + `Warhol / HTV / Vinyl .svg / 3D .stl Merch Pack` + `2-Bit Game Boy Remix`) verified live on real footage in **`18.4s`**! |
 | **Wave 4 — Self-Repairing Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)** | Runs a **Regression-Gated Think Loop (`compile → run → miss → rewrite → replay → commit`)** that automatically rolls back any proposed rule rewrite if any prior verified goal regresses; benchmarks local backends via a **Measured Model-Pool Latency Router** (`Deterministic Core 1ms` / `RTX ComfyUI 4ms` / `Ollama`) + **Evidence-Citing Goal Engine** with explicit `"Done when:"` criteria; answers questions from local repo docs + notes through an **Offline Cited Knowledge Base (8s circuit breaker)** that refuses ungrounded answers; and verifies vault integrity via **Pinned-Key Ed25519 + RFC 6962 Binary Merkle Inclusion Proofs**! |
 | **Wave 3 — Client Discovery Copilot, Public `/intake` Funnel, Owned Agent `.zip` Factory & ECS Mission Board (`v6.9.0`)** | Hosts a zero-login **Public Lead Intake Page (`/intake?src=...`)** + honeypot/rate-limited **`POST /api/leads`** endpoint that auto-classifies opportunities into **Tier A/B/C**, generates copy-ready outreach drafts, and **1-click promotes** qualified leads straight into `/engagements`; exports **Client-Owned Standalone Node.js Agent Workspaces (`.zip`)** (`package.json`, `agent.mjs`, `agent.test.mjs`, `RUNBOOK.md`, `MANIFEST.json`) with **0 vendor lock-in**; and runs a **Data-Driven ECS Mission Audit Board** with fixed-timestep ticks & deterministic SHA-256 checksums! |
 | **Wave 2 — Pro Layer Thumbnail Forge, Physical Merch Stencil Studio (`.svg`/`.stl`) & `2-Bit Game Boy` Recipes (`v6.8.0`)** | Adds **4 Pro Thumbnail Presets** (including `proof-stat-phones` with an honest **`EXAMPLE - REPLACE`** guardrail when placeholder metrics are present), a **Physical Merch & Stencil Studio** exporting **Vinyl Cutter `.svg`**, **Mirrored HTV Heat-Transfer `.png`/`.svg`**, **4-Panel Warhol Pop-Art `.png`**, and real **watertight 3D-Printable Relief `.stl` meshes** directly from any Vault portrait/asset, plus **`2-Bit Game Boy`** (`#0f380f`–`#9bbc0f` Bayer dither) & **Motion Comic Halftone** video render recipes with **`ai_tools_log.txt`** disclosure logs! |
@@ -101,7 +102,14 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Wave 4 — Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)
+### 1. Sovereign Creator Vault Importer & Real-Content 4-Studio Benchmark (`v7.1.0`)
+
+#### Live Real-Footage Proof on `@eyeoverthink4709` (`Eyeoverthink Apparel` · `Natural Release` Singing Cover · `Raspberry Pi Guessing Game`) in `18.4s` (`NLE Sizzle Reel` · `9:16 Viral Shorts Hook 96/100` · `Warhol + 303 KB 3D .stl Merch Pack` · `2-Bit Game Boy` Remix)
+![Sovereign Creator Vault Importer and Real-Content Benchmark v7.1.0](docs/screenshots/84-creator-vault-real-benchmark-v71.png)
+
+---
+
+### 2. Wave 4 — Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)
 
 #### Live `COMPILE & RUN → REWRITE → REPLAY → COMMIT` Zero-Regression Self-Repair (`4 Ops · 4 Verified Goals`) · Measured Model Pool (`1ms` Core · `4ms` RTX ComfyUI) · `56`-Section Offline Cited Knowledge (`4ms` + Citations) · Pinned-Key RFC 6962 Merkle Proof (`PINNED ✓`)
 ![Wave 4 Intelligence Loop, Measured Model Pool, Cited Knowledge and Merkle Vault v7.0.0](docs/screenshots/83-intelligence-loop-merkle-v70.png)
@@ -413,7 +421,8 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`7.0.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`7.1.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST/DELETE /api/media/creator-vault/*` | **v7.1** Sovereign Creator Vault Importer (`yt-dlp` ingest + `<=12s` vocal/voice clip & hero frame extraction) & 4-Studio Real-Content Benchmark |
 | `GET/POST /api/media/intelligence-loop/*` | **v7.0 (Wave 4)** Regression-Gated Think Loop (`/think`), Measured Model Pool (`/model-pool`), Offline Cited Knowledge Base (`/knowledge/query`, `/ingest`) & Pinned-Key RFC 6962 Merkle Vault (`/merkle`) |
 | `GET /intake` · `POST /api/leads` · `/api/media/agency-factory/*` | **v6.9 (Wave 3)** Public No-Login Lead Intake Funnel, Tier A/B/C Classifier, 1-Click Promote to `/engagements`, Owned Standalone Node.js Agent `.zip` Factory & ECS Mission Audit Board |
 | `GET/POST /api/media/creative-forge/*` | **v6.8 (Wave 2)** Pro Layer Thumbnail Forge (`EXAMPLE - REPLACE` guardrail), Physical Merch & Stencil Studio (Vinyl `.svg`, Mirrored HTV, Warhol 4-Panel, 3D Relief `.stl`) & `2-Bit Game Boy` / Comic Video Recipes + `ai_tools_log.txt` |
@@ -462,7 +471,9 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v7.0.0`)
+## Release History (`v1.0.0` → `v7.1.0`)
+
+- **`v7.1.0`**: Sovereign Creator Vault Importer & Real-Content Multi-Studio Benchmark (Local `yt-dlp` ingest with pre-loaded `@eyeoverthink4709` 10-video catalog + custom YouTube URLs, auto-extracted `<=12s` vocal/voice clips & hero portrait frames, and 1-click 4-studio real-content benchmark verified live in `18.4s` across 40 sovereign studios)
 
 - **`v7.0.0` (Wave 4)**: Self-Repairing Regression-Gated Think Loop (`compile → run → miss → rewrite → replay → commit`, automatic rollback on regression), Measured Model-Pool Latency Router (`Core` / `RTX ComfyUI` / `Ollama`) & Evidence-Citing Goal Engine, Offline Cited Knowledge Base (8s circuit breaker, zero hallucinated memory), and Pinned-Key Ed25519 + RFC 6962 Binary Merkle Inclusion Proof Vault
 - **`v6.9.0` (Wave 3)**: Client Discovery Copilot, Zero-Login Public Lead Funnel (`GET /intake?src=...` + honeypot/rate-limited `POST /api/leads`), Tier A/B/C Opportunity Classifier + 1-Click Promote to `/engagements`, Client-Owned Standalone Node.js Agent Workspace `.zip` Factory (`0` lock-in), and Data-Driven Deterministic ECS Mission Audit Board
