@@ -1,6 +1,6 @@
-# FRAYMUS Logic Agent (`v6.6.0`) — Technical Architecture
+# FRAYMUS Logic Agent (`v7.0.0`) — Technical Architecture
 
-This document details the engineering patterns, storage schema, HTTP `206` byte-range streaming, FFmpeg filtergraph invariants, local GPU/LLM orchestration, signed webhook distribution, portable Ed25519 snapshots, serial background render scheduling, and cryptographic verification architecture powering **FRAYMUS Logic Agent (`v6.6.0`)**.
+This document details the engineering patterns, storage schema, HTTP `206` byte-range streaming, FFmpeg filtergraph invariants, local GPU/LLM orchestration, SVA v2.1 security & Stdio MCP server, physical merch/3D `.stl` synthesis, client agency factory & deterministic ECS board, regression-gated self-repair Think Loops, and Pinned-Key RFC 6962 Merkle cryptographic verification powering **FRAYMUS Logic Agent (`v7.0.0`)**.
 
 ---
 
@@ -58,12 +58,16 @@ Media pipelines in `server/media/` enforce strict FFmpeg invariants verified acr
    - **Sovereign Distribution Command & Live Hardware/Vault Ops (`v6.4.0`)**: Signs outbound multi-platform JSON envelopes with `HMAC-SHA256` (`X-Fraymus-Signature-256`) + Ed25519 Agency ID behind an SSRF metadata-host guard, probes local NVIDIA GPU telemetry via `nvidia-smi` CSV queries, and enforces a protected-filename reference graph across all Premiere Portals and Launch Empire campaigns before allowing vault deletion or temp-artifact pruning.
    - **Portable Ed25519 Studio Snapshots & LAN QR Sync (`v6.5.0`)**: Exports SQLite workspace + secret-redacted `kv_settings` + Digital Twin portraits + Playbooks/EDLs into a pure-Node PKZIP archive signed with the Agency Ed25519 keypair, verifies ZIP SHA-256 + manifest hash + Ed25519 signature + state hash offline prior to restore, and generates offline PNG Data-URL QR codes bound to the host's local Wi-Fi IPv4 interface.
    - **Sovereign Render Queue & 8-Point Self-Diagnostics (`v6.6.0`)**: Runs a per-vault serial FIFO/priority (`P1`..`P3`) worker so concurrent RTX GPU jobs never contend for VRAM, emits real-time SSE lifecycle updates (`/api/media/render-queue/events`), optionally signs job-completion webhooks with `HMAC-SHA256`, and runs an 8-point local stack readiness probe including a live Ed25519 sign/verify cryptographic self-test.
+   - **Wave 1 — SVA v2.1 Security Hub, Calibrated Epistemic Judge & Stdio MCP (`v6.7.0`)**: Unifies Split-Token StreamSeal sliding-window reassembly, Unicode `\p{Cf}` / Variation-Selector stego stripping, Spoken-PII Voice Shield, L0 static CVE AST/pattern scanning, `<=82%`-capped Epistemic Judge across 4 failure modes, a 14-attack adversarial red-team runner, Open Agentic Web discovery (`/.well-known/agent-card.json`), and standalone JSON-RPC 2.0 Stdio MCP server (`server/sva-mcp.mjs`).
+   - **Wave 2 — Pro Layer Thumbnail Forge, Physical Merch `.svg`/`.stl` & `2-Bit` Recipes (`v6.8.0`)**: Generates honest-guardrailed editorial thumbnails (`EXAMPLE - REPLACE`), converts luminance maps into vinyl `.svg` contours, mirrored HTV transfers, 4-panel Warhol grids, and real watertight 3D relief `.stl` meshes, and renders `2-Bit Game Boy` (`#0f380f`–`#9bbc0f` Bayer dither) & Motion Comic clips with `ai_tools_log.txt`.
+   - **Wave 3 — Discovery Copilot, `/intake` Funnel, Owned Agent `.zip` Factory & ECS Board (`v6.9.0`)**: Serves a public no-login `/intake` HTML funnel protected by honeypot + per-IP rate limiting, scores leads into Tier A/B/C with 1-click promotion to `/engagements`, synthesizes zero-lock-in standalone Node.js agent `.zip` workspaces (with `node --test` suites), and runs a deterministic fixed-timestep ECS Mission Board with SHA-256 state checksums.
+   - **Wave 4 — Regression-Gated Think Loop, Measured Model Pool, Offline Cited RAG & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)**: Enforces zero-regression self-repair (`compile → run → miss → rewrite → replay → commit`, rolling back on any prior-goal failure), measures real local backend latencies (`Core` / `RTX ComfyUI` / `Ollama`), answers local-doc queries under an 8s circuit breaker with strict `[1]..[N]` citations (refusing ungrounded memory), and computes RFC 6962 binary Merkle roots (`0x00` leaf / `0x01` internal domain separation) with per-file inclusion proofs and pinned Agency Ed25519 public-key checks.
 
 ---
 
 ## 4. Local GPU, 3D & Open-Weights Orchestration
 
-| Local Engine | Endpoint / Binary | Role in FRAYMUS `v6.6.0` |
+| Local Engine | Endpoint / Binary | Role in FRAYMUS `v7.0.0` |
 | :--- | :--- | :--- |
 | **ComfyUI (RTX GPU)** | `http://127.0.0.1:8188` | `SDXL 1.0`, `Animagine XL 4.0`, `Wan 2.2 TI2V 5B` (6s Talking & Idle/Blink neural twin loops + cinema clips), `ACE-Step 1.5 Turbo` (stereo music) |
 | **Ollama** | `http://127.0.0.1:11434` | Multi-model Logic Chain Fleet auto-wiring, 7-language script translation (`llama3.1:8b` / `hermes3:8b` / `qwen3:8b`), and Viral Clip retention hook scoring |
@@ -81,3 +85,4 @@ Every external local service degrades gracefully to deterministic offline fallba
 2. **Logic Chain Receipts (`SVA-ER/1`)**: Canonical JSON hashing + Ed25519 signing on every chain run, verifiable offline via `POST /api/runs/:id/verify`.
 3. **Premiere & Release Manifests (`FRAYMUS-PREMIERE-RELEASE/1`)**: Computes `SHA-256` digests across every deliverable file on disk (`.mp4`, `.srt`, `.vtt`, `.glb`, `.blend`, `.html`, thumbnails), signs the manifest with Ed25519, and verifies every byte offline via `POST /api/media/premieres/:slug/verify`.
 4. **GlyphSmith Invisible Emoji Steganography**: Encodes Ed25519-signed provenance metadata into Unicode Variation Selectors (`U+FE00..FE0F` / `U+E0100..E01EF`) appended to a single-codepoint carrier (`"🎬"` — avoiding `U+FE0F`-suffixed carriers so byte decoding is 100% lossless).
+5. **Pinned-Key RFC 6962 Binary Merkle Vault (`v7.0.0`)**: Hashes vault artifacts with RFC 6962 domain separation (`SHA256(0x00 || leaf)` / `SHA256(0x01 || left || right)`), issues verifiable per-file Merkle inclusion audit paths, signs the Merkle root with the pinned Agency Ed25519 key, and rejects unpinned or small-order public keys.

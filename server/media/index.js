@@ -49,6 +49,7 @@ export * from "./renderQueueDiagnostics.js";
 export * from "./svaSecurityHub.js";
 export * from "./creativeForgeExpansion.js";
 export * from "./agencyFactoryHub.js";
+export * from "./intelligenceLoopEngine.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

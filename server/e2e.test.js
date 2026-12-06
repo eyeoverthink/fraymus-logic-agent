@@ -49,7 +49,7 @@ test("Full HTTP E2E: Health, Fleet (29 agents), SVA-Gate, Logic Chain, Webhooks 
     const health = await apiJson(srv.baseUrl, "/api/health");
     assert.equal(health.status, 200);
     assert.equal(health.data.ok, true);
-    assert.equal(health.data.version, "6.9.0");
+    assert.equal(health.data.version, "7.0.0");
     assert.ok(health.data.fx_id);
 
     // 2. Fleet has 24 Chandra + 5 MD-01..MD-05 Media & Design Studio agents
@@ -260,7 +260,7 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
 
     const exp = await apiJson(srv.baseUrl, "/api/export");
     assert.equal(exp.status, 200);
-    assert.equal(exp.data.version, "6.9.0");
+    assert.equal(exp.data.version, "7.0.0");
     assert.ok(exp.data.media_jobs.length >= 4);
 
     // 9. v2.6.0: Pro Interactive Studio Projects (Look Presets, Multi-Aspect, Caption Styles, Shot Upload, CRUD)
@@ -1953,6 +1953,60 @@ test("Full HTTP E2E: Media & Design Studio (Cascade, Visual DAG, REA, Story Shor
     });
     assert.equal(ecsAudit.status, 200);
     assert.equal(ecsAudit.data.module.status, "GREEN");
+
+    // v7.0.0: Self-Repairing "Think" Loop, Measured Model-Pool Router, Offline Cited Knowledge & RFC 6962 Merkle Proofs
+    const intCtx = await apiJson(srv.baseUrl, "/api/media/intelligence-loop/context");
+    assert.equal(intCtx.status, 200);
+    assert.equal(intCtx.data.merkle_vault.inclusion_verified, true);
+    assert.equal(intCtx.data.merkle_vault.pinned_key_match, true);
+    assert.ok(intCtx.data.model_pool.selected_fastest);
+
+    // Regression-gated Think Loop: miss -> rewrite -> replay -> commit
+    const thOk = await apiJson(srv.baseUrl, "/api/media/intelligence-loop/think", {
+      method: "POST",
+      body: {
+        target_goal_name: "Redact Legacy Key",
+        target_input: "token=sk-legacy-999 ready",
+        expect_includes: "[REDACTED]",
+        expect_not_includes: "sk-legacy-999",
+        candidate_pattern: "sk-legacy-[0-9]+",
+        candidate_replacement: "[REDACTED]",
+      },
+    });
+    assert.equal(thOk.status, 200);
+    assert.equal(thOk.data.think.committed, true);
+    assert.equal(thOk.data.think.verified_epoch, true);
+
+    // Regression rejection test: destructive rewrite breaking prior goals must roll back!
+    const thBad = await apiJson(srv.baseUrl, "/api/media/intelligence-loop/think", {
+      method: "POST",
+      body: {
+        target_goal_name: "Destructive Rewrite",
+        target_input: "abc",
+        expect_includes: "xyz",
+        candidate_pattern: ".*",
+        candidate_replacement: "BROKEN",
+      },
+    });
+    assert.equal(thBad.status, 200);
+    assert.equal(thBad.data.think.committed, false);
+
+    // Offline Cited Knowledge Base
+    const kbRes = await apiJson(srv.baseUrl, "/api/media/intelligence-loop/knowledge/query", {
+      method: "POST",
+      body: { query: "HTTP 206 streaming Ed25519" },
+    });
+    assert.equal(kbRes.status, 200);
+    assert.equal(kbRes.data.result.grounded, true);
+    assert.ok(kbRes.data.result.citations.length >= 1);
+
+    // Pinned-key Merkle rejection for unpinned/wrong key
+    const mkBad = await apiJson(srv.baseUrl, "/api/media/intelligence-loop/merkle", {
+      method: "POST",
+      body: { pinned_public_key_hex: "0".repeat(64) },
+    });
+    assert.equal(mkBad.status, 200);
+    assert.equal(mkBad.data.merkle.inclusion_verified, false);
 
     // 8. v2.5.0: Capabilities include voice_presets & motion_modes, Ollama discovery works, and 1-Click Launch Pack chains Run -> Media + Client Engagement
     assert.ok(Array.isArray(caps.data.voice_presets) && caps.data.voice_presets.length >= 5);

@@ -77,6 +77,7 @@ import RenderQueueDiagnosticsPanel from "@/components/media/RenderQueueDiagnosti
 import SvaSecurityHubPanel from "@/components/media/SvaSecurityHubPanel";
 import CreativeForgeExpansionPanel from "@/components/media/CreativeForgeExpansionPanel";
 import AgencyFactoryHubPanel from "@/components/media/AgencyFactoryHubPanel";
+import IntelligenceLoopPanel from "@/components/media/IntelligenceLoopPanel";
 import { cn } from "@/lib/utils";
 
 const ASPECTS = [
@@ -88,7 +89,7 @@ const ASPECTS = [
 const MEDIA_SKILLS = skillsForDomain("media");
 
 const STUDIO_WORKSPACES = [
-  { id: "all", label: "All Studios (38)", tabs: null },
+  { id: "all", label: "All Studios (39)", tabs: null },
   {
     id: "avatars",
     label: "Avatars & Clones",
@@ -420,7 +421,7 @@ export default function MediaForgePage() {
               Media &amp; Design Studio
             </h1>
             <Badge variant="outline" className="text-[10px] font-mono bg-stack-bg text-stack-fg border-stack-border/30">
-              FORGE Pro Studio · v6.9
+              FORGE Pro Studio · v7.0
             </Badge>
             {capabilities?.blender?.installed && (
               <Badge variant="outline" className="text-[10px] font-mono bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40">
@@ -485,7 +486,7 @@ export default function MediaForgePage() {
             <Input
               value={tabQuery}
               onChange={(e) => setTabQuery(e.target.value)}
-              placeholder="Filter 38 studios (e.g. Agency, Merch, SVA)..."
+              placeholder="Filter 39 studios (e.g. Think, SVA, NLE)..."
               className="h-7 text-xs"
             />
           </div>
@@ -493,6 +494,7 @@ export default function MediaForgePage() {
 
         <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1">
           {[
+            { value: "intelligence-loop", label: "Think Loop, Model Pool & RAG (v7.0)", icon: <Cpu className="w-3.5 h-3.5 text-violet-500" />, bold: true },
             { value: "agency-factory", label: "Discovery, Agent Factory & ECS (v6.9)", icon: <Rocket className="w-3.5 h-3.5 text-sky-500" />, bold: true },
             { value: "creative-forge", label: "Thumb Forge, Merch & 2-Bit (v6.8)", icon: <Wand2 className="w-3.5 h-3.5 text-pink-500" />, bold: true },
             { value: "security-hub", label: "SVA v2.1 Security & Judge (v6.7)", icon: <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />, bold: true },
@@ -659,6 +661,11 @@ export default function MediaForgePage() {
         {/* ================================================= TAB: CLIENT DISCOVERY COPILOT, AGENT FACTORY & ECS HUB (v6.9.0) */}
         <TabsContent value="agency-factory" className="space-y-5">
           <AgencyFactoryHubPanel />
+        </TabsContent>
+
+        {/* ================================================= TAB: INTELLIGENCE LOOP, MODEL POOL & MERKLE VAULT (v7.0.0) */}
+        <TabsContent value="intelligence-loop" className="space-y-5">
+          <IntelligenceLoopPanel />
         </TabsContent>
 
         {/* ================================================= TAB 0: PRO INTERACTIVE VIDEO STUDIO */}

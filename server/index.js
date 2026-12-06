@@ -71,6 +71,7 @@ import {
   deleteCinemaSequence,
   buildAgentCardJson,
   buildAgentManifestJson,
+  buildAndVerifyMerkleVaultCore,
   buildPublicIntakeHtml,
   cancelRenderJobCore,
   capturePublicLeadCore,
@@ -142,6 +143,7 @@ import {
   getDistributionCommandContext,
   getDistributionContext,
   getGlobalDubbingContext,
+  getIntelligenceLoopContext,
   getLaunchEmpireContext,
   getMusicVideoContext,
   getNleStitcherContext,
@@ -160,6 +162,7 @@ import {
   hydrateProject,
   HYPERFRAMES_PRESETS,
   ingestCustomAvatarVoice,
+  ingestKnowledgeNoteCore,
   listDigitalTwins,
   listPremierePortals,
   listWorldBibleSheets,
@@ -170,6 +173,7 @@ import {
   patchTrailerShotCore,
   probeBlender,
   probeComfyUI,
+  probeModelPoolCore,
   produceAdMultiplierPackCore,
   produceCartoonEpisodePackCore,
   produceCloneTimelinePackCore,
@@ -184,6 +188,7 @@ import {
   produceRealWan22Cinema,
   promoteLeadToEngagementCore,
   publishPremierePortalCore,
+  queryOfflineKnowledgeCore,
   recordPremiereFeedbackCore,
   recordVirtualBroadcastCore,
   renderAllStudioShotsCore,
@@ -212,6 +217,7 @@ import {
   runReaEvidenceTeardown,
   runSelfDiagnosticsCore,
   runStoryShortsPlanner,
+  runThinkSelfRepairLoopCore,
   runUnifiedSecurityScanCore,
   runVisualDag,
   saveCreatorDna,
@@ -587,7 +593,7 @@ export function createAppServer({
         return sendJson(res, 200, {
           ok: true,
           app: "fraymus-logic-agent",
-          version: "6.9.0",
+          version: "7.0.0",
           sva_gate: "@eyeoverthink/sva-gate",
           fx_id: kp.fxId,
           membrane_enabled: saved.membrane_enabled !== false,
@@ -2069,6 +2075,30 @@ export function createAppServer({
         if (method === "POST" && pathname === "/api/media/agency-factory/ecs") {
           const body = await readJsonBody(req);
           return sendJson(res, 200, upsertEcsModuleAuditCore(db, body || {}));
+        }
+
+        // FRAYMUS v7.0.0 — Self-Repairing "Think" Loop, Measured Model-Pool Router, Offline Cited Knowledge & RFC 6962 Merkle Proofs
+        if (method === "GET" && pathname === "/api/media/intelligence-loop/context") {
+          return sendJson(res, 200, await getIntelligenceLoopContext(db, mediaDir));
+        }
+        if (method === "POST" && pathname === "/api/media/intelligence-loop/think") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { think: runThinkSelfRepairLoopCore(db, body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/intelligence-loop/model-pool") {
+          return sendJson(res, 200, { model_pool: await probeModelPoolCore() });
+        }
+        if (method === "POST" && pathname === "/api/media/intelligence-loop/knowledge/query") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { result: queryOfflineKnowledgeCore(db, body || {}) });
+        }
+        if (method === "POST" && pathname === "/api/media/intelligence-loop/knowledge/ingest") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 201, ingestKnowledgeNoteCore(db, body || {}));
+        }
+        if (method === "POST" && pathname === "/api/media/intelligence-loop/merkle") {
+          const body = await readJsonBody(req);
+          return sendJson(res, 200, { merkle: buildAndVerifyMerkleVaultCore(db, mediaDir, body || {}) });
         }
         if (method === "POST" && pathname === "/api/media/blender/live-action") {
           const body = await readJsonBody(req);

@@ -1,14 +1,14 @@
-# FRAYMUS Logic Agent (`v6.6.0`)
+# FRAYMUS Logic Agent (`v7.0.0`)
 
-[![Release: v6.6.0](https://img.shields.io/badge/release-v6.6.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
+[![Release: v7.0.0](https://img.shields.io/badge/release-v7.0.0-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Node.js: >=22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen.svg)](https://nodejs.org)
 [![Verified by @eyeoverthink/sva-gate](https://img.shields.io/badge/SVA--Gate-@eyeoverthink%2Fsva--gate-6366f1.svg)](https://www.npmjs.com/package/@eyeoverthink/sva-gate)
 [![Local Stack: Blender 5.3 + RTX ComfyUI + Ollama + FFmpeg](https://img.shields.io/badge/local%20stack-Blender%205.3%20%C2%B7%20RTX%20ComfyUI%20%C2%B7%20Ollama%20%C2%B7%20FFmpeg-10b981.svg)](#architecture)
-[![Visual Proofs: 79 Live Verified](https://img.shields.io/badge/live%20proofs-79%20screenshots-f59e0b.svg)](docs/README.md)
+[![Visual Proofs: 83 Live Verified](https://img.shields.io/badge/live%20proofs-83%20screenshots-f59e0b.svg)](docs/README.md)
 
-**A 100% sovereign local AI filmmaking, overnight GPU-safe render queue & 8-point stack self-diagnostics, portable Ed25519 studio snapshots & LAN QR sync, multi-platform signed distribution & RTX hardware telemetry, 1-click full launch empire autopilot, multi-track NLE stitching, neural digital-twin avatar, AI music video, cinematic ad multiplier, game trailer architect, 5-skill cartoon show bible, multi-language dubbing, and cryptographic multi-agent engineering workstation.**  
-Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
+**A 100% sovereign one-stop local AI studio, security & epistemic governance engine, creative/physical merch forge, client agency factory, and self-repairing intelligence workstation — uniting 39 studios, an overnight GPU-safe render queue & 8-point self-diagnostics, SVA v2.1 Security & 14-Attack Adversarial Lab (`server/sva-mcp.mjs`), Physical Merch/3D `.stl` & `2-Bit Game Boy` Forge, Public Lead Funnel `/intake` + Owned Standalone Agent `.zip` Factory + ECS Board, and a Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge Base & Pinned-Key RFC 6962 Merkle Vault.**  
+Zero cloud lock-in. Zero monthly subscriptions. Zero proprietary backend SDKs. Everything runs locally on **Node.js 22.5+ (`node:sqlite`)**, **Blender 5.3**, **local RTX ComfyUI (`SDXL` · `Animagine XL 4.0` · `Wan 2.2 TI2V 5B` · `ACE-Step 1.5`)**, **local Ollama**, **Python `edge-tts`**, and **FFmpeg** — with optional routing across OpenAI, Anthropic, Google Gemini, OpenRouter, or local MCP bridges.
 
 ---
 
@@ -16,20 +16,24 @@ Zero cloud lock-in. Zero monthly video subscriptions. Zero proprietary backend S
 
 | Guide | What You'll Find Inside |
 | :--- | :--- |
-| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (79 live-verified screenshots) |
-| **[`docs/OPERATIONS_GUIDE.md`](docs/OPERATIONS_GUIDE.md)** | Production Operations manual (`v6.1`–`v6.6`): Render Queue & 8-Point Self-Diagnostics, Live RTX Engine, HTTP `206` Streaming, Multi-Track NLE, Launch Empire Autopilot, Signed Webhooks, RTX Telemetry & Ed25519 Cold-Backup / LAN QR Sync |
-| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 35 Media & Design Studio tabs (Grouped 5-Workspace Dock + Search), Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
-| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE REST API reference covering every route from `v1.0.0` through `v6.6.0` |
-| **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Deep technical architecture: SQLite WAL schema, HTTP `206` byte-range streaming, deadlock-free FFmpeg filtergraphs, RTX ComfyUI graphs, Ollama & Ed25519 / GlyphSmith cryptography |
-| **[`server/README.md`](server/README.md)** | Backend runtime & module map (`server/` + all `server/media/` engines) |
+| **[`docs/README.md`](docs/README.md)** | Complete documentation index & milestone-by-milestone visual proof gallery (83 live-verified screenshots) |
+| **[`docs/OPERATIONS_GUIDE.md`](docs/OPERATIONS_GUIDE.md)** | Production Operations & Sovereign Expansion manual (`v6.1`–`v7.0`): Waves 1–4 (`SVA v2.1 Security/MCP`, `Merch/STL/2-Bit`, `Discovery/Agent Factory/ECS`, `Think Loop/Model Pool/RAG/Merkle`), Render Queue & 8-Point Self-Diagnostics, Live RTX Engine, HTTP `206` Streaming, Launch Empire, Signed Webhooks & Ed25519 Cold-Backup / LAN QR Sync |
+| **[`docs/STUDIO_GUIDE.md`](docs/STUDIO_GUIDE.md)** | Step-by-step operator's manual for all 39 Media & Design Studio tabs (Grouped 5-Workspace Dock + Search), Public `/intake` Lead Funnel, Logic Chain, `/approve` Queue, Agent Fleet & `/premiere/:slug` |
+| **[`docs/API_REFERENCE.md`](docs/API_REFERENCE.md)** | Complete HTTP + SSE + Open Agentic Web (`/.well-known/agent-card.json`) & Stdio MCP (`server/sva-mcp.mjs`) reference covering every route from `v1.0.0` through `v7.0.0` |
+| **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)** | Deep technical architecture: SQLite WAL schema, HTTP `206` byte-range streaming, deadlock-free FFmpeg filtergraphs, RTX ComfyUI graphs, SVA v2.1 cryptographic gates, RFC 6962 Merkle proofs & regression-gated Think Loops |
+| **[`server/README.md`](server/README.md)** | Backend runtime & module map (`server/`, `server/sva-mcp.mjs` + all `server/media/` engines) |
 | **[`src/README.md`](src/README.md)** | Frontend React 19 + TanStack Router route & component map |
 
 ---
 
-## What Makes FRAYMUS `v6.6.0` Different
+## What Makes FRAYMUS `v7.0.0` Different
 
 | Capability | What It Does Locally (`$0.00/sec`) |
 | :--- | :--- |
+| **Wave 4 — Self-Repairing Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)** | Runs a **Regression-Gated Think Loop (`compile → run → miss → rewrite → replay → commit`)** that automatically rolls back any proposed rule rewrite if any prior verified goal regresses; benchmarks local backends via a **Measured Model-Pool Latency Router** (`Deterministic Core 1ms` / `RTX ComfyUI 4ms` / `Ollama`) + **Evidence-Citing Goal Engine** with explicit `"Done when:"` criteria; answers questions from local repo docs + notes through an **Offline Cited Knowledge Base (8s circuit breaker)** that refuses ungrounded answers; and verifies vault integrity via **Pinned-Key Ed25519 + RFC 6962 Binary Merkle Inclusion Proofs**! |
+| **Wave 3 — Client Discovery Copilot, Public `/intake` Funnel, Owned Agent `.zip` Factory & ECS Mission Board (`v6.9.0`)** | Hosts a zero-login **Public Lead Intake Page (`/intake?src=...`)** + honeypot/rate-limited **`POST /api/leads`** endpoint that auto-classifies opportunities into **Tier A/B/C**, generates copy-ready outreach drafts, and **1-click promotes** qualified leads straight into `/engagements`; exports **Client-Owned Standalone Node.js Agent Workspaces (`.zip`)** (`package.json`, `agent.mjs`, `agent.test.mjs`, `RUNBOOK.md`, `MANIFEST.json`) with **0 vendor lock-in**; and runs a **Data-Driven ECS Mission Audit Board** with fixed-timestep ticks & deterministic SHA-256 checksums! |
+| **Wave 2 — Pro Layer Thumbnail Forge, Physical Merch Stencil Studio (`.svg`/`.stl`) & `2-Bit Game Boy` Recipes (`v6.8.0`)** | Adds **4 Pro Thumbnail Presets** (including `proof-stat-phones` with an honest **`EXAMPLE - REPLACE`** guardrail when placeholder metrics are present), a **Physical Merch & Stencil Studio** exporting **Vinyl Cutter `.svg`**, **Mirrored HTV Heat-Transfer `.png`/`.svg`**, **4-Panel Warhol Pop-Art `.png`**, and real **watertight 3D-Printable Relief `.stl` meshes** directly from any Vault portrait/asset, plus **`2-Bit Game Boy`** (`#0f380f`–`#9bbc0f` Bayer dither) & **Motion Comic Halftone** video render recipes with **`ai_tools_log.txt`** disclosure logs! |
+| **Wave 1 — SVA v2.1 Security Hub, Calibrated Epistemic Judge, 14-Attack Adversarial Lab & Stdio MCP Server (`v6.7.0`)** | Unifies **Split-Token StreamSeal**, **Unicode Tag/Variation-Selector Stego Scrubber**, **Spoken-PII Voice Shield** (spoken cards/SSNs/emails/phones), **L0 Static CVE Sandbox Scanner** (`RCE/SSRF/SQLi/Traversal/Eval`), **Calibrated Epistemic Judge** (`82%` confidence cap, `4` named failure-mode checklists), a live **14-Attack Adversarial Red-Team Suite (`14/14 Blocked`)**, **Open Agentic Web Discovery** (`/.well-known/agent-card.json` & `/agent-manifest.json`), and a standalone **6-Tool Stdio MCP Server (`server/sva-mcp.mjs`)** for Claude Desktop, Cursor, and Windsurf! |
 | **Sovereign Render Queue, Overnight Scheduler & 8-Point Self-Diagnostics (`v6.6.0`)** | Audits **8 local subsystems** live (`Node.js & SQLite WAL`, `FFmpeg & FFprobe`, `python -m edge_tts`, `NVIDIA RTX GPU`, `Local ComfyUI`, `Ollama`, `Blender 5.3`, and a real **Ed25519 Sign+Verify Self-Test**) with **4 Guided 1-Click Starter Blueprints**, plus a GPU-safe **Serial Background Render Queue** (`P1/P2/P3` priority, Pause/Resume, Cancel, Retry, Live SSE worker telemetry, SQLite history & optional HMAC-SHA256 completion webhooks)! |
 | **Portable Ed25519 Studio Snapshots, Cold-Backup / Restore & LAN QR Sync (`v6.5.0`)** | Exports your entire SQLite workspace, sanitized studio settings (**API secrets automatically redacted**), **Digital Twin cast portraits**, and Playbooks/EDLs into a single **Ed25519 + SHA-256 signed `.zip`**, verifies integrity offline before **Safe Restore (Merge/Replace)**, and renders live **Multi-Machine LAN Wi-Fi QR Codes** for instant mobile/tablet access to Media Studio and your latest `/premiere/:slug` Screening Room! |
 | **Sovereign Distribution Command, Signed Webhooks & Live RTX/Vault Telemetry (`v6.4.0`)** | Compiles platform-native drops across **5 channels** (`YouTube 16:9`, `Shorts / TikTok / Reels CSV`, `X / Twitter Thread`, `LinkedIn Executive Post`, `Client HTML Email`) directly from any Launch Empire run, signs payloads with **HMAC-SHA256 + Ed25519** for live n8n/Discord/Slack webhooks or dry-run bundle export (`.zip`), tracks all published `/premiere/:slug` **Client Sign-Off statuses**, streams real-time **NVIDIA RTX GPU (`nvidia-smi` VRAM/Temp/Util) + CPU/RAM + ComfyUI/Ollama/Blender Telemetry**, and provides a searchable **Media Vault Explorer** with protected-asset locking & **1-Click Safe Temp-File Pruner**! |
@@ -97,7 +101,35 @@ flowchart LR
 
 ## Flagship Showcase
 
-### 1. Sovereign Render Queue, Overnight Scheduler & 8-Point Local Stack Self-Diagnostics (`v6.6.0`)
+### 1. Wave 4 — Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)
+
+#### Live `COMPILE & RUN → REWRITE → REPLAY → COMMIT` Zero-Regression Self-Repair (`4 Ops · 4 Verified Goals`) · Measured Model Pool (`1ms` Core · `4ms` RTX ComfyUI) · `56`-Section Offline Cited Knowledge (`4ms` + Citations) · Pinned-Key RFC 6962 Merkle Proof (`PINNED ✓`)
+![Wave 4 Intelligence Loop, Measured Model Pool, Cited Knowledge and Merkle Vault v7.0.0](docs/screenshots/83-intelligence-loop-merkle-v70.png)
+
+---
+
+### 2. Wave 3 — Client Discovery Copilot, Public `/intake` Funnel, Owned Agent `.zip` Factory & ECS Mission Board (`v6.9.0`)
+
+#### Zero-Login `/intake` Lead Capture → Tier `A` Classifier + 1-Click Promote to `/engagements` · `100%` Client-Owned Standalone Node.js Agent `.zip` (`0` Lock-In) · Deterministic Fixed-Timestep ECS Mission Audit Board
+![Wave 3 Agency Factory, Discovery Copilot and ECS Board v6.9.0](docs/screenshots/82-agency-factory-ecs-v69.png)
+
+---
+
+### 3. Wave 2 — Pro Layer Thumbnail Forge, Physical Merch Stencil Studio (`.svg`/`.stl`) & `2-Bit Game Boy` Recipes (`v6.8.0`)
+
+#### Honest `EXAMPLE - REPLACE` Thumbnail Guardrail · Vinyl `.svg` + Mirrored HTV `.png`/`.svg` + 4-Panel Warhol `.png` + Watertight 3D-Printable Relief `.stl` · `2-Bit Game Boy` & Motion Comic Recipes + `ai_tools_log.txt`
+![Wave 2 Creative Forge, Physical Merch STL and 2-Bit Recipes v6.8.0](docs/screenshots/81-creative-forge-merch-2bit-v68.png)
+
+---
+
+### 4. Wave 1 — SVA v2.1 Security Hub, Calibrated Epistemic Judge, 14-Attack Adversarial Lab & Stdio MCP Server (`v6.7.0`)
+
+#### Split-Token StreamSeal + Unicode Stego + Spoken-PII Voice Shield + L0 CVE Scanner · Calibrated `<=82%` Epistemic Judge · `14/14 BLOCKED` Adversarial Red-Team Suite · Open Agentic Web (`/.well-known/agent-card.json`) & 6-Tool Stdio MCP Server (`server/sva-mcp.mjs`)
+![Wave 1 SVA v2.1 Security Hub and Epistemic Judge v6.7.0](docs/screenshots/80-sva-security-epistemic-judge-v67.png)
+
+---
+
+### 5. Sovereign Render Queue, Overnight Scheduler & 8-Point Local Stack Self-Diagnostics (`v6.6.0`)
 
 #### Live `88% Ready (7/8 Live)` Audit (`Node/SQLite`, `FFmpeg 9`, `edge-tts 7.4`, `RTX 5070`, `ComfyUI`, `Blender 5.3`, `Ed25519 Self-Test`) · `4` Guided 1-Click Starters · Serial Priority Background Queue (`Done: 2` in `3.2s` / `7.8s` + `.zip` & HMAC Webhooks)
 ![Sovereign Render Queue and 8-Point Self-Diagnostics v6.6.0](docs/screenshots/79-render-queue-diagnostics-v66.png)
@@ -381,7 +413,11 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Runtime health, version (`6.6.0`), active provider, and SVA-Gate `fx_id` |
+| `GET /api/health` | Runtime health, version (`7.0.0`), active provider, and SVA-Gate `fx_id` |
+| `GET/POST /api/media/intelligence-loop/*` | **v7.0 (Wave 4)** Regression-Gated Think Loop (`/think`), Measured Model Pool (`/model-pool`), Offline Cited Knowledge Base (`/knowledge/query`, `/ingest`) & Pinned-Key RFC 6962 Merkle Vault (`/merkle`) |
+| `GET /intake` · `POST /api/leads` · `/api/media/agency-factory/*` | **v6.9 (Wave 3)** Public No-Login Lead Intake Funnel, Tier A/B/C Classifier, 1-Click Promote to `/engagements`, Owned Standalone Node.js Agent `.zip` Factory & ECS Mission Audit Board |
+| `GET/POST /api/media/creative-forge/*` | **v6.8 (Wave 2)** Pro Layer Thumbnail Forge (`EXAMPLE - REPLACE` guardrail), Physical Merch & Stencil Studio (Vinyl `.svg`, Mirrored HTV, Warhol 4-Panel, 3D Relief `.stl`) & `2-Bit Game Boy` / Comic Video Recipes + `ai_tools_log.txt` |
+| `GET /.well-known/agent-card.json` · `/api/media/sva-hub/*` | **v6.7 (Wave 1)** Open Agentic Web Discovery, Split-Token StreamSeal, Unicode Stego, Spoken-PII Voice Shield, L0 CVE Scanner, Calibrated Epistemic Judge, 14-Attack Adversarial Lab & `server/sva-mcp.mjs` |
 | `GET/POST/DELETE /api/media/render-queue/*` | **v6.6** 8-Point Local Stack Self-Diagnostics (incl. Ed25519 self-test), 4 Guided Starters & Serial Priority Background Render Queue with Live SSE + Completion Webhooks |
 | `GET/POST/DELETE /api/media/backup-sync/*` | **v6.5** Portable Ed25519-Signed Studio Snapshots (`.zip` with secret redaction), Offline Verification, Safe Restore & Live LAN Wi-Fi QR Codes |
 | `GET/POST/DELETE /api/media/distribution-command/*` | **v6.4** 5-Platform Signed Distribution Publisher (`HMAC-SHA256 + Ed25519`, `.zip`), Live RTX GPU/System Telemetry & Protected Media Vault Explorer/Pruner |
@@ -426,8 +462,12 @@ HOST=0.0.0.0 PORT=3002 npm start
 
 ---
 
-## Release History (`v1.0.0` → `v6.6.0`)
+## Release History (`v1.0.0` → `v7.0.0`)
 
+- **`v7.0.0` (Wave 4)**: Self-Repairing Regression-Gated Think Loop (`compile → run → miss → rewrite → replay → commit`, automatic rollback on regression), Measured Model-Pool Latency Router (`Core` / `RTX ComfyUI` / `Ollama`) & Evidence-Citing Goal Engine, Offline Cited Knowledge Base (8s circuit breaker, zero hallucinated memory), and Pinned-Key Ed25519 + RFC 6962 Binary Merkle Inclusion Proof Vault
+- **`v6.9.0` (Wave 3)**: Client Discovery Copilot, Zero-Login Public Lead Funnel (`GET /intake?src=...` + honeypot/rate-limited `POST /api/leads`), Tier A/B/C Opportunity Classifier + 1-Click Promote to `/engagements`, Client-Owned Standalone Node.js Agent Workspace `.zip` Factory (`0` lock-in), and Data-Driven Deterministic ECS Mission Audit Board
+- **`v6.8.0` (Wave 2)**: Pro Layer Thumbnail Forge (`proof-stat-phones` with honest `EXAMPLE - REPLACE` guardrail), Physical Merch & Stencil Studio (Vinyl `.svg`, Mirrored HTV `.png`/`.svg`, 4-Panel Warhol `.png`, watertight 3D-Printable Relief `.stl`), and `2-Bit Game Boy` (`#0f380f`–`#9bbc0f`) & Motion Comic Halftone Video Recipes with `ai_tools_log.txt`
+- **`v6.7.0` (Wave 1)**: SVA v2.1 Security Hub (Split-Token StreamSeal, Unicode Tag/VS Stego Scrubber, Spoken-PII Voice Shield, L0 Static CVE Sandbox Scanner), Calibrated Epistemic Judge (`82%` confidence cap, `4` named failure-mode checklists), 14-Attack Adversarial Red-Team Lab (`14/14 Blocked`), Open Agentic Web (`/.well-known/agent-card.json` & `/agent-manifest.json`), and Standalone 6-Tool Stdio MCP Server (`server/sva-mcp.mjs`)
 - **`v6.6.0`**: Sovereign Render Queue, Overnight Background Job Scheduler & 8-Point Local Stack Self-Diagnostics (Live readiness check across Node/SQLite, FFmpeg, `edge-tts`, RTX 5070, ComfyUI, Ollama, Blender 5.3 & Ed25519 self-test + 4 Guided 1-Click Starter Blueprints + GPU-safe serial priority worker with Pause/Resume/Cancel/Retry, Live SSE & HMAC-SHA256 completion webhooks)
 - **`v6.5.0`**: Sovereign Portable Studio Snapshots, Cold-Backup / Restore & Multi-Machine LAN Access (Ed25519-signed `.zip` export of SQLite + Digital Twin cast + Playbooks/EDLs with automatic API secret redaction, offline SHA-256/Ed25519 verifier, safe merge/replace restore, live Wi-Fi QR codes for Media Studio & Premiere Screening Rooms, and dedicated `docs/OPERATIONS_GUIDE.md`)
 - **`v6.4.0`**: Sovereign Distribution Command, Signed Webhook Publisher & Live RTX Hardware/Vault Telemetry (5-Platform Drop Compiler + HMAC-SHA256/Ed25519 Signed Webhook & `.zip`, Live `nvidia-smi` RTX GPU/VRAM/Temp + CPU/RAM + ComfyUI/Ollama/Blender Telemetry, Live Premiere Client Sign-Off Rollup, and Protected Media Vault Explorer + Safe Temp Pruner)
@@ -464,7 +504,7 @@ HOST=0.0.0.0 PORT=3002 npm start
 ## Tests, Lint & Build
 
 ```bash
-npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v6.6.0, 100% offline deterministic)
+npm test         # Runs all 14 unit & HTTP E2E suites (v1.0.0 -> v7.0.0, 100% offline deterministic)
 npm run lint     # ESLint (0 errors / 0 warnings)
 npm run build    # Production Vite bundle -> dist/
 ```

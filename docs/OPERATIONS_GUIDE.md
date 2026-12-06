@@ -1,6 +1,6 @@
-# FRAYMUS Sovereign Production Operations Guide (`v6.1.0` → `v6.6.0`)
+# FRAYMUS Sovereign Production Operations & Expansion Guide (`v6.1.0` → `v7.0.0`)
 
-This guide covers the **Sovereign Production Operations Suite** powering **FRAYMUS Logic Agent (`v6.6.0`)** — taking you from local **RTX 5070** rendering and multi-track NLE stitching all the way to 1-click full launch campaigns, HMAC/Ed25519-signed multi-platform webhook distribution, live hardware telemetry, protected vault management, portable cold-backup / LAN mobile sync, and overnight GPU-safe background render scheduling with 8-point stack self-diagnostics.
+This guide covers the **Sovereign Production Operations Suite (`v6.1`–`v6.6`)** and the **4 Strategic Ecosystem Expansion Waves (`v6.7`–`v7.0`)** powering **FRAYMUS Logic Agent (`v7.0.0`)** — uniting local RTX 5070 rendering, multi-track NLE stitching, launch campaigns, signed webhooks, cold-backup/LAN QR sync, overnight render queues, SVA v2.1 Security & Stdio MCP, Physical Merch/3D `.stl` & `2-Bit` video recipes, Public `/intake` Lead Funnel + Owned Agent `.zip` Factory + ECS Board, and Regression-Gated Think Loops with Pinned-Key RFC 6962 Merkle Proofs.
 
 ---
 
@@ -100,3 +100,61 @@ Located at **`/media` → `Render Queue & Diagnostics (v6.6)`**:
   - Supports **Pause / Resume Worker**, **Cancel**, **Retry**, **Live SSE Telemetry** (`/api/media/render-queue/events`), SQLite job history, and optional **HMAC-SHA256 Signed Completion Webhooks**.
 
 ![Sovereign Render Queue and 8-Point Self-Diagnostics](screenshots/79-render-queue-diagnostics-v66.png)
+
+---
+
+## 7. Wave 1 — SVA v2.1 Security Hub, Calibrated Epistemic Judge, 14-Attack Lab & Stdio MCP Server (`v6.7.0`)
+
+Located at **`/media` → `SVA v2.1 Security & Epistemic Judge (v6.7)`**:
+
+- **4-Layer Defense-in-Depth Scanners**:
+  - **Split-Token StreamSeal**: Reassembles secret fragments across chunk boundaries so split API keys or credentials cannot slip past streaming filters.
+  - **Unicode Stego Scrubber**: Strips hidden Unicode Tag blocks (`U+E0000..E007F`), Variation Selectors (`U+FE00..FE0F`), and zero-width characters (`\p{Cf}`).
+  - **Spoken-PII Voice Shield**: Detects and masks spoken digits, card numbers, SSNs, emails, and phones in voice transcripts before downstream synthesis or publishing.
+  - **L0 Static CVE Sandbox Scanner**: Flags `eval`, child-process shell injection, path traversal, SQL injection, and SSRF patterns in generated code before execution.
+- **Calibrated Epistemic Judge (`<=82%` Confidence Cap)**: Scores claims against **4 named failure modes** (overconfidence, unsupported precision, missing provenance, unverified extrapolation) and caps raw confidence so outputs never overclaim certainty.
+- **14-Attack Adversarial Red-Team Lab**: Replays 14 real adversarial attack vectors live (`14/14 BLOCKED`) to verify every defense layer on demand.
+- **Open Agentic Web & Stdio MCP Server**: Serves machine-discoverable `GET /.well-known/agent-card.json` and `GET /agent-manifest.json`, plus ships a standalone **6-Tool Stdio MCP Server** (`node server/sva-mcp.mjs`) ready for Claude Desktop, Cursor, and Windsurf.
+
+![SVA v2.1 Security Hub and Epistemic Judge](screenshots/80-sva-security-epistemic-judge-v67.png)
+
+---
+
+## 8. Wave 2 — Pro Layer Thumbnail Forge, Physical Merch Stencil Studio (`.svg`/`.stl`) & `2-Bit Game Boy` Recipes (`v6.8.0`)
+
+Located at **`/media` → `Creative Forge, Merch & 2-Bit (v6.8)`**:
+
+- **Pro Layer Thumbnail Forge**: Adds 4 editorial/growth presets (including `proof-stat-phones`) with an explicit **`EXAMPLE - REPLACE` Honesty Guardrail** whenever sample revenue/metric placeholders are detected.
+- **Physical Merch & Stencil Studio**: Converts any local Vault portrait or visual asset into fabrication-ready deliverables:
+  - **Vinyl Cutter `.svg`** (clean high-contrast vector paths)
+  - **Mirrored HTV Heat-Transfer `.png`/`.svg`** (horizontally flipped for iron-on vinyl presses)
+  - **4-Panel Warhol Pop-Art `.png`** (classic quad chromatic grid)
+  - **Watertight 3D-Printable Relief `.stl`** (real binary/ASCII heightmap mesh ready for PrusaSlicer / Bambu Studio)
+- **`2-Bit Game Boy` & Motion Comic Video Recipes**: Renders classic 4-shade Game Boy LCD (`#0f380f`–`#9bbc0f` Bayer dither) and Motion Comic Halftone clips paired with a transparent **`ai_tools_log.txt`** disclosure manifest.
+
+![Creative Forge, Physical Merch STL and 2-Bit Recipes](screenshots/81-creative-forge-merch-2bit-v68.png)
+
+---
+
+## 9. Wave 3 — Client Discovery Copilot, Public `/intake` Funnel, Owned Agent `.zip` Factory & ECS Board (`v6.9.0`)
+
+Located at **`/media` → `Agency Factory, Leads & ECS (v6.9)`** and public **`GET /intake`**:
+
+- **Zero-Login Public Lead Funnel (`GET /intake?src=...` + `POST /api/leads`)**: Embeddable intake form protected by an invisible honeypot field and per-IP rate limiting; automatically classifies incoming leads into **Tier A / B / C** opportunities, drafts personalized outreach, and supports **1-Click Promote** straight into `/engagements`.
+- **Owned Standalone Node.js Agent Workspace `.zip` Factory**: Generates a 100% client-owned, zero-dependency Node.js agent workspace (`package.json`, `agent.mjs`, `agent.test.mjs`, `RUNBOOK.md`, `MANIFEST.json`) sealed in a pure-Node `.zip` with zero recurring SaaS lock-in.
+- **Data-Driven ECS Mission Audit Board**: Deterministic fixed-timestep Entity-Component-System board tracking active deliveries with reproducible SHA-256 state checksums.
+
+![Agency Factory, Discovery Copilot and ECS Board](screenshots/82-agency-factory-ecs-v69.png)
+
+---
+
+## 10. Wave 4 — Regression-Gated Think Loop, Measured Model Pool, Offline Cited Knowledge & Pinned-Key RFC 6962 Merkle Vault (`v7.0.0`)
+
+Located at **`/media` → `Think Loop, Model Pool & RAG (v7.0)`**:
+
+- **Regression-Gated Think & Self-Repair Loop**: Runs `1. COMPILE & RUN → 2. REWRITE → 3. REPLAY → 4. COMMIT` against a persisted operator table and verified goal suite — automatically **rolling back** any candidate rewrite that breaks even a single prior verified goal.
+- **Measured Model-Pool Latency Router & Evidence-Citing Goal Engine**: Probes local backends live (`FRAYMUS Local Deterministic Core`, `Local RTX ComfyUI`, `Local Ollama`), routes to the fastest `ACTIVE` pool node, and proposes prioritized operational goals backed by live database evidence and explicit `"Done when:"` verification criteria.
+- **Offline Cited Knowledge Base (8s Circuit Breaker)**: Indexes local repo docs (`README.md`, `docs/*.md`) plus ingested custom notes, answers queries with inline `[1]..[N]` section citations in milliseconds, and refuses ungrounded answers instead of hallucinating.
+- **Pinned-Key Ed25519 + RFC 6962 Binary Merkle Vault**: Builds a true RFC 6962 binary Merkle tree over vault deliverables, verifies per-file inclusion proofs, and enforces pinned Agency Ed25519 public-key verification (rejecting unpinned or small-order keys).
+
+![Wave 4 Intelligence Loop, Measured Model Pool, Cited Knowledge and Merkle Vault](screenshots/83-intelligence-loop-merkle-v70.png)

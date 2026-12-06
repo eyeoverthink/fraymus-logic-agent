@@ -1,6 +1,6 @@
 # FRAYMUS Frontend Studio (`src/`)
 
-React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMUS Logic Agent (`v6.6.0`)**.
+React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMUS Logic Agent (`v7.0.0`)**.
 
 ---
 
@@ -8,11 +8,11 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Path | Description |
 | :--- | :--- |
-| `src/lib/api.js` | Typed HTTP client wrapping every `/api/*` endpoint (`v1.0.0` → `v6.6.0`) |
+| `src/lib/api.js` | Typed HTTP client wrapping every `/api/*` endpoint (`v1.0.0` → `v7.0.0`) |
 | `src/lib/fleetSeeds.js` | 29 seeded specialist agents (`24 Chandra` + `MD-01..MD-05`) and starter workflows |
 | `src/lib/skills.js` | Domain skill catalogs (`media`, `software`, `research`, `operations`, `governance`) |
 | `src/lib/avatarRig.js` | 60FPS real-time Canvas Digital Twin renderer (pixel-locked crop projection + 16-strip continuous jaw/goatee mesh warp) |
-| `src/components/AppShell.jsx` | Persistent Studio sidebar (`Standalone v6.6`), responsive mobile drawer, and live engine status header |
+| `src/components/AppShell.jsx` | Persistent Studio sidebar (`Standalone v7.0`), responsive mobile drawer, and live engine status header |
 
 ## Application Routes (`src/routes/`)
 
@@ -20,9 +20,9 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 | :--- | :--- |
 | `src/routes/index.jsx` | 4-Stage Logic Chain Studio + SVA-Gate Receipt Viewer |
 | `src/routes/approve.jsx` | 1-Tap `/approve` Governance Queue with video playback & Approve-to-Publish |
-| `src/routes/media.jsx` | **Media & Design Studio** hosting all **35 flagship creative tabs** organized via the **Grouped 5-Workspace Studio Dock + Instant Tab Search** |
+| `src/routes/media.jsx` | **Media & Design Studio** hosting all **39 flagship creative, security, agency & intelligence tabs** organized via the **Grouped 5-Workspace Studio Dock + Instant Tab Search** |
 | `src/routes/code.jsx` | Code Forge multi-file generator |
-| `src/routes/engagements.jsx` | Customer Engagements & Premiere Delivery Runbooks |
+| `src/routes/engagements.jsx` | Customer Engagements, Promoted Discovery Leads & Premiere Delivery Runbooks |
 | `src/routes/skills.jsx` | Zero-LLM Skill Crystallizer & Library |
 | `src/routes/ledger.jsx` | Never-Drop Evidence & Conflict Ledger |
 | `src/routes/fleet.jsx` | 29-Agent Fleet Manager & 1-Click Local Ollama Auto-Wiring |
@@ -34,6 +34,10 @@ React 19 + Vite 6 + TanStack Router + Tailwind CSS studio interface for **FRAYMU
 
 | Component | Studio Tab |
 | :--- | :--- |
+| `IntelligenceLoopPanel.jsx` | **Think Loop, Model Pool & RAG (`v7.0` — Wave 4)** — Regression-Gated Think & Self-Repair Loop, Measured Model-Pool Latency Router, Evidence-Citing Goal Engine, Offline Cited Knowledge Base (8s circuit breaker) & Pinned-Key RFC 6962 Merkle Vault |
+| `AgencyFactoryHubPanel.jsx` | **Agency Factory, Leads & ECS (`v6.9` — Wave 3)** — Client Discovery Copilot, Public `/intake` Funnel & Tier A/B/C Lead Promoter, Owned Standalone Node.js Agent `.zip` Factory & Deterministic ECS Mission Audit Board |
+| `CreativeForgeExpansionPanel.jsx` | **Creative Forge, Merch & 2-Bit (`v6.8` — Wave 2)** — Pro Layer Thumbnail Forge (`EXAMPLE - REPLACE` guardrail), Physical Merch & Stencil Studio (Vinyl `.svg`, Mirrored HTV, 4-Panel Warhol, 3D Relief `.stl`) & `2-Bit Game Boy` / Motion Comic Video Recipes |
+| `SvaSecurityHubPanel.jsx` | **SVA v2.1 Security & Epistemic Judge (`v6.7` — Wave 1)** — Split-Token StreamSeal, Unicode Stego, Spoken-PII Voice Shield, L0 CVE Scanner, Calibrated Epistemic Judge (`<=82%` cap), 14-Attack Adversarial Lab, Open Agentic Web Card & Stdio MCP |
 | `RenderQueueDiagnosticsPanel.jsx` | **Render Queue & Diagnostics (`v6.6`)** — 8-Point Local Stack Readiness Audit, 4 Guided 1-Click Starters & GPU-Safe Serial Priority Overnight Background Render Queue with Live SSE + Completion Webhooks |
 | `BackupSyncPanel.jsx` | **Backup, Restore & LAN Sync (`v6.5`)** — Ed25519-Signed Portable Snapshot `.zip` Builder (Secret Auto-Redaction), Offline Verification Certificate, Safe Restore & Dual LAN Wi-Fi QR Codes |
 | `DistributionCommandPanel.jsx` | **Distribution & Hardware Ops (`v6.4`)** — Live RTX GPU/System/Engine Telemetry Ribbon, 5-Platform Signed Webhook & `.zip` Publisher, Premiere Client Sign-Off Rollup & Protected Media Vault Explorer/Pruner |

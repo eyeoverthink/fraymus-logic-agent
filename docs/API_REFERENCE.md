@@ -1,23 +1,44 @@
-# FRAYMUS Logic Agent (`v6.6.0`) — Complete HTTP & SSE API Reference
+# FRAYMUS Logic Agent (`v7.0.0`) — Complete HTTP, SSE & MCP API Reference
 
 Base URL (default): `http://127.0.0.1:3001` (or `PORT=3002` during studio sessions).  
 All JSON responses return `Cache-Control: no-store`. If `FRAYMUS_ACCESS_KEY` is configured, pass `X-Fraymus-Key: <key>` (or `Authorization: Bearer <key>`).
 
 ---
 
-## 1. Core System, Health & Static Media
+## 1. Core System, Health, Open Agentic Web & Static Media
 
 | Method & Route | Description |
 | :--- | :--- |
-| `GET /api/health` | Returns `{ ok, app, version: "6.6.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
-| `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` with full RFC 7233 **HTTP `206 Partial Content`** byte-range seeking (`Accept-Ranges: bytes`, `Content-Range`) |
+| `GET /api/health` | Returns `{ ok, app, version: "7.0.0", sva_gate, fx_id, membrane_enabled, provider, model, auth_required }` |
+| `GET /.well-known/agent-card.json` · `/agent-manifest.json` | **v6.7 (Wave 1)** Open Agentic Web machine-readable agent discovery card & signed capability manifest |
+| `node server/sva-mcp.mjs` | **v6.7 (Wave 1)** Standalone 6-Tool Stdio MCP Server (`sva_screen_text`, `sva_voice_shield`, `sva_scan_cve`, `sva_epistemic_judge`, `sva_adversarial_lab`, `sva_agent_card`) |
+| `GET /api/media-files/:filename` | Streams generated `.mp4`, `.mp3`, `.wav`, `.png`, `.jpg`, `.svg`, `.stl`, `.srt`, `.vtt`, `.txt`, `.glb`, `.blend`, `.html`, `.zip`, `.json` assets from `data/media/` with full RFC 7233 **HTTP `206 Partial Content`** byte-range seeking (`Accept-Ranges: bytes`, `Content-Range`) |
 | `GET /api/export` | Exports complete SQLite workspace snapshot (runs, ledger, fleet, workflows, bus, media, code, engagements, skills) |
 | `GET /api/settings` / `PATCH /api/settings` | Read or update provider config, Privacy Membrane settings, and local endpoints |
 | `POST /api/settings/test-provider` | Verifies connectivity to active AI provider (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
 
 ---
 
-## 2. Render Queue & Diagnostics (`v6.6.0`), Backup & LAN Sync (`v6.5.0`), Ops (`v6.4.0`), Launch Empire (`v6.3.0`) & NLE (`v6.2.0`)
+## 2. Waves 1–4 Sovereign Expansion (`v6.7.0` → `v7.0.0`)
+
+| Method & Route | Request / Response |
+| :--- | :--- |
+| `GET /api/media/intelligence-loop/context` | **v7.0 (Wave 4)** Returns `{ think_state, model_pool, proposed_goals, merkle_vault }` |
+| `POST /api/media/intelligence-loop/think` | **v7.0** Runs Regression-Gated Think & Self-Repair Loop (`compile → run → miss → rewrite → replay → commit`; rolls back on any prior-goal regression) |
+| `POST /api/media/intelligence-loop/model-pool` | **v7.0** Live-probes local Deterministic Core, RTX ComfyUI & Ollama latencies and selects fastest `ACTIVE` pool node |
+| `POST /api/media/intelligence-loop/knowledge/query` · `/ingest` | **v7.0** Queries local repo docs + custom notes under an 8s circuit breaker with inline `[1]..[N]` citations (refuses ungrounded answers), or ingests a new local knowledge note |
+| `POST /api/media/intelligence-loop/merkle` | **v7.0** Builds & verifies Pinned-Key Ed25519 + RFC 6962 binary Merkle tree and per-file inclusion proof (rejects unpinned/small-order keys) |
+| `GET /intake` · `POST /api/leads` | **v6.9 (Wave 3)** Public zero-login Lead Intake HTML Funnel (`?src=...`) + honeypot/per-IP rate-limited lead capture with Tier A/B/C opportunity classification |
+| `GET /api/media/agency-factory/context` · `POST .../leads/:id/promote` | **v6.9** Lists Discovery Copilot leads, owned agent bundles & ECS state; promotes any lead straight into `/engagements` |
+| `POST /api/media/agency-factory/export-agent` · `POST .../ecs/tick` | **v6.9** Exports a 100% client-owned standalone Node.js Agent Workspace `.zip` (`0` lock-in, with `agent.mjs`, `agent.test.mjs`, `RUNBOOK.md`) or steps the deterministic fixed-timestep ECS Mission Board |
+| `GET /api/media/creative-forge/context` | **v6.8 (Wave 2)** Returns Pro Thumbnail presets (`proof-stat-phones`), Physical Merch targets, `2-Bit Game Boy` / Motion Comic video recipes & generated forge assets |
+| `POST /api/media/creative-forge/thumbnail` · `/merch` · `/video-recipe` | **v6.8** Generates layered thumbnails (with `EXAMPLE - REPLACE` guardrail), physical merch packs (Vinyl `.svg`, Mirrored HTV `.png`/`.svg`, 4-Panel Warhol `.png`, watertight 3D Relief `.stl`), or `2-Bit Game Boy` / Comic videos + `ai_tools_log.txt` |
+| `GET /api/media/sva-hub/context` | **v6.7 (Wave 1)** Returns SVA v2.1 Security Hub config, Open Agentic Web card metadata & Stdio MCP launch snippet |
+| `POST /api/media/sva-hub/inspect` · `/epistemic-judge` · `/adversarial-suite` | **v6.7** Runs 4-layer defense scanner (Split-Token StreamSeal, Unicode Stego, Spoken-PII Voice Shield, L0 CVE Scanner), Calibrated Epistemic Judge (`<=82%` cap, `4` failure modes), or 14-Attack Adversarial Red-Team Lab (`14/14 Blocked`) |
+
+---
+
+## 3. Render Queue & Diagnostics (`v6.6.0`), Backup & LAN Sync (`v6.5.0`), Ops (`v6.4.0`), Launch Empire (`v6.3.0`) & NLE (`v6.2.0`)
 
 | Method & Route | Request / Response |
 | :--- | :--- |

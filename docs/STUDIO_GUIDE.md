@@ -1,12 +1,12 @@
-# FRAYMUS Studio Operator's Guide (`v6.6.0`)
+# FRAYMUS Studio Operator's Guide (`v7.0.0`)
 
-This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v6.6.0`)** — covering all **35 sovereign Media & Design Studio workflows** organized inside the **Grouped 5-Workspace Studio Dock + Instant Tab Search**, from **Render Queue & Diagnostics (`v6.6`)**, **Backup, Restore & LAN Sync (`v6.5`)**, **Distribution & Hardware Ops (`v6.4`)**, the **1-Click Full Launch Empire Autopilot (`v6.3`)**, **Multi-Track NLE Timeline Stitcher (`v6.2`)**, and **Live RTX 5070 Visual Engine (`v6.1`)** to 5-Skill Modular Cartoon Show Bibles, Music-First Game Trailers, Ad Multiplier SKU Factories, AI Music Videos, Clone Timeline Direction, UGC Realism, Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
+This guide walks through every production workflow inside **FRAYMUS Logic Agent (`v7.0.0`)** — covering all **39 sovereign Media & Design Studio workflows** organized inside the **Grouped 5-Workspace Studio Dock + Instant Tab Search**, spanning **Waves 1–4 (`v6.7`–`v7.0`: Think Loop/Model Pool/RAG/Merkle, Agency Factory/Leads/ECS, Creative Forge/Merch/STL/2-Bit, SVA v2.1 Security & Epistemic Judge)**, **Render Queue & Diagnostics (`v6.6`)**, **Backup, Restore & LAN Sync (`v6.5`)**, **Distribution & Hardware Ops (`v6.4`)**, **Launch Empire Autopilot (`v6.3`)**, **Multi-Track NLE (`v6.2`)**, **Live RTX 5070 Visual Engine (`v6.1`)**, 5-Skill Cartoon Show Bibles, Game Trailers, Ad Multiplier, AI Music Videos, Clone Timeline Direction, UGC Realism, Global Dubbing, Multilingual Premiere Screening Rooms, and Ed25519-verified Logic Chain execution.
 
 ---
 
 ## Table of Contents
 1. [Global Navigation & Sovereign Pages](#1-global-navigation--sovereign-pages)
-2. [Render Queue & Diagnostics (`v6.6`), Backup/LAN Sync (`v6.5`), Ops (`v6.4`), Launch Empire (`v6.3`) & NLE (`v6.2`)](#2-render-queue--diagnostics-v66-backuplan-sync-v65-ops-v64-launch-empire-v63--nle-v62)
+2. [Waves 1–4 Sovereign Expansion (`v6.7`–`v7.0`), Render Queue (`v6.6`), Backup/LAN (`v6.5`), Ops (`v6.4`), Launch Empire (`v6.3`) & NLE (`v6.2`)](#2-waves-14-sovereign-expansion-v67v70-render-queue-v66-backuplan-v65-ops-v64-launch-empire-v63--nle-v62)
 3. [5-Skill Show Bible (`v6.0`), Trailer Architect (`v5.9`), Ad Multiplier (`v5.8`) & AI Music Video (`v5.7`)](#3-5-skill-show-bible-v60-trailer-architect-v59-ad-multiplier-v58--ai-music-video-v57)
 3. [Clone Timeline Director (`v5.6`) & UGC Realism Lab + Voice Lock (`v5.5`)](#3-clone-timeline-director-v56--ugc-realism-lab--voice-lock-v55)
 3. [CTR Thumbnail A/B Lab (`v5.4`), Split-Screen Reaction Studio (`v5.3`) & Channel Batch Autopilot (`v5.2`)](#3-ctr-thumbnail-ab-lab-v54-split-screen-reaction-studio-v53--channel-batch-autopilot-v52)
@@ -29,7 +29,7 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 | :--- | :--- |
 | `/` | **Logic Chain**: 4-stage multi-model reasoning (`Architect → Algorithm → Critic → Integrator`), Privacy Membrane, JEV consensus & Ed25519 receipts |
 | `/approve` | **Approve Queue**: 1-tap human-in-the-loop governance gate for Logic Chain votes, media renders, and Approve-to-Publish Premiere portals |
-| `/media` | **Media & Design Studio**: All 35 sovereign local video, Render Queue & Self-Diagnostics, Backup/LAN Sync, Distribution & Hardware Ops, Launch Empire Autopilot, NLE stitching, 3D, audio, avatar, music video, ad multiplier, trailer, show bible, dubbing, broadcast, and viral clipping tabs — organized by the **Grouped 5-Workspace Studio Dock** + **Instant Tab Search** |
+| `/media` | **Media & Design Studio**: All 39 sovereign local video, Waves 1–4 (`Think Loop/RAG/Merkle`, `Agency Factory/ECS`, `Merch/STL/2-Bit`, `SVA v2.1 Security`), Render Queue & Self-Diagnostics, Backup/LAN Sync, Distribution & Hardware Ops, Launch Empire Autopilot, NLE stitching, 3D, audio, avatar, music video, ad multiplier, trailer, show bible, dubbing, broadcast, and viral clipping tabs — organized by the **Grouped 5-Workspace Studio Dock** + **Instant Tab Search** |
 | `/code` | **Code Forge**: Generate multi-file application packs directly from Logic Chain runs |
 | `/engagements` | **Engagements**: Customer-owned handoff runbooks and auto-logged Premiere deliveries |
 | `/skills` | **Skills**: Zero-LLM Leave-One-Out Skill Crystallizer and capability library |
@@ -39,11 +39,20 @@ This guide walks through every production workflow inside **FRAYMUS Logic Agent 
 | `/stack` | **Chandra Stack**: Architecture, protocol manifests, and SVA-Gate diagnostics |
 | `/settings` | **Engine & Keys**: Provider switching (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) and Privacy Membrane toggles |
 | `/premiere/:slug` | **Standalone Client Screening Room**: Zero-login multilingual theater, Release Kit `.zip`, offline SHA-256/Ed25519 verification & Client Sign-Off |
+| `/intake` | **Public Client Lead Intake Funnel (`v6.9`)**: Zero-login lead submission page (`?src=...`) with honeypot + per-IP rate limiting, Tier A/B/C scoring & 1-click promote to `/engagements` |
 | `/phone-cam` | **Mobile Cinema Viewfinder**: Zero-install smartphone gyro + walk-pad controller linked via LAN QR code to Blender 5.3 |
 
 ---
 
-## 2. Render Queue & Diagnostics (`v6.6`), Backup/LAN Sync (`v6.5`), Ops (`v6.4`), Launch Empire (`v6.3`) & NLE (`v6.2`)
+## 2. Waves 1–4 Sovereign Expansion (`v6.7`–`v7.0`), Render Queue (`v6.6`), Backup/LAN (`v6.5`), Ops (`v6.4`), Launch Empire (`v6.3`) & NLE (`v6.2`)
+
+- **Think Loop, Model Pool & RAG (`v7.0` — Wave 4)** (`/media` → `Think Loop, Model Pool & RAG (v7.0)`): Run regression-gated self-repair cycles (`compile → run → miss → rewrite → replay → commit`) with automatic rollback on regression, measure local Model-Pool latencies (`Deterministic Core` / `RTX ComfyUI` / `Ollama`), review Evidence-Citing Goals with explicit `"Done when:"` criteria, query the **Offline Cited Knowledge Base (8s circuit breaker)** across repo docs & notes, and audit the **Pinned-Key RFC 6962 Merkle Vault** root and inclusion proofs.
+
+- **Agency Factory, Leads & ECS (`v6.9` — Wave 3)** (`/media` → `Agency Factory, Leads & ECS (v6.9)`): Capture leads via public `/intake`, classify into Tier A/B/C with tailored outreach drafts, 1-click promote leads into `/engagements`, export 100% client-owned standalone Node.js Agent Workspaces (`.zip` with tests + runbook + zero lock-in), and step the deterministic fixed-timestep ECS Mission Audit Board.
+
+- **Creative Forge, Merch & 2-Bit (`v6.8` — Wave 2)** (`/media` → `Creative Forge, Merch & 2-Bit (v6.8)`): Build Pro Layer Thumbnails (`proof-stat-phones` with honest `EXAMPLE - REPLACE` guardrail), export physical fabrication assets (**Vinyl `.svg`**, **Mirrored HTV `.png`/`.svg`**, **4-Panel Warhol `.png`**, and watertight **3D-Printable Relief `.stl`**), and render **`2-Bit Game Boy`** or **Motion Comic Halftone** video packs with `ai_tools_log.txt`.
+
+- **SVA v2.1 Security & Epistemic Judge (`v6.7` — Wave 1)** (`/media` → `SVA v2.1 Security & Epistemic Judge (v6.7)`): Test **Split-Token StreamSeal**, **Unicode Stego Scrubber**, **Spoken-PII Voice Shield**, and **L0 Static CVE Scanner**, run the **Calibrated Epistemic Judge (`<=82%` cap)**, launch the **14-Attack Adversarial Red-Team Lab (`14/14 Blocked`)**, inspect `/.well-known/agent-card.json`, and connect IDEs to `node server/sva-mcp.mjs`.
 
 - **Render Queue & Diagnostics (`v6.6`)** (`/media` → `Render Queue & Diagnostics (v6.6)`): Run the 8-point Local Stack Self-Diagnostics audit (Node/SQLite, FFmpeg, `edge-tts`, NVIDIA RTX GPU, ComfyUI, Ollama, Blender 5.3, Ed25519 self-test), launch any of the 4 Guided 1-Click Starter Blueprints, or queue overnight priority jobs (`P1/P2/P3`) with Pause/Resume, Cancel, Retry, Live SSE worker telemetry, and optional HMAC-SHA256 completion webhooks.
 

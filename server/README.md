@@ -1,6 +1,6 @@
 # FRAYMUS Backend Engine (`server/`)
 
-The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.6.0`)** — zero external web frameworks, built-in `node:http` (with RFC 7233 HTTP `206` byte-range streaming), `node:crypto` (Ed25519 + SHA-256), and `node:sqlite` (WAL mode).
+The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v7.0.0`)** — zero external web frameworks, built-in `node:http` (with RFC 7233 HTTP `206` byte-range streaming), `node:crypto` (Ed25519 + SHA-256 + RFC 6962 Merkle trees), `node:sqlite` (WAL mode), Open Agentic Web discovery (`/.well-known/agent-card.json`), and a standalone 6-tool Stdio MCP server (`server/sva-mcp.mjs`).
 
 ---
 
@@ -8,13 +8,14 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.6
 
 | File | Responsibility |
 | :--- | :--- |
-| `server/index.js` | HTTP + SSE router, static `dist/` & HTTP `206` `/api/media-files/` byte-range streamer, `/premiere/:slug` & `/phone-cam` portals, optional `FRAYMUS_ACCESS_KEY` auth, and webhook ingress |
+| `server/index.js` | HTTP + SSE router, static `dist/` & HTTP `206` `/api/media-files/` byte-range streamer, `/.well-known/agent-card.json`, `/intake` lead funnel, `/premiere/:slug` & `/phone-cam` portals, optional `FRAYMUS_ACCESS_KEY` auth, and webhook ingress |
+| `server/sva-mcp.mjs` | **v6.7 (Wave 1)** Standalone 6-tool JSON-RPC 2.0 Stdio MCP Server exposing SVA v2.1 scanners, Calibrated Epistemic Judge, 14-Attack Lab & Agent Card to Claude Desktop, Cursor, and Windsurf |
 | `server/db.js` | SQLite WAL database schema (`13` tables), 29 seeded agent slots, starter workflows, and workspace export |
 | `server/sva.js` | `@eyeoverthink/sva-gate` integration: Agency Ed25519 keypair, Privacy Membrane PII/secret screening, `SVA-ER/1` receipts, `SVA-JEV/1` voting, and Skill Crystallizer |
 | `server/llm.js` | Provider-agnostic LLM router (`local`, `ollama`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`) |
 | `server/ollama.js` | Local Ollama model discovery and 1-click multi-model Fleet auto-wiring |
 | `server/env.js` | Lightweight `.env` loader |
-| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v6.6.0`) verifying every API, PKZIP archive, WebVTT track, Ed25519 receipt, and offline verification |
+| `server/e2e.test.js` | Full HTTP end-to-end test suite (`v1.0.0` → `v7.0.0`) verifying every API, Waves 1–4 engines, PKZIP archive, WebVTT track, Ed25519 receipt, RFC 6962 Merkle proofs, and offline verification |
 
 ## Logic Chain Subsystem (`server/chain/`)
 
@@ -28,6 +29,10 @@ The standalone Node.js `>=22.5` ESM server powering **FRAYMUS Logic Agent (`v6.6
 
 | Module | Milestone | Responsibility |
 | :--- | :--- | :--- |
+| `intelligenceLoopEngine.js` | `v7.0.0` | **Wave 4**: Regression-Gated Think & Self-Repair Loop (`compile → run → miss → rewrite → replay → commit` with rollback guard), Measured Model-Pool Latency Router & Evidence-Citing Goal Engine, Offline Cited Knowledge Base (8s circuit breaker), and Pinned-Key Ed25519 + RFC 6962 Binary Merkle Vault |
+| `agencyFactoryHub.js` | `v6.9.0` | **Wave 3**: Client Discovery Copilot, Public `/intake` Lead Funnel + honeypot/rate-limited `/api/leads` with Tier A/B/C classifier & 1-click promote to `/engagements`, Owned Standalone Node.js Agent Workspace `.zip` Factory (`0` lock-in), and Deterministic Fixed-Timestep ECS Mission Board |
+| `creativeForgeExpansion.js` | `v6.8.0` | **Wave 2**: Pro Layer Thumbnail Forge (`proof-stat-phones` with honest `EXAMPLE - REPLACE` guardrail), Physical Merch & Stencil Studio (Vinyl `.svg`, Mirrored HTV `.png`/`.svg`, 4-Panel Warhol `.png`, watertight 3D-Printable Relief `.stl`), and `2-Bit Game Boy` / Motion Comic Video Recipes + `ai_tools_log.txt` |
+| `svaSecurityHub.js` | `v6.7.0` | **Wave 1**: Split-Token StreamSeal, Unicode Tag/VS Stego Scrubber, Spoken-PII Voice Shield, L0 Static CVE Sandbox Scanner, Calibrated Epistemic Judge (`<=82%` cap, `4` failure modes), 14-Attack Adversarial Red-Team Suite (`14/14 Blocked`), and Open Agentic Web Agent Card |
 | `renderQueueDiagnostics.js` | `v6.6.0` | 8-Point Local Stack Self-Diagnostics (Node/SQLite, FFmpeg, `python -m edge_tts`, RTX GPU, ComfyUI, Ollama, Blender 5.3, Ed25519 self-test), 4 Guided Starters & GPU-safe Serial Priority Background Render Queue with Live SSE + Completion Webhooks |
 | `studioBackupSync.js` | `v6.5.0` | Sovereign Portable Studio Snapshots (Ed25519-signed `.zip` with automatic API secret redaction), Offline SHA-256/Ed25519 Verification, Safe Merge/Replace Restore & Multi-Machine LAN Wi-Fi QR Code Generator |
 | `distributionCommand.js` | `v6.4.0` | 5-Platform Signed Distribution Publisher (`HMAC-SHA256 + Ed25519`, live/dry-run webhooks, `.zip` bundle), Live `nvidia-smi` RTX GPU/System Telemetry, Premiere Client Sign-Off Rollup & Protected Media Vault Explorer/Pruner |

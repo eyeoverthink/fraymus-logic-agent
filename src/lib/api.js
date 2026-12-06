@@ -435,6 +435,16 @@ export const api = {
   generateAgentWorkspace: (payload) => request("/api/media/agency-factory/workspace", { method: "POST", body: payload }),
   upsertEcsModuleAudit: (payload) => request("/api/media/agency-factory/ecs", { method: "POST", body: payload }),
 
+  // FRAYMUS v7.0.0 — Self-Repairing "Think" Loop, Measured Model Pool, Offline Cited Knowledge & RFC 6962 Merkle Proofs
+  getIntelligenceLoopContext: () => request("/api/media/intelligence-loop/context"),
+  runThinkSelfRepairLoop: (payload) => request("/api/media/intelligence-loop/think", { method: "POST", body: payload }),
+  probeModelPool: () => request("/api/media/intelligence-loop/model-pool", { method: "POST" }),
+  queryOfflineKnowledge: (payload) =>
+    request("/api/media/intelligence-loop/knowledge/query", { method: "POST", body: payload }),
+  ingestKnowledgeNote: (payload) =>
+    request("/api/media/intelligence-loop/knowledge/ingest", { method: "POST", body: payload }),
+  verifyMerkleVault: (payload) => request("/api/media/intelligence-loop/merkle", { method: "POST", body: payload }),
+
   // Code Forge
   listCode: () => request("/api/code"),
   generateCode: (payload) => request("/api/code/generate", { method: "POST", body: payload }),
