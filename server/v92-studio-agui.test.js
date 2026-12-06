@@ -34,7 +34,7 @@ test("v9.2 Studio Modules: Motion Swap, Custom Vocab, Annotations + DAG, Watchdo
   try {
     // 0. Health + /api/system/ffmpeg-pool + OAW manifest 20 tools
     const health = await (await fetch(`${baseUrl}/api/health`)).json();
-    assert.equal(health.version, "9.5.0");
+    assert.equal(health.version, "9.5.1");
     assert.equal(health.mcp_tools, 29);
     assert.ok(health.async_ffmpeg);
 
@@ -43,7 +43,7 @@ test("v9.2 Studio Modules: Motion Swap, Custom Vocab, Annotations + DAG, Watchdo
     assert.ok(poolInfo.encoder_probe?.encoder);
 
     const oawMan = await (await fetch(`${baseUrl}/agent-manifest.json`)).json();
-    assert.equal(oawMan.version, "9.5.0");
+    assert.equal(oawMan.version, "9.5.1");
     assert.equal(oawMan.tools.length, 29);
 
     // 1. Two-stage Motion Swap (blocked on nc_only, succeeds on commercial via async FFmpeg)
@@ -241,7 +241,7 @@ test("v9.2 Studio Modules: Motion Swap, Custom Vocab, Annotations + DAG, Watchdo
       env: { ...process.env, FRAYMUS_DB_PATH: env.dbPath },
     });
     const mcpLines = mcpOut.trim().split(/\r?\n/).map((l) => JSON.parse(l));
-    assert.equal(mcpLines[0].result.serverInfo.version, "9.5.0");
+    assert.equal(mcpLines[0].result.serverInfo.version, "9.5.1");
     assert.equal(mcpLines[1].result.tools.length, 29);
     assert.equal(mcpLines[2].result.structuredContent.wave_count, 2);
     assert.equal(mcpLines[3].result.structuredContent.scrubbed_markdown.includes("whsec_"), false);

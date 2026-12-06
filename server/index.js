@@ -12,7 +12,7 @@ import { handleMcpRoutes } from "./routes/mcp.js";
 import { handlePortalRoutes } from "./routes/portals.js";
 import { handleReaRoutes } from "./routes/rea.js";
 import { handleTeamRoutes } from "./routes/team.js";
-import { consumeSseTicket, isAuthorized, MIME_TYPES, sendJson } from "./routes/shared.js";
+import { createSseTicketStore, isAuthorized, MIME_TYPES, sendJson } from "./routes/shared.js";
 import { createFraymusMcpHandler } from "./sva-mcp.mjs";
 import { createTeamOrchestrator } from "./team/orchestrator.js";
 
@@ -53,13 +53,14 @@ export function createAppServer({
     mediaDir,
     getTeamOrchestrator: () => teamOrchestrator,
   });
+  const sseTicketStore = createSseTicketStore();
 
   const server = http.createServer(async (req, res) => {
     try {
       const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
       const pathname = urlObj.pathname;
       const method = req.method || "GET";
-      const ctx = { db, mediaDir, resolvedDistDir, mcpHandler, teamOrchestrator, urlObj, pathname, method };
+      const ctx = { db, mediaDir, resolvedDistDir, mcpHandler, teamOrchestrator, sseTicketStore, urlObj, pathname, method };
 
       // 1. Open Agentic Web, Streamable MCP (/mcp) & A2A JSON-RPC (/a2a)
       if (await handleMcpRoutes(req, res, ctx)) return;
@@ -78,7 +79,7 @@ export function createAppServer({
         const sseTicketAuthorized =
           method === "GET" &&
           pathname === "/api/team/events" &&
-          consumeSseTicket(urlObj.searchParams.get("ticket") || "");
+          sseTicketStore.consume(urlObj.searchParams.get("ticket") || "");
         if (!isAuthorized(req) && !sseTicketAuthorized) {
           return sendJson(res, 401, { error: "Unauthorized: valid FRAYMUS_ACCESS_KEY required" });
         }
@@ -109,7 +110,7 @@ export function createAppServer({
 
       sendJson(res, 200, {
         service: "FRAYMUS Logic Agent API",
-        version: "9.5.0",
+        version: "9.5.1",
         hint: "Run `npm run dev` for development or `npm run build && npm start` for production.",
       });
     } catch (err) {
@@ -129,6 +130,7 @@ export function createAppServer({
   });
 
   server.on("close", () => {
+    sseTicketStore.clear();
     teamOrchestrator.shutdown();
     shutdownActiveFfmpegChildren();
   });

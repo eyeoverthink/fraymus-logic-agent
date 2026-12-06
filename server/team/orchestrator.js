@@ -266,6 +266,7 @@ export function createTeamOrchestrator({
   peerWaitTimeoutMs = 120_000,
   routineExpiryMs = 30 * 60 * 1000,
   interactiveApprovalTimeoutMs = 10 * 60 * 1000,
+  headlessDenyApprovals = false,
   allowLoopbackDispatch = false,
   mockTurnHandler = null,
 } = {}) {
@@ -623,6 +624,16 @@ export function createTeamOrchestrator({
 
     const verdict = review.evaluateAction(toolName, args, label);
     if (verdict.requires_approval) {
+      if (headlessDenyApprovals) {
+        stepItem.status = "denied";
+        stepItem.output_preview = "Auto-denied gated action in headless MCP execution.";
+        broadcast({ type: "draft", agentId, text: stateRun?.draft || "", toolSteps: [...toolSteps] });
+        return {
+          ok: false,
+          denied: true,
+          error: `Action requires interactive human approval and was auto-denied in headless mode: ${label}`,
+        };
+      }
       if (stateRun) stateRun.status = "Waiting for approval";
       broadcast({ type: "status", agentId, working: true, status: "Waiting for approval" });
 
@@ -842,6 +853,7 @@ export function createTeamOrchestrator({
         agentId: slot.id,
         slot,
         isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
         signal,
         stateRun,
         toolSteps,
@@ -860,6 +872,7 @@ export function createTeamOrchestrator({
         agentId: slot.id,
         slot,
         isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
         signal,
         stateRun,
         toolSteps,
@@ -877,6 +890,7 @@ export function createTeamOrchestrator({
         agentId: slot.id,
         slot,
         isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
         signal,
         stateRun,
         toolSteps,
@@ -904,6 +918,7 @@ export function createTeamOrchestrator({
         agentId: slot.id,
         slot,
         isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
         signal,
         stateRun,
         toolSteps,
@@ -934,6 +949,7 @@ export function createTeamOrchestrator({
         agentId: slot.id,
         slot,
         isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
         signal,
         stateRun,
         toolSteps,
@@ -954,6 +970,7 @@ export function createTeamOrchestrator({
         agentId: slot.id,
         slot,
         isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
         signal,
         stateRun,
         toolSteps,
@@ -972,6 +989,7 @@ export function createTeamOrchestrator({
         agentId: slot.id,
         slot,
         isRoutineRun: msg.role === "routine",
+        isPeerRun: msg.role === "peer",
         signal,
         stateRun,
         toolSteps,

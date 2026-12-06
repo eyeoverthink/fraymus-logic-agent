@@ -483,3 +483,268 @@ test("v9.5 Round 8 Hardening Closures (P0 #1-#2, P1 #3-#8, P2 #9-#12)", async ()
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("v9.5.1 Round 9 Red-Team Closures (Vault AAD/v9.4.1 compat, REA scrubbing/ASAR/WASM/linear JS/dist, Anthropic roles, SSE scope, MCP fail-closed)", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fraymus-r9-closures-"));
+  const wsDir = path.join(tmpDir, "ws");
+  const dbPath = path.join(tmpDir, "r9.db");
+  const prevKey = process.env.FRAYMUS_ACCESS_KEY;
+  const prevDbPath = process.env.FRAYMUS_DB_PATH;
+  process.env.FRAYMUS_ACCESS_KEY = "r9-master-key";
+  process.env.FRAYMUS_DB_PATH = dbPath;
+
+  const { server: srvA, db: dbA, teamOrchestrator: orchA } = createAppServer({
+    dbPath,
+    workspaceDir: wsDir,
+    startCron: false,
+  });
+  const { server: srvB, db: dbB } = createAppServer({
+    dbPath: path.join(tmpDir, "r9_b.db"),
+    workspaceDir: path.join(tmpDir, "ws_b"),
+    startCron: false,
+  });
+
+  await new Promise((r) => srvA.listen(0, "127.0.0.1", r));
+  await new Promise((r) => srvB.listen(0, "127.0.0.1", r));
+  const baseA = `http://127.0.0.1:${srvA.address().port}`;
+  const baseB = `http://127.0.0.1:${srvB.address().port}`;
+  const authHeaders = { "X-Fraymus-Key": "r9-master-key", "Content-Type": "application/json" };
+
+  try {
+    // 1. [P0 #1] Vault AAD canonicalization (stripe-api-key -> STRIPE_API_KEY) + v9.4.1 salt_hex compat + swap failure
+    const vaultRes = await fetch(`${baseA}/api/team/vault`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ label: "Stripe", key_name: "stripe-api-key", raw_value: "sk_live_test_951" }),
+    });
+    assert.equal(vaultRes.status, 201);
+    const savedPub = await vaultRes.json();
+    assert.equal(savedPub.key_name, "STRIPE_API_KEY");
+    const savedRec = dbA.getVaultSecretRecord("stripe-api-key");
+    assert.ok(savedRec.salt_hex && savedRec.salt_hex.length === 32);
+    assert.equal(decryptVaultSecret(dbA, savedRec), "sk_live_test_951");
+    assert.throws(() => decryptVaultSecret(dbA, { ...savedRec, key_name: "OTHER_KEY" }), /authenticate/i);
+
+    const sAlt = encryptVaultSecret(dbA, "alt-secret", "ALT_KEY");
+    dbA.upsertVaultSecret({ label: "Alt", key_name: "ALT_KEY", ...sAlt });
+    const recAlt = dbA.getVaultSecretRecord("ALT_KEY");
+    assert.throws(
+      () =>
+        decryptVaultSecret(dbA, {
+          ...savedRec,
+          encrypted_value: recAlt.encrypted_value,
+          iv_hex: recAlt.iv_hex,
+          tag_hex: recAlt.tag_hex,
+          salt_hex: recAlt.salt_hex,
+        }),
+      /authenticate/i
+    );
+
+    // Verify v9.4.1 salted format decrypts seamlessly
+    const { getOrCreateAgencyKeypair } = await import("./sva.js");
+    const kp = getOrCreateAgencyKeypair(dbA);
+    const v941Salt = crypto.randomBytes(16).toString("hex");
+    const master = String(process.env.FRAYMUS_VAULT_MASTER_KEY || "").trim() || kp.seedHex || kp.fxId;
+    const v941Key = crypto.scryptSync(`${master}|fraymus-vault-v2`, Buffer.from(v941Salt, "hex"), 32);
+    const v941Iv = crypto.randomBytes(12);
+    const v941Cipher = crypto.createCipheriv("aes-256-gcm", v941Key, v941Iv);
+    v941Cipher.setAAD(Buffer.from("LEGACY_V941", "utf8"));
+    const v941Enc = Buffer.concat([v941Cipher.update("legacy-v941-val", "utf8"), v941Cipher.final()]);
+    const v941Tag = v941Cipher.getAuthTag();
+    assert.equal(
+      decryptVaultSecret(dbA, {
+        key_name: "LEGACY_V941",
+        encrypted_value: v941Enc.toString("base64"),
+        iv_hex: v941Iv.toString("hex"),
+        tag_hex: v941Tag.toString("hex"),
+        salt_hex: v941Salt,
+      }),
+      "legacy-v941-val"
+    );
+
+    // 2. [P0 #2] inspectArtifactCore scrubs OpenAI, GitHub, Bearer & JWT secrets before return/persistence
+    const rawOai = "sk-proj-SECRETLEAKTEST1234567890ABCD";
+    const rawGh = "ghp_1234567890abcdefghijklmnopqrstuvwxyz1234";
+    const rawJwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+    const secInspectRes = await fetch(`${baseA}/api/rea/inspect`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({
+        base64_content: Buffer.from(`OAI=${rawOai}\nGH=${rawGh}\nAUTH=Bearer secrettokenvalue123456\nJWT=${rawJwt}\n`, "utf8").toString("base64"),
+        filename: "secrets.txt",
+      }),
+    });
+    assert.equal(secInspectRes.status, 200);
+    const secJson = await secInspectRes.json();
+    assert.ok(secJson.evidence.normalized_result.redacted_secret_strings >= 4);
+    const ledgerDump = JSON.stringify(dbA.getSetting("rea_evidence_ledger_v95", []));
+    assert.ok(!ledgerDump.includes(rawOai));
+    assert.ok(!ledgerDump.includes(rawGh));
+    assert.ok(!ledgerDump.includes(rawJwt));
+
+    // 3. [P0 #3] ASAR depth guard + [P1 #4] WASM negative LEB128 guard + [P1 #5] linear JS + pre-decode limit
+    const depth = 300;
+    const nestedJson = Buffer.from(
+      '{"files":' + '{"a":{"files":'.repeat(depth) + '{"leaf.js":{"size":1,"offset":"0"}}' + "}}".repeat(depth) + "}",
+      "utf8"
+    );
+    const deepAsar = Buffer.alloc(16 + nestedJson.length);
+    deepAsar.writeUInt32LE(4, 0);
+    deepAsar.writeUInt32LE(8 + nestedJson.length, 4);
+    deepAsar.writeUInt32LE(4 + nestedJson.length, 8);
+    deepAsar.writeUInt32LE(nestedJson.length, 12);
+    nestedJson.copy(deepAsar, 16);
+    const asarEv = inspectArtifactCore({ base64Content: deepAsar.toString("base64"), filename: "deep.asar" });
+    assert.equal(asarEv.normalized_result.parsed.valid_asar, true);
+    assert.equal(asarEv.normalized_result.parsed.truncated_depth, true);
+
+    const badWasm = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0xfa, 0xff, 0xff, 0xff, 0x0f]);
+    const wasmEv = inspectArtifactCore({ base64Content: badWasm.toString("base64"), filename: "bad.wasm" });
+    assert.equal(wasmEv.normalized_result.parsed.malformed_section, true);
+    assert.equal(wasmEv.normalized_result.parsed.section_count, 0);
+
+    const jsRedosPayload = "import ".repeat(8000) + ' "x";\n';
+    const tJs0 = performance.now();
+    analyzeJavascriptApplicationCore({ base64Content: Buffer.from(jsRedosPayload, "utf8").toString("base64"), filename: "fast.js" });
+    assert.ok(performance.now() - tJs0 < 100, "JS analyzer must run in linear time (<100ms)");
+
+    assert.throws(
+      () => inspectArtifactCore({ base64Content: "A".repeat(22_400_000), filename: "huge.bin" }),
+      /admission limit/i
+    );
+
+    // 4. [P1 #6] Anthropic parallel tool_use merges consecutive tool_result blocks + rejects invalid input
+    const antCaptured = [];
+    const mockAnt = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        antCaptured.push(JSON.parse(body));
+        if (antCaptured.length === 1) {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(
+            JSON.stringify({
+              content: [
+                { type: "tool_use", id: "tu_1", name: "echo_tool", input: { v: 1 } },
+                { type: "tool_use", id: "tu_2", name: "echo_tool", input: { v: 2 } },
+                { type: "tool_use", id: "tu_bad", name: "echo_tool", input: "not_an_object" },
+              ],
+            })
+          );
+        } else {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ content: [{ type: "text", text: "Anthropic Wire OK" }] }));
+        }
+      });
+    });
+    await new Promise((r) => mockAnt.listen(0, "127.0.0.1", r));
+    let antExec = 0;
+    const antRes = await invokeToolLoopLLM({
+      config: {
+        isExternal: true,
+        provider: "anthropic",
+        baseUrl: `http://127.0.0.1:${mockAnt.address().port}`,
+        apiKey: "ant-test",
+        model: "claude-test",
+      },
+      systemPrompt: "sys",
+      prompt: "run",
+      tools: [{ name: "echo_tool", description: "echo", inputSchema: { type: "object", properties: { v: { type: "number" } } } }],
+      executeTool: async (_n, a) => {
+        antExec++;
+        return { v: a.v };
+      },
+      maxToolRounds: 2,
+    });
+    await new Promise((r) => mockAnt.close(r));
+    assert.equal(antRes.final_text, "Anthropic Wire OK");
+    assert.equal(antExec, 2, "Malformed non-object Anthropic tool_use input must fail closed");
+    const r2AntMsgs = antCaptured[1].messages;
+    assert.deepEqual(
+      r2AntMsgs.map((m) => m.role),
+      ["user", "assistant", "user"],
+      "Anthropic messages must strictly alternate user -> assistant -> user"
+    );
+    assert.equal(r2AntMsgs[2].content.length, 3);
+    assert.ok(String(r2AntMsgs[2].content[2].content).includes("tool_arguments_invalid_json"));
+
+    // 5. [P1 #7] Async cached /api/rea/status keeps /api/health non-blocking + [P1 #8] dist/ included + partial status
+    const pReaStatus = fetch(`${baseA}/api/rea/status`, { headers: authHeaders });
+    const tHealth0 = performance.now();
+    const healthRes = await fetch(`${baseA}/api/health`);
+    const healthMs = performance.now() - tHealth0;
+    assert.equal(healthRes.status, 200);
+    assert.ok(healthMs < 150, `/api/health blocked for ${healthMs}ms during /api/rea/status`);
+    const reaStatusJson = await (await pReaStatus).json();
+    assert.equal(reaStatusJson.ok, true);
+
+    fs.mkdirSync(path.join(wsDir, "release_check", "dist"), { recursive: true });
+    fs.writeFileSync(path.join(wsDir, "release_check", "dist", "bundle.js"), `const k = "${rawOai}";\n`, "utf8");
+    fs.writeFileSync(path.join(wsDir, "release_check", "oversized.js"), "a".repeat(1_100_000), "utf8");
+    const distAudit = auditReleaseExposureCore({ workspaceDir: wsDir, workspacePath: "release_check" });
+    assert.ok(distAudit.normalized_result.findings.some((f) => f.file.includes("dist/bundle.js")));
+    assert.equal(distAudit.coverage.status, "partial");
+
+    // 6. [P1 #9] Per-server SSE ticket isolation + headless MCP fail-closed approvals
+    const tktRes = await fetch(`${baseA}/api/team/events/ticket`, { method: "POST", headers: authHeaders });
+    assert.equal(tktRes.status, 200);
+    const { ticket } = await tktRes.json();
+    const wrongSrvRes = await fetch(`${baseB}/api/team/events?ticket=${encodeURIComponent(ticket)}`);
+    assert.equal(wrongSrvRes.status, 401, "Ticket from server A must not authenticate server B");
+    const acA = new AbortController();
+    const okSrvRes = await fetch(`${baseA}/api/team/events?ticket=${encodeURIComponent(ticket)}`, { signal: acA.signal });
+    assert.equal(okSrvRes.status, 200);
+    acA.abort();
+
+    // Standalone headless MCP denies gated rule immediately without waiting 2500ms or leaving pending card
+    const mcpTmp = createDatabase(path.join(tmpDir, "mcp_headless.db"));
+    mcpTmp.seedWorkspaceIfEmpty();
+    mcpTmp.addReviewRule("ask_first", "Ask before writing any file");
+    process.env.FRAYMUS_DB_PATH = path.join(tmpDir, "mcp_headless.db");
+    const mcpHandler = createFraymusMcpHandler({ getDb: () => mcpTmp });
+    const tMcp0 = performance.now();
+    const mcpReply = await mcpHandler.callTool("fraymus_ask_team_agent", {
+      agent_key: "Chandra-Arch-01",
+      message: "delete workspace/engineering/system-blueprint.md",
+    });
+    assert.ok(performance.now() - tMcp0 < 1000, "Headless MCP must deny gated write immediately");
+    assert.equal(mcpTmp.listAgentApprovals("pending").length, 0);
+    assert.ok(String(mcpReply.reply || "").toLowerCase().includes("denied"));
+    mcpTmp.raw.close();
+
+    // 7. [P2 #10] /api/rea/compare validates schema (400) & caps inline Evidence size (413)
+    const badCmp = await fetch(`${baseA}/api/rea/compare`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ left_evidence: { not_subject: true }, right_evidence: { subject: { label: "ok" } } }),
+    });
+    assert.equal(badCmp.status, 400);
+
+    const bigCmp = await fetch(`${baseA}/api/rea/compare`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({
+        left_evidence: { subject: { label: "big", sha256: "abc" }, blob: "Z".repeat(300_000) },
+        right_evidence: { subject: { label: "r", sha256: "def" } },
+      }),
+    });
+    assert.equal(bigCmp.status, 413);
+    assert.ok(orchA);
+  } finally {
+    if (prevKey === undefined) delete process.env.FRAYMUS_ACCESS_KEY;
+    else process.env.FRAYMUS_ACCESS_KEY = prevKey;
+    if (prevDbPath === undefined) delete process.env.FRAYMUS_DB_PATH;
+    else process.env.FRAYMUS_DB_PATH = prevDbPath;
+    srvA.closeAllConnections?.();
+    srvB.closeAllConnections?.();
+    await new Promise((r) => srvA.close(r));
+    await new Promise((r) => srvB.close(r));
+    dbA.raw.close();
+    dbB.raw.close();
+    try {
+      fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    } catch {
+      /* ignore transient Windows WAL/handle lock during temp cleanup */
+    }
+  }
+});

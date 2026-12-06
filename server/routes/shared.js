@@ -75,31 +75,47 @@ export function isAuthorized(req) {
   return safeSecretEqual(bearer, expected) || safeSecretEqual(headerKey, expected);
 }
 
-const sseTickets = new Map();
 const SSE_TICKET_TTL_MS = 30_000;
 
+export function createSseTicketStore() {
+  const tickets = new Map();
+  return {
+    issue() {
+      const now = Date.now();
+      for (const [k, exp] of tickets.entries()) {
+        if (exp <= now) tickets.delete(k);
+      }
+      while (tickets.size >= 256) {
+        const oldest = tickets.keys().next().value;
+        if (oldest === undefined) break;
+        tickets.delete(oldest);
+      }
+      const ticket = `sse_${crypto.randomBytes(24).toString("hex")}`;
+      tickets.set(ticket, now + SSE_TICKET_TTL_MS);
+      return { ticket, expires_in_ms: SSE_TICKET_TTL_MS };
+    },
+    consume(rawTicket) {
+      const token = String(rawTicket || "").trim();
+      if (!token) return false;
+      const exp = tickets.get(token);
+      if (!exp) return false;
+      tickets.delete(token);
+      return exp > Date.now();
+    },
+    clear() {
+      tickets.clear();
+    },
+  };
+}
+
+const defaultSseTicketStore = createSseTicketStore();
+
 export function issueSseTicket() {
-  const now = Date.now();
-  for (const [k, exp] of sseTickets.entries()) {
-    if (exp <= now) sseTickets.delete(k);
-  }
-  while (sseTickets.size >= 256) {
-    const oldest = sseTickets.keys().next().value;
-    if (oldest === undefined) break;
-    sseTickets.delete(oldest);
-  }
-  const ticket = `sse_${crypto.randomBytes(24).toString("hex")}`;
-  sseTickets.set(ticket, now + SSE_TICKET_TTL_MS);
-  return { ticket, expires_in_ms: SSE_TICKET_TTL_MS };
+  return defaultSseTicketStore.issue();
 }
 
 export function consumeSseTicket(rawTicket) {
-  const token = String(rawTicket || "").trim();
-  if (!token) return false;
-  const exp = sseTickets.get(token);
-  if (!exp) return false;
-  sseTickets.delete(token);
-  return exp > Date.now();
+  return defaultSseTicketStore.consume(rawTicket);
 }
 
 const feedbackRateMap = new Map();

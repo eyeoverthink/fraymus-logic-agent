@@ -10,6 +10,10 @@ const READ_ONLY_TOOLS = new Set([
   "fetch_url",
   "scan_security",
   "check_rights_clearance",
+  "rea_inspect_artifact",
+  "rea_byte_entropy",
+  "rea_analyze_javascript",
+  "rea_audit_release_exposure",
 ]);
 
 function normalizeRelWorkspacePath(raw) {

@@ -434,6 +434,42 @@ export async function invokeToolLoopLLM({
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       if (config.provider === "anthropic") {
+        const serializeAnthropicMessages = (rawMsgs) => {
+          const out = [];
+          for (const m of rawMsgs) {
+            if (m.role === "tool") {
+              const block = {
+                type: "tool_result",
+                tool_use_id: m.tool_call_id || "tool_0",
+                content: String(m.content || ""),
+              };
+              const prev = out[out.length - 1];
+              if (prev && prev.role === "user" && Array.isArray(prev.content)) {
+                prev.content.push(block);
+              } else {
+                out.push({ role: "user", content: [block] });
+              }
+              continue;
+            }
+            if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+              const blocks = [];
+              if (m.content) blocks.push({ type: "text", text: String(m.content) });
+              for (const tc of m.tool_calls) {
+                blocks.push({
+                  type: "tool_use",
+                  id: tc.id,
+                  name: tc.function?.name || tc.name || "",
+                  input: tc._parsedArgs && typeof tc._parsedArgs === "object" ? tc._parsedArgs : {},
+                });
+              }
+              out.push({ role: "assistant", content: blocks });
+              continue;
+            }
+            out.push({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") });
+          }
+          return out;
+        };
+
         const res = await fetch(`${config.baseUrl}/messages`, {
           method: "POST",
           signal: controller.signal,
@@ -451,28 +487,7 @@ export async function invokeToolLoopLLM({
               description: t.description || "",
               input_schema: t.inputSchema || { type: "object", properties: {} },
             })),
-            messages: messages.map((m) => {
-              if (m.role === "tool") {
-                return {
-                  role: "user",
-                  content: [{ type: "tool_result", tool_use_id: m.tool_call_id || "tool_0", content: String(m.content || "") }],
-                };
-              }
-              if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
-                const blocks = [];
-                if (m.content) blocks.push({ type: "text", text: String(m.content) });
-                for (const tc of m.tool_calls) {
-                  blocks.push({
-                    type: "tool_use",
-                    id: tc.id,
-                    name: tc.function?.name || tc.name || "",
-                    input: tc._parsedArgs && typeof tc._parsedArgs === "object" ? tc._parsedArgs : {},
-                  });
-                }
-                return { role: "assistant", content: blocks };
-              }
-              return { role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") };
-            }),
+            messages: serializeAnthropicMessages(messages),
           }),
         });
         if (!res.ok) throw new Error(`Anthropic tool loop HTTP ${res.status}`);
@@ -480,7 +495,16 @@ export async function invokeToolLoopLLM({
         const blocks = Array.isArray(data.content) ? data.content : [];
         const toolCalls = blocks
           .filter((b) => b.type === "tool_use")
-          .map((b) => ({ id: b.id, name: b.name, arguments: b.input || {} }));
+          .map((b, idx) => {
+            const hasInput = b.input !== undefined && b.input !== null;
+            const validObj = hasInput && typeof b.input === "object" && !Array.isArray(b.input);
+            return {
+              id: b.id || `ant_${round}_${idx}`,
+              name: b.name || "",
+              arguments: validObj ? b.input : {},
+              parse_error: !hasInput || validObj ? "" : "Anthropic tool_use input must be a JSON object",
+            };
+          });
         const text = blocks.filter((b) => b.type === "text").map((b) => b.text).join("\n");
         return { content: text, tool_calls: toolCalls };
       }

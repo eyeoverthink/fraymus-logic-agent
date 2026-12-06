@@ -1,4 +1,4 @@
-// FRAYMUS v9.5.0 — Sovereign REA (Reverse Engineer Anything) Engine
+// FRAYMUS v9.5.1 — Sovereign REA (Reverse Engineer Anything) Engine
 // Abstracted & integrated from morluto/rea (MIT, v7.0.0) into zero-dependency Node.js >=22.5 ESM.
 // Design invariants:
 //   1. Read-only static inspection — target artifacts are NEVER executed or deserialized.
@@ -8,16 +8,18 @@
 //   4. Optional host provider readiness detection (rea CLI, Ghidra, Hopper, IDA, Cutter, JADX, tshark).
 
 import crypto from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { resolveWorkspacePath } from "./workspace.js";
 
 const MAX_READ_BYTES = 16 * 1024 * 1024; // 16 MiB admission bound
+const MAX_BASE64_CHARS = Math.ceil((MAX_READ_BYTES * 4) / 3) + 16;
 const MAX_JS_FILES = 250;
 const MAX_JS_FILE_BYTES = 1024 * 1024; // 1 MiB per JS/TS file
 const MAX_STRINGS = 120;
 const MAX_ARCHIVE_ENTRIES = 250;
+const MAX_ASAR_DEPTH = 64;
 
 export const REA_VERSION = "7.0.0-fraymus";
 export const REA_UPSTREAM_REPO = "https://github.com/morluto/rea";
@@ -66,15 +68,26 @@ function assertSafeLocalPath(rawPath, { workspaceDir, allowHostPath = false } = 
   if (lstat.isFIFO() || lstat.isSocket() || lstat.isCharacterDevice() || lstat.isBlockDevice()) {
     throw new Error("Refusing to inspect special device, FIFO, or socket entry.");
   }
+  const stat = fs.statSync(resolved);
+  if (stat.isFIFO() || stat.isSocket() || stat.isCharacterDevice() || stat.isBlockDevice()) {
+    throw new Error("Refusing to inspect symlink target pointing to a special device, FIFO, or socket.");
+  }
   return { fullPath: resolved, displayPath: resolved, scope: "local_host" };
 }
 
 function loadTargetBytes({ workspaceDir, workspacePath, localPath, base64Content, filename, allowHostPath = false }) {
   if (typeof base64Content === "string" && base64Content.trim()) {
     const cleaned = base64Content.replace(/^data:[^;]+;base64,/, "").trim();
+    if (cleaned.length > MAX_BASE64_CHARS) {
+      const err = new Error(`Uploaded base64 payload exceeds ${MAX_READ_BYTES} byte admission limit.`);
+      err.status = 413;
+      throw err;
+    }
     const buf = Buffer.from(cleaned, "base64");
     if (buf.length > MAX_READ_BYTES) {
-      throw new Error(`Uploaded artifact exceeds ${MAX_READ_BYTES} byte admission limit.`);
+      const err = new Error(`Uploaded artifact exceeds ${MAX_READ_BYTES} byte admission limit.`);
+      err.status = 413;
+      throw err;
     }
     const safeName = path.basename(String(filename || "uploaded_artifact.bin").replace(/\0/g, "")) || "uploaded_artifact.bin";
     return {
@@ -361,20 +374,36 @@ function parseWasmMetadata(buf) {
   };
   const sections = [];
   let off = 8;
+  let malformedSection = false;
   while (off < buf.length && sections.length < 64) {
     const id = buf[off++];
     let size = 0;
-    let shift = 0;
-    while (off < buf.length && shift < 35) {
+    let multiplier = 1;
+    let bytesRead = 0;
+    let terminated = false;
+    while (off < buf.length && bytesRead < 5) {
       const byte = buf[off++];
-      size |= (byte & 0x7f) << shift;
-      if ((byte & 0x80) === 0) break;
-      shift += 7;
+      bytesRead++;
+      size += (byte & 0x7f) * multiplier;
+      if ((byte & 0x80) === 0) {
+        terminated = true;
+        break;
+      }
+      multiplier *= 128;
+    }
+    if (!terminated || size < 0 || size > 0x7fffffff || off + size > buf.length) {
+      malformedSection = true;
+      break;
     }
     sections.push({ id, name: sectionNames[id] || `section_${id}`, size_bytes: size });
     off += size;
   }
-  return { wasm_version: version, sections };
+  return {
+    wasm_version: version,
+    malformed_section: malformedSection,
+    section_count: sections.length,
+    sections,
+  };
 }
 
 function parseZipCentralDirectory(buf) {
@@ -422,7 +451,12 @@ function parseAsarHeader(buf) {
   try {
     const header = JSON.parse(buf.subarray(16, 16 + jsonLen).toString("utf8"));
     const entries = [];
-    const walk = (node, prefix = "") => {
+    let maxDepthExceeded = false;
+    const walk = (node, prefix = "", depth = 0) => {
+      if (depth > MAX_ASAR_DEPTH) {
+        maxDepthExceeded = true;
+        return;
+      }
       if (!node || typeof node !== "object" || entries.length >= MAX_ARCHIVE_ENTRIES) return;
       const files = node.files;
       if (!files || typeof files !== "object") return;
@@ -430,7 +464,7 @@ function parseAsarHeader(buf) {
         if (entries.length >= MAX_ARCHIVE_ENTRIES) break;
         const p = prefix ? `${prefix}/${name}` : name;
         if (meta && typeof meta === "object" && meta.files) {
-          walk(meta, p);
+          walk(meta, p, depth + 1);
         } else {
           entries.push({
             path: p,
@@ -441,17 +475,45 @@ function parseAsarHeader(buf) {
         }
       }
     };
-    walk(header);
-    return { valid_asar: true, header_json_bytes: jsonLen, entry_count: entries.length, entries };
+    walk(header, "", 0);
+    return {
+      valid_asar: true,
+      header_json_bytes: jsonLen,
+      entry_count: entries.length,
+      truncated_depth: maxDepthExceeded,
+      entries,
+    };
   } catch {
     return { valid_asar: false, entries: [] };
   }
+}
+
+const STRING_SCRUB_PATTERNS = [
+  { id: "OPENAI", regex: /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/g },
+  { id: "AWS", regex: /\bAKIA[0-9A-Z]{16}\b/g },
+  { id: "GITHUB", regex: /\bgh[pousr]_[A-Za-z0-9]{24,}\b/g },
+  { id: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/g },
+  { id: "BEARER", regex: /\bBearer\s+[A-Za-z0-9._-]{16,}\b/gi },
+  { id: "JWT", regex: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
+];
+
+function scrubExtractedString(str) {
+  let out = String(str || "");
+  let redacted = false;
+  for (const pat of STRING_SCRUB_PATTERNS) {
+    out = out.replace(pat.regex, () => {
+      redacted = true;
+      return `[REDACTED_SECRET:${pat.id}]`;
+    });
+  }
+  return { value: out, redacted };
 }
 
 function extractPrintableStrings(buf, minLen = 6, maxCount = MAX_STRINGS) {
   const found = [];
   const seen = new Set();
   let start = -1;
+  let redactedCount = 0;
   const limit = Math.min(buf.length, 2 * 1024 * 1024);
 
   for (let i = 0; i <= limit; i++) {
@@ -462,17 +524,21 @@ function extractPrintableStrings(buf, minLen = 6, maxCount = MAX_STRINGS) {
     } else if (start !== -1) {
       const len = i - start;
       if (len >= minLen) {
-        const str = buf.subarray(start, Math.min(i, start + 180)).toString("ascii").trim();
-        if (str.length >= minLen && !seen.has(str)) {
-          seen.add(str);
-          found.push({ offset: `0x${start.toString(16)}`, value: str });
-          if (found.length >= maxCount) break;
+        const rawStr = buf.subarray(start, Math.min(i, start + 180)).toString("ascii").trim();
+        if (rawStr.length >= minLen) {
+          const { value: scrubbed, redacted } = scrubExtractedString(rawStr);
+          if (redacted) redactedCount++;
+          if (!seen.has(scrubbed)) {
+            seen.add(scrubbed);
+            found.push({ offset: `0x${start.toString(16)}`, value: scrubbed });
+            if (found.length >= maxCount) break;
+          }
         }
       }
       start = -1;
     }
   }
-  return found;
+  return { strings: found, redactedCount };
 }
 
 // =========================================================================
@@ -596,7 +662,7 @@ export function inspectArtifactCore({
   const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
   const formatInfo = detectArtifactFormat(buf, target.label);
   const overallEntropy = shannonEntropy(buf);
-  const strings = extractPrintableStrings(buf, 6, 60);
+  const { strings, redactedCount } = extractPrintableStrings(buf, 6, 60);
 
   const observations = [
     `Identified format "${formatInfo.format}" (family: ${formatInfo.family}) from magic bytes and structure.`,
@@ -606,6 +672,9 @@ export function inspectArtifactCore({
   const inferences = [];
   const unknowns = ["Static inspection only — runtime execution, dynamic imports, and decrypted payloads are not observed."];
   const limitations = target.truncated ? [`Inspected first ${MAX_READ_BYTES} bytes of ${target.totalSize}-byte artifact.`] : [];
+  if (redactedCount > 0) {
+    limitations.push(`Scrubbed ${redactedCount} secret/credential token pattern(s) from extracted strings_sample before return and persistence.`);
+  }
 
   let parsed = null;
   if (formatInfo.format === "pe") {
@@ -675,6 +744,7 @@ export function inspectArtifactCore({
       format: formatInfo.format,
       family: formatInfo.family,
       overall_entropy: overallEntropy,
+      redacted_secret_strings: redactedCount,
       parsed,
       strings_sample: strings,
     },
@@ -691,8 +761,12 @@ function analyzeJsSourceText(source, relPath) {
   const apiOrigins = new Set();
   const exportsList = new Set();
 
-  const importRe = /(?:import\s+(?:[\s\S]*?\s+from\s+)?|require\s*\(\s*|import\s*\(\s*)["'`]([^"'`\n]{1,180})["'`]/g;
-  for (const m of source.matchAll(importRe)) imports.add(m[1]);
+  const fromImportRe = /\bfrom\s+["'`]([^"'`\n]{1,180})["'`]/g;
+  for (const m of source.matchAll(fromImportRe)) imports.add(m[1]);
+  const bareImportRe = /\bimport\s+["'`]([^"'`\n]{1,180})["'`]/g;
+  for (const m of source.matchAll(bareImportRe)) imports.add(m[1]);
+  const callImportRe = /\b(?:require|import)\s*\(\s*["'`]([^"'`\n]{1,180})["'`]\s*\)/g;
+  for (const m of source.matchAll(callImportRe)) imports.add(m[1]);
 
   const ipcRe = /(?:ipcRenderer|ipcMain|contextBridge)\.(?:invoke|send|sendSync|on|once|handle|handleOnce|exposeInMainWorld)\s*\(\s*["'`]([^"'`\n]{1,120})["'`]/g;
   for (const m of source.matchAll(ipcRe)) ipcChannels.add(m[1]);
@@ -731,7 +805,7 @@ function collectFilesRecursive(dirPath, baseDir, out = [], { extensions = null }
   const entries = fs.readdirSync(dirPath, { withFileTypes: true });
   for (const ent of entries) {
     if (out.length >= MAX_JS_FILES) break;
-    if (ent.name === "node_modules" || ent.name === ".git" || ent.name === "dist") continue;
+    if (ent.name === "node_modules" || ent.name === ".git") continue;
     const full = path.join(dirPath, ent.name);
     if (ent.isSymbolicLink()) continue;
     if (ent.isDirectory()) {
@@ -923,6 +997,8 @@ export function auditReleaseExposureCore({
   const findings = [];
   const hashAccum = crypto.createHash("sha256");
   let filesScanned = 0;
+  let skippedLargeFiles = 0;
+  let dirCapReached = false;
 
   const scanText = (text, relPath) => {
     filesScanned++;
@@ -949,9 +1025,13 @@ export function auditReleaseExposureCore({
     const files = collectFilesRecursive(target.fullPath, target.fullPath, [], {
       extensions: new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".json", ".html", ".env", ".yml", ".yaml", ".toml", ".md"]),
     });
+    if (files.length >= MAX_JS_FILES) dirCapReached = true;
     for (const f of files) {
       const stat = fs.statSync(f.fullPath);
-      if (stat.size > MAX_JS_FILE_BYTES) continue;
+      if (stat.size > MAX_JS_FILE_BYTES) {
+        skippedLargeFiles++;
+        continue;
+      }
       const text = fs.readFileSync(f.fullPath, "utf8");
       hashAccum.update(`${f.relPath}:`).update(text);
       scanText(text, f.relPath);
@@ -962,10 +1042,19 @@ export function auditReleaseExposureCore({
   }
 
   const sha256 = hashAccum.digest("hex");
+  const isPartial = skippedLargeFiles > 0 || dirCapReached || Boolean(target.truncated);
+  const limitations = ["Credential-marker hits report rule ID and file/line location only; raw secret text is never emitted."];
+  if (skippedLargeFiles > 0) {
+    limitations.push(`Skipped ${skippedLargeFiles} file(s) exceeding ${MAX_JS_FILE_BYTES} byte scan cap.`);
+  }
+  if (dirCapReached) {
+    limitations.push(`Directory scan reached the ${MAX_JS_FILES}-file cap; remaining files were not audited.`);
+  }
+
   return buildEvidenceRecord({
     operation: "audit_release_exposure",
     subject: { label: target.label, sha256, size_bytes: target.totalSize, format: target.isDirectory ? "directory" : "file" },
-    coverage: { scope: target.isDirectory ? "container-entries" : "root", status: "complete" },
+    coverage: { scope: target.isDirectory ? "container-entries" : "root", status: isPartial ? "partial" : "complete" },
     observations: [
       `Evaluated ${EXPOSURE_RULES.length} static release-exposure checks across ${filesScanned} file(s).`,
       `Recorded ${findings.length} finding(s) with credential values strictly redacted.`,
@@ -977,9 +1066,10 @@ export function auditReleaseExposureCore({
     unknowns: [
       "Passing static release-exposure checks does not establish that an application is secure; runtime behavior, compiled native code, and obfuscated secrets are not assessed.",
     ],
-    limitations: ["Credential-marker hits report rule ID and file/line location only; raw secret text is never emitted."],
+    limitations,
     normalizedResult: {
       files_scanned: filesScanned,
+      skipped_large_files: skippedLargeFiles,
       checks_count: EXPOSURE_RULES.length,
       finding_count: findings.length,
       findings: findings.slice(0, 100),
@@ -1055,32 +1145,39 @@ export function compareArtifactsCore({ leftEvidence, rightEvidence } = {}) {
 }
 
 // =========================================================================
-// 9. Host Deep-Analysis Provider Readiness Probe (Non-Mutating)
+// 9. Host Deep-Analysis Provider Readiness Probe (Async, Cached, Non-Blocking)
 // =========================================================================
-function probeCommand(cmd, args = ["--version"]) {
-  try {
-    const res = spawnSync(cmd, args, {
-      encoding: "utf8",
-      timeout: 2500,
-      windowsHide: true,
-    });
-    if (res.error) return { available: false, detail: res.error.code || "not_found" };
-    const line = String(res.stdout || res.stderr || "").trim().split(/\r?\n/)[0] || "detected";
-    return { available: res.status === 0 || Boolean(line), detail: line.slice(0, 100) };
-  } catch {
-    return { available: false, detail: "unavailable" };
-  }
+const PROVIDER_CACHE_TTL_MS = 60_000;
+let cachedProviderProbes = null;
+let cachedProviderAt = 0;
+let inflightProviderProbe = null;
+
+function probeCommandAsync(cmd, args = ["--version"]) {
+  return new Promise((resolve) => {
+    try {
+      execFile(cmd, args, { encoding: "utf8", timeout: 2500, windowsHide: true }, (error, stdout, stderr) => {
+        if (error) {
+          resolve({ available: false, detail: error.code || "not_found" });
+          return;
+        }
+        const line = String(stdout || stderr || "").trim().split(/\r?\n/)[0] || "detected";
+        resolve({ available: true, detail: line.slice(0, 100) });
+      });
+    } catch {
+      resolve({ available: false, detail: "unavailable" });
+    }
+  });
 }
 
-export function getReaCapabilitiesCore() {
-  const isWin = process.platform === "win32";
-  const reaCli = probeCommand(isWin ? "rea.cmd" : "rea", ["--version"]);
+function buildCapabilitiesPayload(probes = {}) {
+  const unknown = { available: false, detail: "probing" };
+  const reaCli = probes.reaCli || unknown;
   const ghidra = process.env.GHIDRA_INSTALL_DIR
     ? { available: fs.existsSync(process.env.GHIDRA_INSTALL_DIR), detail: process.env.GHIDRA_INSTALL_DIR }
-    : probeCommand("analyzeHeadless", ["-help"]);
-  const tshark = probeCommand("tshark", ["--version"]);
-  const jadx = probeCommand(isWin ? "jadx.bat" : "jadx", ["--version"]);
-  const cutter = probeCommand("cutter", ["--version"]);
+    : probes.ghidra || unknown;
+  const tshark = probes.tshark || unknown;
+  const jadx = probes.jadx || unknown;
+  const cutter = probes.cutter || unknown;
   const ida = process.env.IDA_PATH
     ? { available: fs.existsSync(process.env.IDA_PATH), detail: process.env.IDA_PATH }
     : { available: false, detail: "Set IDA_PATH or configure ida-pro-mcp" };
@@ -1107,6 +1204,42 @@ export function getReaCapabilitiesCore() {
       tshark: { label: "Wireshark TShark 4.x", ...tshark, install_hint: "Install Wireshark/TShark for PCAP packet analysis" },
     },
   };
+}
+
+export async function getReaCapabilitiesAsync({ forceRefresh = false } = {}) {
+  const now = Date.now();
+  if (!forceRefresh && cachedProviderProbes && now - cachedProviderAt < PROVIDER_CACHE_TTL_MS) {
+    return buildCapabilitiesPayload(cachedProviderProbes);
+  }
+  if (!inflightProviderProbe) {
+    const isWin = process.platform === "win32";
+    inflightProviderProbe = Promise.all([
+      probeCommandAsync(isWin ? "rea.cmd" : "rea", ["--version"]),
+      process.env.GHIDRA_INSTALL_DIR
+        ? Promise.resolve({ available: fs.existsSync(process.env.GHIDRA_INSTALL_DIR), detail: process.env.GHIDRA_INSTALL_DIR })
+        : probeCommandAsync("analyzeHeadless", ["-help"]),
+      probeCommandAsync("tshark", ["--version"]),
+      probeCommandAsync(isWin ? "jadx.bat" : "jadx", ["--version"]),
+      probeCommandAsync("cutter", ["--version"]),
+    ])
+      .then(([reaCli, ghidra, tshark, jadx, cutter]) => {
+        cachedProviderProbes = { reaCli, ghidra, tshark, jadx, cutter };
+        cachedProviderAt = Date.now();
+        return cachedProviderProbes;
+      })
+      .finally(() => {
+        inflightProviderProbe = null;
+      });
+  }
+  const probes = await inflightProviderProbe;
+  return buildCapabilitiesPayload(probes);
+}
+
+export function getReaCapabilitiesCore() {
+  if (!cachedProviderProbes && !inflightProviderProbe) {
+    getReaCapabilitiesAsync().catch(() => {});
+  }
+  return buildCapabilitiesPayload(cachedProviderProbes || {});
 }
 
 // =========================================================================

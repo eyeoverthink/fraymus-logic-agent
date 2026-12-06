@@ -4,6 +4,7 @@
 
 import { describeCron, parseCron } from "../team/cron.js";
 import {
+  canonicalVaultKeyName,
   deleteWorkspaceFile,
   encryptVaultSecret,
   listWorkspaceFiles,
@@ -12,7 +13,7 @@ import {
 } from "../team/workspace.js";
 import { issueSseTicket, readJsonBody, sendJson } from "./shared.js";
 
-export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj, pathname, method }) {
+export async function handleTeamRoutes(req, res, { db, teamOrchestrator, sseTicketStore, urlObj, pathname, method }) {
   if (!pathname.startsWith("/api/team")) return false;
   if (!teamOrchestrator) {
     sendJson(res, 503, { error: "Team orchestrator unavailable" });
@@ -27,7 +28,7 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
 
   // Issue short-lived single-use SSE ticket (keeps master FRAYMUS_ACCESS_KEY out of URLs/logs)
   if (method === "POST" && pathname === "/api/team/events/ticket") {
-    const issued = issueSseTicket();
+    const issued = sseTicketStore ? sseTicketStore.issue() : issueSseTicket();
     sendJson(res, 200, { ok: true, ...issued });
     return true;
   }
@@ -377,12 +378,13 @@ export async function handleTeamRoutes(req, res, { db, teamOrchestrator, urlObj,
       const { label, key_name, keyName, raw_value, rawValue } = body || {};
       const key = String(key_name || keyName || "").trim();
       const raw = String(raw_value || rawValue || "");
-      if (!label || !key || !raw) {
+      const cleanKey = canonicalVaultKeyName(key);
+      if (!label || !cleanKey || !raw) {
         sendJson(res, 400, { error: "label, key_name, and raw_value are required" });
         return true;
       }
-      const sealed = encryptVaultSecret(db, raw, key);
-      const pub = db.upsertVaultSecret({ label, key_name: key, ...sealed });
+      const sealed = encryptVaultSecret(db, raw, cleanKey);
+      const pub = db.upsertVaultSecret({ label, key_name: cleanKey, ...sealed });
       teamOrchestrator.broadcast({ type: "vaultChanged", vaultSecrets: db.listVaultSecretsPublic() });
       sendJson(res, 201, pub);
       return true;

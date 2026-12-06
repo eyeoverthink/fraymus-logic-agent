@@ -166,9 +166,20 @@ export function deleteWorkspaceFile(rootDir, relPath) {
 // AES-256-GCM Encrypted Vault Helpers
 // ---------------------------------------------------------------------------
 
-export function deriveVaultKey(db, { legacyAccessKey = false } = {}) {
+export function canonicalVaultKeyName(keyName) {
+  return String(keyName || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_]/g, "_");
+}
+
+export function deriveVaultKey(db, { saltHex = "", legacyAccessKey = false } = {}) {
   const kp = getOrCreateAgencyKeypair(db);
   // Decoupled from HTTP auth key (FRAYMUS_ACCESS_KEY) rotation so enabling/rotating LAN auth never bricks Vault rows
+  const master = String(process.env.FRAYMUS_VAULT_MASTER_KEY || "").trim() || kp.seedHex || kp.fxId;
+  if (saltHex) {
+    return crypto.scryptSync(`${master}|fraymus-vault-v2`, Buffer.from(String(saltHex), "hex"), 32);
+  }
   const rootSecret = legacyAccessKey
     ? `${process.env.FRAYMUS_ACCESS_KEY || ""}|${kp.seedHex || kp.fxId}|fraymus-vault-v1`
     : `${process.env.FRAYMUS_VAULT_MASTER_KEY || ""}|${kp.seedHex || kp.fxId}|fraymus-vault-v2`;
@@ -185,12 +196,13 @@ export function maskSecretHint(rawValue) {
 }
 
 export function encryptVaultSecret(db, rawValue, keyName = "") {
-  const key = deriveVaultKey(db);
+  const cleanKey = canonicalVaultKeyName(keyName);
+  const saltHex = crypto.randomBytes(16).toString("hex");
+  const key = deriveVaultKey(db, { saltHex });
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  const aadKey = String(keyName || "").trim();
-  if (aadKey) {
-    cipher.setAAD(Buffer.from(`vault:${aadKey}`, "utf8"));
+  if (cleanKey) {
+    cipher.setAAD(Buffer.from(`vault:${cleanKey}`, "utf8"));
   }
   const enc = Buffer.concat([cipher.update(String(rawValue || ""), "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
@@ -198,11 +210,12 @@ export function encryptVaultSecret(db, rawValue, keyName = "") {
     encrypted_value: enc.toString("base64"),
     iv_hex: iv.toString("hex"),
     tag_hex: tag.toString("hex"),
+    salt_hex: saltHex,
     masked_hint: maskSecretHint(rawValue),
   };
 }
 
-export function decryptVaultSecret(db, rec) {
+export function decryptVaultSecret(db, rec, expectedKeyName = "") {
   if (!rec || !rec.encrypted_value || !rec.iv_hex || !rec.tag_hex) {
     throw new Error("Corrupted or missing encrypted Vault record.");
   }
@@ -219,19 +232,41 @@ export function decryptVaultSecret(db, rec) {
     return dec.toString("utf8");
   };
 
+  const cleanKey = canonicalVaultKeyName(expectedKeyName || rec.key_name || "");
+
+  // Per-row salted rows (v9.4.1 and v9.5.1+) enforce strict canonical key AAD binding (no AAD stripping)
+  if (rec.salt_hex) {
+    const saltedKey = deriveVaultKey(db, { saltHex: rec.salt_hex });
+    if (cleanKey) {
+      try {
+        return tryDecrypt(saltedKey, `vault:${cleanKey}`);
+      } catch (errV951) {
+        try {
+          return tryDecrypt(saltedKey, cleanKey);
+        } catch {
+          throw errV951;
+        }
+      }
+    }
+    return tryDecrypt(saltedKey, "");
+  }
+
+  // Legacy unsalted rows (v9.5.0 static salt or v9.4.0 access-key-bound salt)
   const keyV2 = deriveVaultKey(db);
-  const aadKey = String(rec.key_name || "").trim();
-  if (aadKey) {
+  const rawKey = String(rec.key_name || "").trim();
+  const aadCandidates = [];
+  if (cleanKey) aadCandidates.push(`vault:${cleanKey}`);
+  if (rawKey && rawKey !== cleanKey) aadCandidates.push(`vault:${rawKey}`);
+  for (const aad of aadCandidates) {
     try {
-      return tryDecrypt(keyV2, `vault:${aadKey}`);
+      return tryDecrypt(keyV2, aad);
     } catch {
-      // Fall through only for legacy pre-v9.5 rows created without AAD
+      // Try remaining unsalted legacy formats
     }
   }
   try {
     return tryDecrypt(keyV2, "");
   } catch (errV2) {
-    // Legacy v9.4 rows encrypted with FRAYMUS_ACCESS_KEY mixed into scrypt
     try {
       return tryDecrypt(deriveVaultKey(db, { legacyAccessKey: true }), "");
     } catch {

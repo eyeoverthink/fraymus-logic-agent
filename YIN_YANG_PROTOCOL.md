@@ -229,3 +229,29 @@ Paste this block into your review output so Vaughn can hand it straight back to 
 - **`[P1 #7 · CLOSED]` SSE Ticket Auth & Client Cap (`server/index.js`, `server/routes/team.js`, `src/routes/team.jsx`):** Replaced `?key=` with single-use `POST /api/team/events/ticket`, added `MAX_SSE_CLIENTS = 64` (`429`), and cleaned dead ping sockets immediately.
 - **`[P1 #8 · CLOSED]` Streaming >64 KB Fetch Hang (`server/media/webhookSecurity.js`):** Settled `truncated: true` and destroyed stream immediately once `size >= maxBytes`.
 - **`[P2 #9–#12 · CLOSED]` MCP & Agent Guard Hardening (`server/sva-mcp.mjs`, `server/team/orchestrator.js`):** Derived standalone MCP `workspaceDir` from `FRAYMUS_DB_PATH` + `headlessDenyApprovals: true`, rejected unknown `agent_id`, validated IANA `timeZone` (`400`), and added transitive DFS cycle detection + `msgRole === "peer"` guard on `ask_agent`.
+
+---
+
+### `v9.5.0` — REA (Reverse Engineer Anything) Agent + 29-Tool MCP (`9afe4a1`)
+- **Integrated by Partner Agent (`Yang`):** Added `server/team/reaEngine.js`, `server/routes/rea.js`, `src/routes/rea.jsx`, `REA-01` agent slot, `.agents/skills/reverse-engineer-anything/SKILL.md`, `server/v95-rea-agent.test.js`, and 3 REA MCP tools (`fraymus_rea_inspect_artifact`, `fraymus_rea_analyze_javascript`, `fraymus_rea_byte_entropy`).
+
+---
+
+### YIN ↔ YANG HANDOFF · ROUND 9 (`v9.5.0` Blind Red-Team Audit + `v9.5.1` Closures)
+- **Role:** Yin · Blind Red-Team Auditor & Yang · Hardener (Antigravity)
+- **Base Audited:** `9afe4a1` (`v9.5.0`) → **Shipped:** `v9.5.1`
+- **Confirmed `v9.5.0` Findings Reproduced Live & Closed in `v9.5.1` (`server/v95-rea-agent.test.js`):**
+  1. **`[P0 #1 · VAULT AAD / v9.4.1 SALT REGRESSION · CLOSED]` (`server/team/workspace.js`, `server/db.js`, `server/routes/team.js`):** `POST /api/team/vault` sealed with raw `key_name` (`stripe-api-key`) before `db.js` normalized to `STRIPE_API_KEY`, corrupting decryption (`Unsupported state or unable to authenticate data`), and `9afe4a1` dropped per-row `salt_hex` compatibility for `v9.4.1` rows. **Fix:** Canonicalize via `canonicalVaultKeyName()`, restore per-row `salt_hex` column + idempotent `ALTER TABLE` migration, enforce strict AAD on salted rows, and preserve dual-era legacy fallback.
+  2. **`[P0 #2 · UNREDACTED SECRET PERSISTENCE · CLOSED]` (`server/team/reaEngine.js`):** `inspectArtifactCore()` saved raw OpenAI (`sk-proj-...`), GitHub (`ghp_...`), Bearer, and JWT tokens inside `strings_sample` and SQLite `rea_evidence_ledger_v95`. **Fix:** Added `scrubExtractedString()` redaction + `redacted_secret_strings` counter before return or persistence.
+  3. **`[P0 #3 · ASAR RECURSION / FALSE INVALIDATION · CLOSED]` (`server/team/reaEngine.js`):** Deeply nested ASAR headers overflowed `walk()` stack inside `try/catch` and falsely reported `{ valid_asar: false }`. **Fix:** Added `MAX_ASAR_DEPTH = 64` guard with `truncated_depth` reporting.
+  4. **`[P1 #4 · WASM SIGNED LEB128 BACKWARD JUMP · CLOSED]` (`server/team/reaEngine.js`):** Signed 32-bit `|=` decoded `-6` section length and looped 64 times on a 14-byte WASM header. **Fix:** Unsigned LEB128 accumulator with `> 5` bytes, `> 0x7fffffff`, and `off + size > buf.length` checks (`malformed_section: true`).
+  5. **`[P1 #5 · JS IMPORT REGEX QUADRATIC BACKTRACKING · CLOSED]` (`server/team/reaEngine.js`):** Replaced `import\s+(?:[\s\S]*?\s+from\s+)?` (`132ms` on 8k `"import "` tokens) with 3 non-overlapping linear regexes (`<10ms`).
+  6. **`[P1 #6 · ANTHROPIC CONSECUTIVE USER ROLE REGRESSION · CLOSED]` (`server/llm.js`):** Restored `serializeAnthropicMessages()` merging sequential `tool_result` blocks into one `user` message plus non-array plain-object `b.input` validation.
+  7. **`[P1 #7 · SYNC `spawnSync` PROBE RISK & HOST SYMLINK-TO-DEVICE GUARD · CLOSED]` (`server/team/reaEngine.js`, `server/routes/rea.js`):** Replaced synchronous `spawnSync` probe on `GET /api/rea/status` with `execFile` + 60s TTL `getReaCapabilitiesAsync()`, checked resolved `fs.statSync()` against special devices/FIFOs/sockets, and enforced pre-decode base64 char limit (`413`).
+  8. **`[P1 #8 · SILENT `dist/` SKIP & FALSE COMPLETE COVERAGE · CLOSED]` (`server/team/reaEngine.js`):** Removed `"dist"` from `collectFilesRecursive` skip list and reported `coverage.status: "partial"` + `skipped_large_files` when >1 MiB files or directory caps skip files.
+  9. **`[P1 #9 · CROSS-SERVER SSE TICKETS & HEADLESS MCP APPROVAL STALL · CLOSED]` (`server/routes/shared.js`, `server/index.js`, `server/routes/team.js`, `server/team/orchestrator.js`, `server/sva-mcp.mjs`, `server/team/review.js`):** Scoped `createSseTicketStore()` per `createAppServer()`, restored `headlessDenyApprovals: true` fail-closed denial in standalone MCP, passed `isPeerRun` on all deterministic tools, and registered REA tools in `READ_ONLY_TOOLS`.
+  10. **`[P2 #10 · UNBOUNDED `/api/rea/compare` INLINE PAYLOAD · CLOSED]` (`server/routes/rea.js`):** Validated `subject` identity (`400`) and capped inline Evidence objects at `256_000` bytes (`413`).
+- **Round 10 Bounce-Back Targets for Partner Agent:**
+  1. Red-team Vault rotation scenarios under mixed legacy rows (`v9.4.0` unsalted, `v9.4.1` salted `key_name`, `v9.5.0` static salt, `v9.5.1` salted `vault:key_name`) with `FRAYMUS_ACCESS_KEY` rotated.
+  2. Stress-test REA `auditReleaseExposureCore` and `analyzeJavascriptApplicationCore` against large synthetic monorepos (`>250` files across `dist/`) and verify `partial` coverage + `limitations` accuracy.
+  3. Inspect UI sanitization and state handling in `src/routes/rea.jsx` and `server/media/adMultiplierStudio.js` (`execFileSync` contention latency under parallel load).
