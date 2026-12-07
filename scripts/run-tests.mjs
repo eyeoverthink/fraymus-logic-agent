@@ -1,37 +1,102 @@
-// Collect server test files in Node so npm test does not depend on the shell.
-// bash expands server/**/*.test.js to a single directory level (no globstar),
-// while Windows leaves the pattern for Node and runs every file. Passing an
-// explicit list makes ubuntu-latest and windows-latest execute the same suite.
-import { readdirSync, statSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+#!/usr/bin/env node
+/**
+ * Cross-platform deterministic Node.js test runner for FRAYMUS Logic Agent.
+ * Recursively collects every server .test.js file so Linux, macOS, and
+ * Windows execute the exact same suite, while forwarding any CLI flags passed
+ * via `npm test -- <flags>` directly to `node --test`.
+ */
+
+import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import process from "node:process";
+import { spawnSync } from "node:child_process";
 
-const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const serverDir = path.join(rootDir, "server");
+const ROOT_DIR = process.cwd();
+const SERVER_DIR = path.join(ROOT_DIR, "server");
 
-function collectTestFiles(dir, out) {
-  for (const name of readdirSync(dir)) {
-    const full = path.join(dir, name);
-    if (statSync(full).isDirectory()) {
-      collectTestFiles(full, out);
-    } else if (name.endsWith(".test.js")) {
-      out.push(full);
+/**
+ * Recursively collect every `*.test.js` file under `dir` in deterministic
+ * POSIX-normalized sort order so test ordering is identical across OSes.
+ *
+ * @param {string} dir
+ * @param {string[]} acc
+ * @returns {string[]}
+ */
+function collectTestFiles(dir, acc = []) {
+  if (!fs.existsSync(dir)) return acc;
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectTestFiles(fullPath, acc);
+    } else if (entry.isFile() && entry.name.endsWith(".test.js")) {
+      acc.push(path.relative(ROOT_DIR, fullPath));
     }
   }
+  return acc;
 }
 
-const files = [];
-collectTestFiles(serverDir, files);
-files.sort();
-if (files.length === 0) {
-  console.error("No server/**/*.test.js files found");
-  process.exit(1);
+/**
+ * Split caller-supplied CLI args into Node test-runner flags vs explicit test files.
+ * Flags (starting with "-") are forwarded before the collected test file list so
+ * commands like `npm test -- --test-name-pattern="approval"` work as expected.
+ */
+function main() {
+  const userArgs = process.argv.slice(2);
+  const forwardedFlags = [];
+  const explicitFiles = [];
+
+  for (let i = 0; i < userArgs.length; i += 1) {
+    const arg = userArgs[i];
+    if (arg.startsWith("-")) {
+      forwardedFlags.push(arg);
+      // Forward separate flag value when not using --flag=value form
+      if (
+        !arg.includes("=") &&
+        i + 1 < userArgs.length &&
+        !userArgs[i + 1].startsWith("-") &&
+        !userArgs[i + 1].endsWith(".test.js")
+      ) {
+        forwardedFlags.push(userArgs[i + 1]);
+        i += 1;
+      }
+    } else {
+      explicitFiles.push(arg);
+    }
+  }
+
+  const testFiles =
+    explicitFiles.length > 0
+      ? explicitFiles
+      : collectTestFiles(SERVER_DIR).sort((a, b) =>
+          a.replace(/\\/g, "/").localeCompare(b.replace(/\\/g, "/"))
+        );
+
+  if (testFiles.length === 0) {
+    console.error("No *.test.js files found under server/");
+    process.exit(1);
+  }
+
+  const result = spawnSync(
+    process.execPath,
+    ["--test", ...forwardedFlags, ...testFiles],
+    {
+      stdio: "inherit",
+      env: process.env,
+      windowsHide: true,
+    }
+  );
+
+  if (result.error) {
+    console.error("Failed to launch node --test:", result.error);
+    process.exit(1);
+  }
+  if (result.signal) {
+    console.error(`Test runner terminated by signal ${result.signal}`);
+    process.exit(1);
+  }
+  process.exit(result.status ?? 1);
 }
 
-const result = spawnSync(process.execPath, ["--test", ...files], {
-  cwd: rootDir,
-  stdio: "inherit",
-  env: process.env,
-});
-process.exit(result.status === null ? 1 : result.status);
+main();

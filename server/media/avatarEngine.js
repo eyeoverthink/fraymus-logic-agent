@@ -396,12 +396,16 @@ export function synthesizeAvatarSpeech(
     outAudioPath: audioPath,
   });
   const visemes = buildVisemeTimeline(vo.timings);
+  const publishedName = path.basename(vo.audioPath || audioFile);
 
   return {
-    audio_url: `/api/media-files/${audioFile}`,
-    audio_path: audioPath,
+    audio_url: `/api/media-files/${publishedName}`,
+    audio_path: vo.audioPath || audioPath,
     engine: vo.engine,
     voice: vo.voice,
+    is_speech: vo.isSpeech !== false,
+    synthetic_fallback: Boolean(vo.syntheticFallback),
+    mime_type: vo.mimeType || "audio/mpeg",
     duration_sec: Number(vo.durationSec.toFixed(2)),
     timings: vo.timings,
     visemes,
