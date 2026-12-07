@@ -34,8 +34,8 @@ test("v9.2 Studio Modules: Motion Swap, Custom Vocab, Annotations + DAG, Watchdo
   try {
     // 0. Health + /api/system/ffmpeg-pool + OAW manifest 20 tools
     const health = await (await fetch(`${baseUrl}/api/health`)).json();
-    assert.equal(health.version, "10.0.1");
-    assert.equal(health.mcp_tools, 33);
+    assert.equal(health.version, "10.1.0");
+    assert.equal(health.mcp_tools, 36);
     assert.ok(health.async_ffmpeg);
 
     const poolInfo = await (await fetch(`${baseUrl}/api/system/ffmpeg-pool`)).json();
@@ -43,8 +43,8 @@ test("v9.2 Studio Modules: Motion Swap, Custom Vocab, Annotations + DAG, Watchdo
     assert.ok(poolInfo.encoder_probe?.encoder);
 
     const oawMan = await (await fetch(`${baseUrl}/agent-manifest.json`)).json();
-    assert.equal(oawMan.version, "10.0.1");
-    assert.equal(oawMan.tools.length, 33);
+    assert.equal(oawMan.version, "10.1.0");
+    assert.equal(oawMan.tools.length, 36);
 
     // 1. Two-stage Motion Swap (blocked on nc_only, succeeds on commercial via async FFmpeg)
     const blockedMask = await checkMotionSwapMaskCore(srv.db, { license_tier: "nc_only", target_region: "US" });
@@ -210,7 +210,7 @@ test("v9.2 Studio Modules: Motion Swap, Custom Vocab, Annotations + DAG, Watchdo
     assert.ok(sseBody.includes("FRAYMUS SVA-Gate"));
 
     // 6. Piped Stdio 26-Tool MCP Check
-    assert.equal(TOOLS.length, 33);
+    assert.equal(TOOLS.length, 36);
     const mcpIn =
       [
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
@@ -241,8 +241,8 @@ test("v9.2 Studio Modules: Motion Swap, Custom Vocab, Annotations + DAG, Watchdo
       env: { ...process.env, FRAYMUS_DB_PATH: env.dbPath },
     });
     const mcpLines = mcpOut.trim().split(/\r?\n/).map((l) => JSON.parse(l));
-    assert.equal(mcpLines[0].result.serverInfo.version, "10.0.1");
-    assert.equal(mcpLines[1].result.tools.length, 33);
+    assert.equal(mcpLines[0].result.serverInfo.version, "10.1.0");
+    assert.equal(mcpLines[1].result.tools.length, 36);
     assert.equal(mcpLines[2].result.structuredContent.wave_count, 2);
     assert.equal(mcpLines[3].result.structuredContent.scrubbed_markdown.includes("whsec_"), false);
   } finally {

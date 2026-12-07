@@ -172,7 +172,7 @@ test("v10.0.0 ascii SHA-Chained 9-Square Terminal Video Editor: Eval, Cut/Insert
       { FRAYMUS_WORKSPACE_DIR: wsDir }
     );
     assert.equal(asciiMcp[0].result.serverInfo.name, "fray-ascii-mcp");
-    assert.equal(asciiMcp[0].result.serverInfo.version, "10.0.1");
+    assert.equal(asciiMcp[0].result.serverInfo.version, "10.1.0");
     assert.equal(asciiMcp[1].result.tools.length, 5);
     assert.equal(asciiMcp[2].result.structuredContent.ok, true);
     assert.equal(asciiMcp[3].result.structuredContent.ok, true);

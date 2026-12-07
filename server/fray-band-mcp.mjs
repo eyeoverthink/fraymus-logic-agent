@@ -130,7 +130,7 @@ export function createFrayBandMcpHandler({ workspaceDir } = {}) {
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fray-band-mcp", version: "10.0.1" },
+          serverInfo: { name: "fray-band-mcp", version: "10.1.0" },
         },
       };
     }

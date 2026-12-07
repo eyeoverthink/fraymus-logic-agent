@@ -114,7 +114,7 @@ test("v9.6.0 Feature 1: Commercial-Safe Style & Character Rewriter + Agency Clea
       app.db.raw?.close?.();
     }
 
-    assert.equal(TOOLS.length, 33);
+    assert.equal(TOOLS.length, 36);
     const mcpInput = [
       JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
       JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
@@ -136,8 +136,8 @@ test("v9.6.0 Feature 1: Commercial-Safe Style & Character Rewriter + Agency Clea
     });
     assert.equal(mcpRun.status, 0, mcpRun.stderr);
     const mcpLines = mcpRun.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l));
-    assert.equal(mcpLines[0].result.serverInfo.version, "10.0.1");
-    assert.equal(mcpLines[1].result.tools.length, 33);
+    assert.equal(mcpLines[0].result.serverInfo.version, "10.1.0");
+    assert.equal(mcpLines[1].result.tools.length, 36);
     const toolOut = JSON.parse(mcpLines[2].result.content[0].text);
     assert.equal(toolOut.rights_safe, true);
     assert.ok(!/batman/i.test(toolOut.refactored_prompt));

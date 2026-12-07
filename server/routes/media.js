@@ -41,14 +41,17 @@ import {
   auditWorkspaceGeminiMdCore,
   buildAndVerifyMerkleVaultCore,
   buildBlenderByPartsCore,
+  buildCameraMovePromptCore,
   buildCantorArrangement,
   buildLiveBlenderAddonScript,
   cancelRenderJobCore,
   checkMotionSwapMaskCore,
   cleanAndLockVoiceCore,
   collectHardwareTelemetry,
+  compileActingRealismSceneCore,
   compileAdBlueprintCore,
   compileCartoonShowBibleCore,
+  compileCentisecondSfxPromptCore,
   compileConvergingCinemaScriptCore,
   compileDirectorCraftPackCore,
   compileMusicVideoBlueprintCore,
@@ -143,6 +146,7 @@ import {
   getCacheMeterSummaryCore,
   getCartoonSkillBibleContext,
   getChannelBatchContext,
+  getCinemaCraftCatalogCore,
   getCinemaStudioContext,
   getCloneDirectorContext,
   getCreativeForgeExpansionContext,
@@ -180,6 +184,7 @@ import {
   listWorldBibleSheets,
   masterMultiTrackAudioCore,
   patchTrailerShotCore,
+  planMultiAngleEditCore,
   probeBlender,
   probeComfyUI,
   probeModelPoolCore,
@@ -2457,6 +2462,29 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, teamOrchestrat
   if (method === "POST" && pathname === "/api/media/director-craft/rights-rewrite") {
     const body = await readJsonBody(req);
     sendJson(res, 200, rewriteRightsSafePromptCore(body || {}));
+    return true;
+  }
+
+  // FRAYMUS v10.1.0 — Dan Kieft Cinema Craft Library (46 Camera Moves, Multi-Angle Editor, Acting Realism & Centisecond SFX)
+  if (method === "GET" && pathname === "/api/media/cinema-craft/catalog") {
+    sendJson(res, 200, getCinemaCraftCatalogCore());
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/cinema-craft/camera-prompt") {
+    const body = await readJsonBody(req);
+    sendJson(res, 200, buildCameraMovePromptCore(body || {}));
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/cinema-craft/multi-angle-edit") {
+    const body = await readJsonBody(req);
+    sendJson(res, 200, planMultiAngleEditCore(body || {}));
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/cinema-craft/acting-scene") {
+    const body = await readJsonBody(req);
+    const scene = compileActingRealismSceneCore(body || {});
+    const sfx = body?.include_sfx ? compileCentisecondSfxPromptCore(body.sfx || {}) : null;
+    sendJson(res, 200, sfx ? { ...scene, sfx_prompt: sfx } : scene);
     return true;
   }
 

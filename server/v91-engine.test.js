@@ -69,7 +69,7 @@ test("v9.1 Gate 1 & 2: Async FFmpeg keeps event loop non-blocking (<50ms /api/he
       const hRes = await fetch(`${baseUrl}/api/health`);
       const hData = await hRes.json();
       assert.equal(hRes.status, 200);
-      assert.equal(hData.version, "10.0.1");
+      assert.equal(hData.version, "10.1.0");
       assert.ok(hData.async_ffmpeg);
 
       const rRes = await fetch(`${baseUrl}/api/media-files/range_probe.bin`, {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v9.8.1 — Zero-Dependency MCP Server (33 TDQS A-Grade Verification, Agency, Craft, Cartoon, Converging Cinema, In-Folder Background Extractor, Cache, Team OS & REA Tools)
+// FRAYMUS v10.1.0 — Zero-Dependency MCP Server (36 TDQS A-Grade Verification, Agency, Craft, Cinema, Cartoon, Converging Cinema, In-Folder Background Extractor, Cache, Team OS & REA Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
@@ -21,6 +21,12 @@ import {
   verifyPremierePortalCore,
 } from "./media/premierePortal.js";
 import { compileDirectorCraftPackCore, rewriteRightsSafePromptCore } from "./media/directorCraftCompiler.js";
+import {
+  buildCameraMovePromptCore,
+  compileActingRealismSceneCore,
+  compileCentisecondSfxPromptCore,
+  planMultiAngleEditCore,
+} from "./media/cinemaCraftLibrary.js";
 import { compileCartoonShowBibleCore } from "./media/cartoonSkillBible.js";
 import { compileConvergingCinemaScriptCore } from "./media/cinemaSequencer.js";
 import { extractImageBackgroundCore } from "./media/backgroundExtractor.js";
@@ -1090,6 +1096,112 @@ export const TOOLS = [
       },
     },
   },
+  {
+    name: "fraymus_build_camera_move_prompt",
+    title: "Build 46-Move Camera Prompt",
+    description:
+      "Compile a 4-part cinematography prompt (Movement/Speed/Framing/End) from the 46-move, 7-category Dan Kieft library with One-Move-Per-Shot linting and first-frame preservation.",
+    annotations: {
+      title: "Build 46-Move Camera Prompt",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        move_id: { type: "string", description: "Camera move id, code (e.g. 08, 15, S1), or name (e.g. dolly-in, orbit-clockwise)." },
+        subject: { type: "string", description: "Main subject in the shot." },
+        location: { type: "string", description: "Scene setting/location." },
+        action: { type: "string", description: "Subject action during the shot." },
+        mood_style: { type: "string", description: "Lighting, lens, or mood notes." },
+        style_block_id: { type: "string", description: "Optional style-block preset id (warm-interior-239, night-street-185, diffused-daylight-185, golden-hour-239)." },
+        reference_image_context: { type: "string", description: "Optional reference image context notes." },
+        first_frame_lock: { type: "boolean", description: "Preserve uploaded reference as first frame (default true)." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        one_move_per_shot_ok: { type: "boolean" },
+        separated_prompt: { type: "string" },
+        prompt_builder_output: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "fraymus_plan_multi_angle_edit",
+    title: "Plan Multi-Angle B/C-Cam Edit",
+    description:
+      "Generate non-overlapping 80/20 B-Cam & C-Cam >=4s markers, Editor-Instruction Adjustment Layers, Seedance V2V Master-Angle prompts, and Premiere Pro XML.",
+    annotations: {
+      title: "Plan Multi-Angle B/C-Cam Edit",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        title: { type: "string", description: "Sequence title." },
+        fps: { type: "number", description: "Timeline frame rate (default 30)." },
+        segments: { type: "array", items: { type: "object" }, description: "Optional transcript segments [{ start_sec, end_sec, text }]." },
+        room_reference_tags: { type: "array", items: { type: "string" }, description: "Room image ref tags (default ['@Image1','@Image2'])." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        stats: { type: "object" },
+        adjustment_layers: { type: "array", items: { type: "object" } },
+        markers: { type: "array", items: { type: "object" } },
+        premiere_xml: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "fraymus_compile_acting_realism_scene",
+    title: "Compile Acting & Realism Scene",
+    description:
+      "Compile a 12-section commercial realism scene enforcing character Want/Obstacle/Reaction, Anti-Twin-Sync timing, plate hazard linting, 4 style blocks, and optional centisecond V2V SFX cues.",
+    annotations: {
+      title: "Compile Acting & Realism Scene",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        scene_title: { type: "string", description: "Scene or commercial spot title." },
+        location_ref: { type: "string", description: "Location element tag (e.g. @loc_mountain)." },
+        location_description: { type: "string", description: "Environment & lighting description (audited for plate hazards)." },
+        characters: { type: "array", items: { type: "object" }, description: "Cast list with { ref, name, want, obstacle, reaction, dialogue }." },
+        camera_move_id: { type: "string", description: "Camera move id from the 46-move dictionary." },
+        style_block_id: { type: "string", description: "Style-block preset id." },
+        split_frame_v2v_graphics: { type: "boolean", description: "Reserve half-frame for downstream V2V phone/motion graphics." },
+        include_sfx: { type: "boolean", description: "Also return centisecond SFX-only replacement prompt." },
+        sfx_cues: { type: "array", items: { type: "object" }, description: "Optional centisecond SFX cues [{ start_sec, end_sec, description }]." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      properties: {
+        ok: { type: "boolean" },
+        plate_clean: { type: "boolean" },
+        anti_twin_sync_ok: { type: "boolean" },
+        compiled_prompt: { type: "string" },
+      },
+    },
+  },
 ];
 
 export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator } = {}) {
@@ -1173,7 +1285,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "10.0.1",
+        version: "10.1.0",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -1363,6 +1475,20 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
       );
     }
 
+    if (name === "fraymus_build_camera_move_prompt") {
+      return buildCameraMovePromptCore(args || {});
+    }
+    if (name === "fraymus_plan_multi_angle_edit") {
+      return planMultiAngleEditCore(args || {});
+    }
+    if (name === "fraymus_compile_acting_realism_scene") {
+      const scene = compileActingRealismSceneCore(args || {});
+      if (args?.include_sfx) {
+        return { ...scene, sfx_prompt: compileCentisecondSfxPromptCore({ cues: args.sfx_cues }) };
+      }
+      return scene;
+    }
+
     throw new Error(`Unknown MCP tool: ${name}`);
   }
 
@@ -1428,7 +1554,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "10.0.1" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "10.1.0" },
         },
       };
     }

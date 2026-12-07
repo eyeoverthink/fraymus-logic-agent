@@ -426,7 +426,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     nanda_agent_facts: "MIT-NANDA-AGENTFACTS/0.3",
     oaw_profile: "open-agentic-web-mvp-0.3",
     name: "FRAYMUS Sovereign Logic & Media Studio",
-    version: "10.0.1",
+    version: "10.1.0",
     publisher: "eyeoverthink",
     agency_fx_id: kp.fxId,
     public_key_ed25519_hex: kp.publicKeyHex,
@@ -470,6 +470,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
       cartridges: `${origin}/api/media/cartridges`,
       ag_ui_stream: `${origin}/api/ag-ui/stream`,
       director_craft: `${origin}/api/media/director-craft/compile`,
+      cinema_craft: `${origin}/api/media/cinema-craft/catalog`,
       cache_doctor: `${origin}/api/system/cache-doctor`,
     },
   };
@@ -479,7 +480,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
   const kp = getOrCreateAgencyKeypair(db);
   return {
     schema: "OAW-MANIFEST/0.3",
-    version: "10.0.1",
+    version: "10.1.0",
     id: "fraymus_sovereign_hub",
     fx_id: kp.fxId,
     origin,
@@ -519,6 +520,9 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
       { name: "fraymus_compile_cartoon_show_bible", effect: "read", description: "Compile 5-skill 2D cartoon show bible (STYLE vs FINISH) + 10-stage 6-block prompts (3-view/4-view/2-view/4-ref scene/2-part clips)" },
       { name: "fraymus_compile_converging_cinema_script", effect: "read", description: "Compile exact 120.0s 16:9 converging dual-vector cinema prompt script (Signal LEFT->RIGHT vs RIGHT->LEFT + V2V 0:18-0:24)" },
       { name: "fraymus_extract_image_background", effect: "write", description: "Extract foreground cutouts, knocked-out backgrounds, inpainted clean plates & alpha masks directly from images or folders inside /workspace" },
+      { name: "fraymus_build_camera_move_prompt", effect: "read", description: "Build 4-part camera prompts from 46 cinematography moves with One-Move-Per-Shot linting" },
+      { name: "fraymus_plan_multi_angle_edit", effect: "read", description: "Plan 80/20 B-Cam/C-Cam markers, Editor Adjustment Layers, Seedance Master-Angle V2V prompts & Premiere XML" },
+      { name: "fraymus_compile_acting_realism_scene", effect: "read", description: "Compile 12-section acting/realism scene (want/obstacle/reaction, anti-twin-sync, plate hazard linter, 4 style blocks & centisecond SFX)" },
     ],
   };
 }

@@ -134,7 +134,7 @@ test("v9.8.1 In-Folder Background Extractor MCP: Builtin Cutout + Clean Plate, B
       assert.equal(httpJson.results[0].outputs.foreground, "cutouts/hero_fg.png");
       assert.equal(fs.existsSync(path.join(workspaceDir, "cutouts", "hero_fg.png")), true);
 
-      assert.equal(TOOLS.length, 33);
+      assert.equal(TOOLS.length, 36);
       const mcpInput = [
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
         JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
@@ -167,8 +167,8 @@ test("v9.8.1 In-Folder Background Extractor MCP: Builtin Cutout + Clean Plate, B
         .split(/\r?\n/)
         .filter(Boolean)
         .map((l) => JSON.parse(l));
-      assert.equal(lines[0].result.serverInfo.version, "10.0.1");
-      assert.equal(lines[1].result.tools.length, 33);
+      assert.equal(lines[0].result.serverInfo.version, "10.1.0");
+      assert.equal(lines[1].result.tools.length, 36);
       assert.equal(lines[2].result.isError, undefined);
       assert.equal(lines[2].result.structuredContent.ok, true);
       assert.equal(lines[2].result.structuredContent.processed_count, 2);

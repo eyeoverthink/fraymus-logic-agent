@@ -67,6 +67,7 @@ export * from "./wasmAudioDsp.js";
 export * from "./frayTapeEngine.js";
 export * from "./asciiVideoEditor.js";
 export * from "./bandRoster.js";
+export * from "./cinemaCraftLibrary.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.
