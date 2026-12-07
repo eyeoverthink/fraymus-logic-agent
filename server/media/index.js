@@ -65,6 +65,7 @@ export * from "./backgroundExtractor.js";
 export * from "./frayScrapeEngine.js";
 export * from "./wasmAudioDsp.js";
 export * from "./frayTapeEngine.js";
+export * from "./asciiVideoEditor.js";
 export * from "./bandRoster.js";
 
 /**

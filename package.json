@@ -1,10 +1,13 @@
 {
   "name": "fraymus-logic-agent",
   "private": true,
-  "version": "9.9.0",
+  "version": "10.0.0",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {
+    "ascii": "./server/fray-ascii-cli.mjs",
+    "fray-ascii": "./server/fray-ascii-cli.mjs",
+    "fray-ascii-mcp": "./server/fray-ascii-mcp.mjs",
     "fray-scrape": "./server/fray-scrape-cli.mjs",
     "fray-scrape-mcp": "./server/fray-scrape-mcp.mjs",
     "fray-tape": "./server/fray-tape-cli.mjs",

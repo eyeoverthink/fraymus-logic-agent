@@ -2212,7 +2212,7 @@ export function createDatabase(dbPath) {
     exportWorkspace() {
       return {
         exported_at: nowIso(),
-        version: "9.9.0",
+        version: "10.0.0",
         powered_by: "@eyeoverthink/sva-gate",
         chain_runs: repo.listChainRuns({ limit: 500 }),
         ledger_entries: repo.listLedgerEntries({ limit: 2000 }),

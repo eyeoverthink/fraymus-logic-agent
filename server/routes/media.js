@@ -102,14 +102,19 @@ import {
   extractCreatorCaptionsCore,
   extractCreatorFrameCore,
   extractViralClipsCore,
+  editAsciiGridSlotCore,
+  evalVideoToAsciiGridCore,
   extractImageBackgroundCore,
   extractWhisperViralShortsCore,
   getBandRosterCore,
+  listAsciiLibraryCore,
   runBandJamCore,
   scrapeClearOrVectorCore,
   scrapeLayerGridCore,
   splitStereoAudioFileCore,
+  stitchAsciiBoardCore,
   tellBandMemberCore,
+  verifyAsciiBoardChainCore,
   filmPartsBuildInBlenderCore,
   finalizeTrailer1080pCore,
   forkShowCartridgeCore,
@@ -803,6 +808,72 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, teamOrchestrat
       gain: body?.gain,
     });
     sendJson(res, 200, out);
+    return true;
+  }
+  // FRAYMUS v10.0.0 — "ascii" SHA-Chained 9-Square Terminal Video Editor HTTP Routes
+  if (method === "GET" && pathname === "/api/media/ascii-editor/library") {
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    sendJson(res, 200, listAsciiLibraryCore({ workspaceDir }));
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/ascii-editor/eval") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await evalVideoToAsciiGridCore({
+      workspaceDir,
+      videoPath: body?.video_path || "",
+      boardId: body?.board_id || "",
+      fps: body?.fps,
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/ascii-editor/slot") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await editAsciiGridSlotCore({
+      workspaceDir,
+      boardId: body?.board_id || "",
+      action: body?.action || "cut",
+      slot: body?.slot,
+      mediaPath: body?.media_path || "",
+      clipSha: body?.clip_sha || "",
+      durationSec: body?.duration_sec,
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/ascii-editor/stitch") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await stitchAsciiBoardCore({
+      workspaceDir,
+      boardId: body?.board_id || "",
+      outputPath: body?.output_path || "ascii_cut.mp4",
+      exportOtio: body?.export_otio !== false,
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/ascii-editor/verify") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    sendJson(res, 200, verifyAsciiBoardChainCore({ workspaceDir, boardId: body?.board_id || "" }));
     return true;
   }
   const cinemaEventsMatch = pathname.match(/^\/api\/media\/cinema\/sequences\/([^/]+)\/events$/);

@@ -204,7 +204,7 @@ test("v9.9.0 The Band Suite: fray-scrape (Vector SVG + 1-9 Grid CLI/MCP), fray-t
     );
     assert.equal(bandLines[0].result.serverInfo.name, "fray-band-mcp");
     assert.equal(bandLines[1].result.tools.length, 3);
-    assert.equal(bandLines[2].result.structuredContent.member_count, 5);
+    assert.equal(bandLines[2].result.structuredContent.member_count, 6);
     assert.equal(bandLines[3].result.structuredContent.member, "drummer");
     assert.equal(bandLines[3].result.structuredContent.tempo.bpm, 110);
     const jamOut = bandLines[4].result.structuredContent;
@@ -223,7 +223,7 @@ test("v9.9.0 The Band Suite: fray-scrape (Vector SVG + 1-9 Grid CLI/MCP), fray-t
       const rRes = await fetch(`${baseUrl}/api/band/roster`);
       assert.equal(rRes.status, 200);
       const rJson = await rRes.json();
-      assert.equal(rJson.member_count, 5);
+      assert.equal(rJson.member_count, 6);
 
       const tRes = await fetch(`${baseUrl}/api/band/tell`, {
         method: "POST",

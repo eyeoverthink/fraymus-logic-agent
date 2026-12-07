@@ -5,6 +5,13 @@
 
 import { compileCartoonShowBibleCore } from "./cartoonSkillBible.js";
 import { compileConvergingCinemaScriptCore } from "./cinemaSequencer.js";
+import {
+  editAsciiGridSlotCore,
+  evalVideoToAsciiGridCore,
+  listAsciiLibraryCore,
+  stitchAsciiBoardCore,
+  verifyAsciiBoardChainCore,
+} from "./asciiVideoEditor.js";
 import { previewScrapeGridCore, scrapeClearOrVectorCore, scrapeLayerGridCore } from "./frayScrapeEngine.js";
 import {
   captureDesktopScreenshotCore,
@@ -68,6 +75,19 @@ export const BAND_ROSTER = [
     ],
   },
   {
+    id: "film_editor",
+    stage_name: "Film Editor (ASCII Cut)",
+    instrument: "SHA-Chained 9-Square Storyboard, Reusable Clip Library & Rec.709 Stitcher",
+    mcp_server: "fray-ascii-mcp",
+    cli: "ascii",
+    aliases: ["film editor", "editor", "video editor", "ascii", "storyboard", "stitch", "cut"],
+    say_things_like: [
+      "Eval clip.mp4 into 9 SHA-chained squares",
+      "Cut slot 4 and insert hero.png into slot 4",
+      "Stitch my storyboard into a clean Rec.709 MP4 + OTIO",
+    ],
+  },
+  {
     id: "producer",
     stage_name: "Producer (Bandleader)",
     instrument: "Full-Band Cueing & Multi-Member Session Jams",
@@ -82,7 +102,8 @@ export const BAND_ROSTER = [
 
 export function resolveBandMember(query = "") {
   const q = String(query || "").trim().toLowerCase();
-  if (!q) return BAND_ROSTER[4]; // Producer
+  const producer = BAND_ROSTER.find((m) => m.id === "producer") || BAND_ROSTER[BAND_ROSTER.length - 1];
+  if (!q) return producer;
   for (const m of BAND_ROSTER) {
     if (m.id === q || m.stage_name.toLowerCase() === q) return m;
   }
@@ -96,7 +117,7 @@ export function resolveBandMember(query = "") {
       return m;
     }
   }
-  return BAND_ROSTER[4];
+  return producer;
 }
 
 export function getBandRosterCore() {
@@ -231,6 +252,44 @@ export async function tellBandMemberCore({ workspaceDir, member = "", request = 
         suno_lyrics: trailer.suno_lyrics,
       },
     };
+  }
+
+  if (chosen.id === "film_editor") {
+    if (/lib|library|list/i.test(reqLower) && !args.video_path && !args.board_id) {
+      const result = listAsciiLibraryCore({ workspaceDir });
+      return { ok: true, member: chosen.id, stage_name: chosen.stage_name, action: "list_library", result };
+    }
+    if (/verify|chain/i.test(reqLower) && args.board_id) {
+      const result = verifyAsciiBoardChainCore({ workspaceDir, boardId: args.board_id });
+      return { ok: true, member: chosen.id, stage_name: chosen.stage_name, action: "verify_chain", result };
+    }
+    if (/stitch|render|export/i.test(reqLower) && args.board_id) {
+      const result = await stitchAsciiBoardCore({
+        workspaceDir,
+        boardId: args.board_id,
+        outputPath: args.output_path || "ascii_cut.mp4",
+      });
+      return { ok: true, member: chosen.id, stage_name: chosen.stage_name, action: "stitch_board", result };
+    }
+    if (args.board_id && args.slot) {
+      const action = /insert|swap/i.test(reqLower) || args.media_path || args.clip_sha ? "insert" : /restore/i.test(reqLower) ? "restore" : "cut";
+      const result = await editAsciiGridSlotCore({
+        workspaceDir,
+        boardId: args.board_id,
+        action: args.action || action,
+        slot: args.slot,
+        mediaPath: args.media_path || "",
+        clipSha: args.clip_sha || "",
+        durationSec: args.duration_sec,
+      });
+      return { ok: true, member: chosen.id, stage_name: chosen.stage_name, action: "edit_slot", result };
+    }
+    if (args.video_path) {
+      const result = await evalVideoToAsciiGridCore({ workspaceDir, videoPath: args.video_path, boardId: args.board_id || "" });
+      return { ok: true, member: chosen.id, stage_name: chosen.stage_name, action: "eval_video", result };
+    }
+    const result = listAsciiLibraryCore({ workspaceDir });
+    return { ok: true, member: chosen.id, stage_name: chosen.stage_name, action: "list_library", result };
   }
 
   // Producer: run a Band Jam!
