@@ -104,6 +104,12 @@ import {
   extractViralClipsCore,
   extractImageBackgroundCore,
   extractWhisperViralShortsCore,
+  getBandRosterCore,
+  runBandJamCore,
+  scrapeClearOrVectorCore,
+  scrapeLayerGridCore,
+  splitStereoAudioFileCore,
+  tellBandMemberCore,
   filmPartsBuildInBlenderCore,
   finalizeTrailer1080pCore,
   forkShowCartridgeCore,
@@ -715,6 +721,86 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, teamOrchestrat
       recursive: Boolean(body?.recursive),
       maxFiles: body?.max_files,
       overwrite: Boolean(body?.overwrite),
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  // FRAYMUS v9.9.0 — The Band Suite: fray-scrape, fray-tape & Band Roster HTTP routes
+  if (method === "GET" && pathname === "/api/band/roster") {
+    sendJson(res, 200, getBandRosterCore());
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/band/tell") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await tellBandMemberCore({
+      workspaceDir,
+      member: body?.member || "",
+      request: body?.request || "",
+      args: body?.args || {},
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/band/jam") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await runBandJamCore({ workspaceDir, ...(body || {}) });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/fray-scrape/clear") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await scrapeClearOrVectorCore({
+      workspaceDir,
+      inputPattern: body?.input_pattern || "*.jpg",
+      outputPath: body?.output_path || "",
+      vectorize: body?.vectorize !== false,
+      tolerance: body?.tolerance,
+      featherPx: body?.feather_px,
+      bgColorHex: body?.bg_color_hex || "",
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/fray-scrape/layer") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await scrapeLayerGridCore({
+      workspaceDir,
+      inputPattern: body?.input_pattern || "*.jpg",
+      baseLayerPath: body?.base_layer_path || "",
+      outputPath: body?.output_path || "composite.png",
+      positions: body?.positions || [body?.position || 4],
+      scale: body?.scale,
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === "POST" && pathname === "/api/media/fray-tape/split-stereo") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = await splitStereoAudioFileCore({
+      workspaceDir,
+      workspacePath: body?.workspace_path || "",
+      outputDir: body?.output_dir || "",
+      gain: body?.gain,
     });
     sendJson(res, 200, out);
     return true;

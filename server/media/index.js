@@ -62,6 +62,10 @@ export * from "./studioV91Engine.js";
 export * from "./promptCacheDoctor.js";
 export * from "./directorCraftCompiler.js";
 export * from "./backgroundExtractor.js";
+export * from "./frayScrapeEngine.js";
+export * from "./wasmAudioDsp.js";
+export * from "./frayTapeEngine.js";
+export * from "./bandRoster.js";
 
 /**
  * Tool Risk Classification abstracted from fraymus-fly-io/server/agent/tools.ts.

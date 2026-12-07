@@ -1,9 +1,17 @@
 {
   "name": "fraymus-logic-agent",
   "private": true,
-  "version": "9.8.1",
+  "version": "9.9.0",
   "license": "Apache-2.0",
   "type": "module",
+  "bin": {
+    "fray-scrape": "./server/fray-scrape-cli.mjs",
+    "fray-scrape-mcp": "./server/fray-scrape-mcp.mjs",
+    "fray-tape": "./server/fray-tape-cli.mjs",
+    "fray-tape-mcp": "./server/fray-tape-mcp.mjs",
+    "fray-band": "./server/fray-band-cli.mjs",
+    "fray-band-mcp": "./server/fray-band-mcp.mjs"
+  },
   "description": "Standalone FRAYMUS / Chandra Logic Chain Agentic Engine with SQLite persistence, multi-stage JEV consensus, provider-agnostic AI, and @eyeoverthink/sva-gate cryptographic verification.",
   "repository": {
     "type": "git",

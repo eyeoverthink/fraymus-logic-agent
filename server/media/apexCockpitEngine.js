@@ -51,8 +51,8 @@ export function buildOwnerPassport(db, origin = "http://127.0.0.1:3002") {
     intake_funnel_url: `${origin}/intake`,
     showcase_url: `${origin}/showcase`,
     license: "Apache-2.0 · 100% Owner-Operated · Zero Cloud Lock-In",
-    version: "9.8.1",
-    edition: "Sovereign Agency OS · v9.8.1 (Music-First GTA Trailer Architect, Signal 120s Converging Cinema, In-Folder Image Background Extractor & 33-Tool MCP)",
+    version: "9.9.0",
+    edition: "Sovereign Agency OS · v9.9.0 (The Band Suite: fray-scrape 1-9 Grid + Vector SVG, fray-tape Lazy WASM Audio Loopback + Screenshot & 4 MCP Servers)",
     studio_count: 41,
   };
 }

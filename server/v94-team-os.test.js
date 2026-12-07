@@ -308,7 +308,7 @@ test("v9.4 Crash Recovery, Interactive Approvals + Ed25519 Receipt, P2P Delegati
       env: { ...process.env, FRAYMUS_DB_PATH: env.dbPath },
     });
     const mcpLines = mcpOut.trim().split(/\r?\n/).map((l) => JSON.parse(l));
-    assert.equal(mcpLines[0].result.serverInfo.version, "9.8.1");
+    assert.equal(mcpLines[0].result.serverInfo.version, "9.9.0");
     assert.equal(mcpLines[1].result.tools.length, 33);
     assert.equal(mcpLines[2].result.structuredContent.ok, true);
     assert.equal(mcpLines[3].result.structuredContent.requires_approval, true);
