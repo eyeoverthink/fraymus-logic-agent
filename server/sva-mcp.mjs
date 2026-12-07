@@ -1173,7 +1173,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
     if (name === "fraymus_health_summary") {
       const kp = getOrCreateAgencyKeypair(db);
       return {
-        version: "10.0.0",
+        version: "10.0.1",
         fx_id: kp.fxId,
         fleet_count: db.listAgentSlots().length,
         chain_runs_count: db.listChainRuns({ limit: 500 }).length,
@@ -1428,7 +1428,7 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fraymus-sva-mcp", version: "10.0.0" },
+          serverInfo: { name: "fraymus-sva-mcp", version: "10.0.1" },
         },
       };
     }

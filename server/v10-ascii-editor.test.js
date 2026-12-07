@@ -172,7 +172,7 @@ test("v10.0.0 ascii SHA-Chained 9-Square Terminal Video Editor: Eval, Cut/Insert
       { FRAYMUS_WORKSPACE_DIR: wsDir }
     );
     assert.equal(asciiMcp[0].result.serverInfo.name, "fray-ascii-mcp");
-    assert.equal(asciiMcp[0].result.serverInfo.version, "10.0.0");
+    assert.equal(asciiMcp[0].result.serverInfo.version, "10.0.1");
     assert.equal(asciiMcp[1].result.tools.length, 5);
     assert.equal(asciiMcp[2].result.structuredContent.ok, true);
     assert.equal(asciiMcp[3].result.structuredContent.ok, true);
@@ -192,12 +192,52 @@ test("v10.0.0 ascii SHA-Chained 9-Square Terminal Video Editor: Eval, Cut/Insert
       const bandRes = await fetch(`${baseUrl}/api/band/tell`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ member: "my editor", request: "verify chain", args: { board_id: "story1" } }),
+        body: JSON.stringify({ member: "my manager", request: "verify chain", args: { board_id: "story1" } }),
       });
       assert.equal(bandRes.status, 200);
       const bandJson = await bandRes.json();
-      assert.equal(bandJson.member, "film_editor");
+      assert.equal(bandJson.member, "manager");
+      assert.equal(bandJson.skill_id, "ascii_reels");
       assert.equal(bandJson.result.ok, true);
+
+      // Reassign Drummer to be the Manager (ascii_reels) via PUT /api/band/roster!
+      const assignRes = await fetch(`${baseUrl}/api/band/roster`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          member: "drummer",
+          skill_id: "manager",
+          stage_name: "Drummer & Tour Manager",
+        }),
+      });
+      assert.equal(assignRes.status, 200);
+      const assignJson = await assignRes.json();
+      assert.equal(assignJson.updated_member.id, "drummer");
+      assert.equal(assignJson.updated_member.skill_id, "ascii_reels");
+      assert.equal(assignJson.updated_member.stage_name, "Drummer & Tour Manager");
+      assert.equal(assignJson.updated_member.customized, true);
+
+      // Now telling "my drum player" to verify chain executes the Manager's ASCII verifier!
+      const drumMgrRes = await fetch(`${baseUrl}/api/band/tell`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ member: "my drum player", request: "verify chain", args: { board_id: "story1" } }),
+      });
+      assert.equal(drumMgrRes.status, 200);
+      const drumMgrJson = await drumMgrRes.json();
+      assert.equal(drumMgrJson.member, "drummer");
+      assert.equal(drumMgrJson.skill_id, "ascii_reels");
+      assert.equal(drumMgrJson.result.ok, true);
+
+      // Reset roster back to defaults
+      const resetRes = await fetch(`${baseUrl}/api/band/roster`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reset: true }),
+      });
+      assert.equal(resetRes.status, 200);
+      const resetJson = await resetRes.json();
+      assert.equal(resetJson.members.find((m) => m.id === "drummer").skill_id, "rhythm_bpm");
     } finally {
       srv.server.closeAllConnections?.();
       await new Promise((r) => srv.server.close(r));

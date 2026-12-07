@@ -426,7 +426,7 @@ export function buildAgentCardJson(db, { origin = "http://127.0.0.1:3002" } = {}
     nanda_agent_facts: "MIT-NANDA-AGENTFACTS/0.3",
     oaw_profile: "open-agentic-web-mvp-0.3",
     name: "FRAYMUS Sovereign Logic & Media Studio",
-    version: "10.0.0",
+    version: "10.0.1",
     publisher: "eyeoverthink",
     agency_fx_id: kp.fxId,
     public_key_ed25519_hex: kp.publicKeyHex,
@@ -479,7 +479,7 @@ export function buildAgentManifestJson(db, { origin = "http://127.0.0.1:3002" } 
   const kp = getOrCreateAgencyKeypair(db);
   return {
     schema: "OAW-MANIFEST/0.3",
-    version: "10.0.0",
+    version: "10.0.1",
     id: "fraymus_sovereign_hub",
     fx_id: kp.fxId,
     origin,

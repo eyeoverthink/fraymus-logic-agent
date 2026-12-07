@@ -146,7 +146,7 @@ export function createFrayAsciiMcpHandler({ workspaceDir } = {}) {
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "fray-ascii-mcp", version: "10.0.0" },
+          serverInfo: { name: "fray-ascii-mcp", version: "10.0.1" },
         },
       };
     }

@@ -266,7 +266,8 @@ export async function processStereoPcmWithWasm(stereoPcmBuf, { gain = 1.0 } = {}
     const inByteLen = chunkFrames * 4;
     memBytes.set(stereoPcmBuf.subarray(inByteOff, inByteOff + inByteLen), WASM_IN_PTR);
 
-    dsp.splitAndMeter(WASM_IN_PTR, WASM_OUT_L_PTR, WASM_OUT_R_PTR, chunkFrames, Number(gain) || 1.0);
+    const resolvedGain = gain === undefined || gain === null || Number.isNaN(Number(gain)) ? 1.0 : Number(gain);
+    dsp.splitAndMeter(WASM_IN_PTR, WASM_OUT_L_PTR, WASM_OUT_R_PTR, chunkFrames, resolvedGain);
 
     const outByteOff = frameOffset * 2;
     const outByteLen = chunkFrames * 2;

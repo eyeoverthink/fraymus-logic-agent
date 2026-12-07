@@ -203,7 +203,7 @@ test("v9.9.0 The Band Suite: fray-scrape (Vector SVG + 1-9 Grid CLI/MCP), fray-t
       { FRAYMUS_WORKSPACE_DIR: wsDir }
     );
     assert.equal(bandLines[0].result.serverInfo.name, "fray-band-mcp");
-    assert.equal(bandLines[1].result.tools.length, 3);
+    assert.equal(bandLines[1].result.tools.length, 4);
     assert.equal(bandLines[2].result.structuredContent.member_count, 6);
     assert.equal(bandLines[3].result.structuredContent.member, "drummer");
     assert.equal(bandLines[3].result.structuredContent.tempo.bpm, 110);

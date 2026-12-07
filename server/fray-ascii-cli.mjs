@@ -80,51 +80,55 @@ async function runInteractive(cwd, videoPath) {
       const raw = (await prompter.ask("\nascii> ")).trim();
       if (!raw || raw === "q" || raw === "quit" || raw === "exit") break;
 
-      if (/^[1-9]$/.test(raw)) {
-        const res = await editAsciiGridSlotCore({ workspaceDir: cwd, boardId: ev.board_id, action: "cut", slot: Number(raw) });
-        console.log(res.ascii_grid);
-        console.log(`Cut slot ${raw} -> Chain Root: ${res.chain_root.slice(0, 24)}...`);
-        continue;
-      }
-
-      const parts = raw.split(/\s+/);
-      const verb = parts[0].toLowerCase();
-      if (verb === "cut" && parts[1]) {
-        const res = await editAsciiGridSlotCore({ workspaceDir: cwd, boardId: ev.board_id, action: "cut", slot: Number(parts[1]) });
-        console.log(res.ascii_grid);
-        console.log(`Cut slot ${parts[1]} -> Chain Root: ${res.chain_root.slice(0, 24)}...`);
-      } else if (verb === "restore" && parts[1]) {
-        const res = await editAsciiGridSlotCore({ workspaceDir: cwd, boardId: ev.board_id, action: "restore", slot: Number(parts[1]) });
-        console.log(res.ascii_grid);
-        console.log(`Restored slot ${parts[1]} -> Chain Root: ${res.chain_root.slice(0, 24)}...`);
-      } else if ((verb === "insert" || verb === "swap") && parts[1] && parts[2]) {
-        const isSha = /^sha:/i.test(parts[2]);
-        const res = await editAsciiGridSlotCore({
-          workspaceDir: cwd,
-          boardId: ev.board_id,
-          action: "insert",
-          slot: Number(parts[1]),
-          clipSha: isSha ? parts[2] : "",
-          mediaPath: isSha ? "" : parts[2],
-          durationSec: parts[3] ? Number(parts[3]) : 0,
-        });
-        console.log(res.ascii_grid);
-        console.log(`Inserted into slot ${parts[1]} (${res.updated_slot.media_type} · sha:${res.updated_slot.clip_sha_short}) -> Chain Root: ${res.chain_root.slice(0, 24)}...`);
-      } else if (verb === "lib") {
-        const lib = listAsciiLibraryCore({ workspaceDir: cwd });
-        console.log(`Library (${lib.clip_count} reusable clips):`);
-        for (const c of lib.clips) {
-          console.log(`  sha:${c.clip_sha_short} · ${c.media_type} · ${c.duration_sec}s · ${c.source_name}`);
+      try {
+        if (/^[1-9]$/.test(raw)) {
+          const res = await editAsciiGridSlotCore({ workspaceDir: cwd, boardId: ev.board_id, action: "cut", slot: Number(raw) });
+          console.log(res.ascii_grid);
+          console.log(`Cut slot ${raw} -> Chain Root: ${res.chain_root.slice(0, 24)}...`);
+          continue;
         }
-      } else if (verb === "stitch" || verb === "save") {
-        const outFile = parts[1] || `${ev.board_id}_cut.mp4`;
-        const res = await stitchAsciiBoardCore({ workspaceDir: cwd, boardId: ev.board_id, outputPath: outFile });
-        console.log(res.ascii_grid);
-        console.log(`Stitched -> ${res.output_path} (${res.duration_sec}s, ${res.resolution} Rec.709 48kHz)`);
-        console.log(`OTIO     -> ${res.otio_path}`);
-        console.log(`SHA Root -> ${res.chain_root}`);
-      } else {
-        console.log("Commands: <1..9> | cut <1..9> | restore <1..9> | insert <1..9> <file|sha:HASH> [sec] | lib | stitch [out.mp4] | q");
+
+        const parts = raw.split(/\s+/);
+        const verb = parts[0].toLowerCase();
+        if (verb === "cut" && parts[1]) {
+          const res = await editAsciiGridSlotCore({ workspaceDir: cwd, boardId: ev.board_id, action: "cut", slot: Number(parts[1]) });
+          console.log(res.ascii_grid);
+          console.log(`Cut slot ${parts[1]} -> Chain Root: ${res.chain_root.slice(0, 24)}...`);
+        } else if (verb === "restore" && parts[1]) {
+          const res = await editAsciiGridSlotCore({ workspaceDir: cwd, boardId: ev.board_id, action: "restore", slot: Number(parts[1]) });
+          console.log(res.ascii_grid);
+          console.log(`Restored slot ${parts[1]} -> Chain Root: ${res.chain_root.slice(0, 24)}...`);
+        } else if ((verb === "insert" || verb === "swap") && parts[1] && parts[2]) {
+          const isSha = /^sha:/i.test(parts[2]);
+          const res = await editAsciiGridSlotCore({
+            workspaceDir: cwd,
+            boardId: ev.board_id,
+            action: "insert",
+            slot: Number(parts[1]),
+            clipSha: isSha ? parts[2] : "",
+            mediaPath: isSha ? "" : parts[2],
+            durationSec: parts[3] ? Number(parts[3]) : 0,
+          });
+          console.log(res.ascii_grid);
+          console.log(`Inserted into slot ${parts[1]} (${res.updated_slot.media_type} · sha:${res.updated_slot.clip_sha_short}) -> Chain Root: ${res.chain_root.slice(0, 24)}...`);
+        } else if (verb === "lib") {
+          const lib = listAsciiLibraryCore({ workspaceDir: cwd });
+          console.log(`Library (${lib.clip_count} reusable clips):`);
+          for (const c of lib.clips) {
+            console.log(`  sha:${c.clip_sha_short} · ${c.media_type} · ${c.duration_sec}s · ${c.source_name}`);
+          }
+        } else if (verb === "stitch" || verb === "save") {
+          const outFile = parts[1] || `${ev.board_id}_cut.mp4`;
+          const res = await stitchAsciiBoardCore({ workspaceDir: cwd, boardId: ev.board_id, outputPath: outFile });
+          console.log(res.ascii_grid);
+          console.log(`Stitched -> ${res.output_path} (${res.duration_sec}s, ${res.resolution} Rec.709 48kHz)`);
+          console.log(`OTIO     -> ${res.otio_path}`);
+          console.log(`SHA Root -> ${res.chain_root}`);
+        } else {
+          console.log("Commands: <1..9> | cut <1..9> | restore <1..9> | insert <1..9> <file|sha:HASH> [sec] | lib | stitch [out.mp4] | q");
+        }
+      } catch (cmdErr) {
+        console.log(`[ascii] ${cmdErr?.message || cmdErr}`);
       }
     }
   } finally {

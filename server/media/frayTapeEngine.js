@@ -147,11 +147,20 @@ export async function recordAudioLoopCore({
     { captureStdout: true, timeoutMs: Math.max(30_000, Math.round(effectiveDuration * 1000) + 15_000), label: "fray-tape-rec" }
   );
 
+  const safeGain = gain === undefined || gain === null || Number.isNaN(Number(gain)) ? 1.0 : Number(gain);
   const stereoPcm = rec.stdoutBuffer;
-  const wasmOut = await processStereoPcmWithWasm(stereoPcm, { gain });
+  const wasmOut = await processStereoPcmWithWasm(stereoPcm, { gain: safeGain });
 
+  // Interleave post-gain clamped WASM L/R channels so stereo_wav matches _L.wav/_R.wav gain parity!
+  const postGainStereo = Buffer.allocUnsafe(wasmOut.frames * 4);
+  for (let i = 0; i < wasmOut.frames; i += 1) {
+    postGainStereo[i * 4] = wasmOut.left_pcm[i * 2];
+    postGainStereo[i * 4 + 1] = wasmOut.left_pcm[i * 2 + 1];
+    postGainStereo[i * 4 + 2] = wasmOut.right_pcm[i * 2];
+    postGainStereo[i * 4 + 3] = wasmOut.right_pcm[i * 2 + 1];
+  }
   const stereoPath = path.join(outFolder.fullPath, `${baseName}_stereo.wav`);
-  fs.writeFileSync(stereoPath, encodePcmToWavBuffer(stereoPcm, { sampleRate: safeRate, channels: 2 }));
+  fs.writeFileSync(stereoPath, encodePcmToWavBuffer(postGainStereo, { sampleRate: safeRate, channels: 2 }));
 
   let leftRel = "";
   let rightRel = "";

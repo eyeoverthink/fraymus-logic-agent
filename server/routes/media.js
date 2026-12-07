@@ -102,6 +102,7 @@ import {
   extractCreatorCaptionsCore,
   extractCreatorFrameCore,
   extractViralClipsCore,
+  assignBandRoleCore,
   editAsciiGridSlotCore,
   evalVideoToAsciiGridCore,
   extractImageBackgroundCore,
@@ -730,9 +731,31 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, teamOrchestrat
     sendJson(res, 200, out);
     return true;
   }
-  // FRAYMUS v9.9.0 — The Band Suite: fray-scrape, fray-tape & Band Roster HTTP routes
+  // FRAYMUS v9.9.0 / v10.0.1 — The Band Suite: fray-scrape, fray-tape & Customizable Band Roster HTTP routes
   if (method === "GET" && pathname === "/api/band/roster") {
-    sendJson(res, 200, getBandRosterCore());
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    sendJson(res, 200, getBandRosterCore({ workspaceDir }));
+    return true;
+  }
+  if ((method === "PUT" || method === "POST") && pathname === "/api/band/roster") {
+    const body = await readJsonBody(req);
+    const workspaceDir =
+      teamOrchestrator?.workspaceDir ||
+      process.env.FRAYMUS_WORKSPACE_DIR ||
+      path.join(path.dirname(mediaDir), "team-workspace");
+    const out = assignBandRoleCore({
+      workspaceDir,
+      member: body?.member || "",
+      skillId: body?.skill_id || "",
+      stageName: body?.stage_name || "",
+      extraAliases: body?.extra_aliases || [],
+      swapWith: body?.swap_with || "",
+      reset: Boolean(body?.reset),
+    });
+    sendJson(res, 200, out);
     return true;
   }
   if (method === "POST" && pathname === "/api/band/tell") {
