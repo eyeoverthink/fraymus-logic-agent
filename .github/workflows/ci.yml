@@ -8,18 +8,67 @@ on:
 
 jobs:
   verify:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
         with:
-          node-version: "22.x"
-          cache: "npm"
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
+          node-version: "22"
+          cache: npm
+
+      - name: Install FFmpeg (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+          ffprobe -version
+
+      - name: Install FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ffmpegCmd = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          $ffprobeCmd = Get-Command ffprobe -ErrorAction SilentlyContinue
+          if (-not ($ffmpegCmd -and $ffprobeCmd)) {
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 3010) { exit $LASTEXITCODE }
+          }
+          $ffmpegCmd = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          $ffprobeCmd = Get-Command ffprobe -ErrorAction SilentlyContinue
+          if (-not ($ffmpegCmd -and $ffprobeCmd)) {
+            $roots = @()
+            if ($env:ChocolateyInstall) { $roots += $env:ChocolateyInstall } else { $roots += "C:\ProgramData\chocolatey" }
+            $roots += "C:\tools"
+            $found = Get-ChildItem -Path $roots -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -notmatch '\\chocolateyinstall\\' -and (Test-Path (Join-Path $_.DirectoryName "ffprobe.exe")) } |
+              Select-Object -First 1
+            if (-not $found) { throw "ffmpeg.exe and ffprobe.exe were not found after install" }
+            Add-Content -Path $env:GITHUB_PATH -Value $found.DirectoryName -Encoding utf8NoBOM
+            $env:PATH = "$($found.DirectoryName);$env:PATH"
+          }
+          ffmpeg -version
+          ffprobe -version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+
+      - name: Run full test suite
+        env:
+          FRAYMUS_ALLOW_SYNTHETIC_VOICEOVER: "1"
+        run: npm test

@@ -100,6 +100,60 @@ export function verifyApprovalDecisionReceipt(receipt) {
   );
 }
 
+/**
+ * Approval wait that always settles.
+ * The timer stays referenced (no unref) so Windows and node:test still run the
+ * expiry. Database and hook errors are isolated, and resolve("deny") runs in
+ * finally so a thrown callback cannot leave the caller pending.
+ * Callers compare the decision to the string "deny", which is the engine contract.
+ */
+export function createSafeApprovalPromise({
+  approvalId,
+  expiresAtMs,
+  pendingMap,
+  card,
+  markExpiredInDb,
+  onCardExpired,
+}) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+
+    const finish = (decision) => {
+      if (settled) return;
+      settled = true;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      const entry = pendingMap.get(approvalId);
+      if (entry) entry.timer = null;
+      pendingMap.delete(approvalId);
+      resolve(decision);
+    };
+
+    if (typeof expiresAtMs === "number" && Number.isFinite(expiresAtMs)) {
+      const delayMs = Math.max(0, expiresAtMs - Date.now());
+      timer = setTimeout(() => {
+        try {
+          if (typeof markExpiredInDb === "function") markExpiredInDb(approvalId);
+        } catch (dbErr) {
+          console.error(`[review] Failed to persist approval expiry (${approvalId}):`, dbErr);
+        }
+        try {
+          if (typeof onCardExpired === "function") onCardExpired(card);
+        } catch (cbErr) {
+          console.error(`[review] onCardExpired hook threw (${approvalId}):`, cbErr);
+        } finally {
+          finish("deny");
+        }
+      }, delayMs);
+    }
+
+    pendingMap.set(approvalId, { card, resolve: finish, timer });
+  });
+}
+
 export class AutoReviewEngine {
   constructor({ db, workspaceDir, routineExpiryMs = 30 * 60 * 1000, interactiveExpiryMs = 10 * 60 * 1000 }) {
     this.db = db;
@@ -349,28 +403,32 @@ export class AutoReviewEngine {
 
     this.db.upsertAgentApproval(card);
 
-    return new Promise((resolve) => {
-      let timer;
-      if (expiresAt) {
-        timer = setTimeout(() => {
-          const item = this.pending.get(card.id);
-          if (!item) return;
-          this.pending.delete(card.id);
-          item.card.status = "expired";
-          this.db.upsertAgentApproval(item.card);
-          if (onCardExpired) onCardExpired(item.card);
-          resolve("deny");
-        }, ttlMs);
-        if (typeof timer.unref === "function") timer.unref();
-      }
-
-      this.pending.set(card.id, { card, resolve, timer });
+    const promise = createSafeApprovalPromise({
+      approvalId: card.id,
+      expiresAtMs: expiresAt,
+      pendingMap: this.pending,
+      card,
+      markExpiredInDb: () => {
+        const item = this.pending.get(card.id);
+        if (!item) return;
+        item.card.status = "expired";
+        this.db.upsertAgentApproval(item.card);
+      },
+      onCardExpired,
+    });
+    try {
       const createdMsg = onCardCreated ? onCardCreated(card) : null;
       if (createdMsg?.id) {
         card.message_id = createdMsg.id;
         this.db.upsertAgentApproval(card);
       }
-    });
+    } catch (err) {
+      const entry = this.pending.get(card.id);
+      if (entry?.timer) clearTimeout(entry.timer);
+      this.pending.delete(card.id);
+      throw err;
+    }
+    return promise;
   }
 
   decide(approvalId, decision) {

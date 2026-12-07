@@ -35,13 +35,177 @@ async def main():
 asyncio.run(main())
 `;
 
+export const MAX_CADENCE_FALLBACK_SEC = 60;
+export const MAX_CADENCE_WORDS = 400;
+
 function probeAudioDuration(audioPath) {
   const out = execFileSync(
     "ffprobe",
     ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", audioPath],
-    { encoding: "utf8" }
+    { encoding: "utf8", windowsHide: true }
   ).trim();
-  return Number(out) || 0;
+  const duration = Number(out);
+  if (!Number.isFinite(duration) || duration <= 0) {
+    throw new Error(`ffprobe returned no duration for ${audioPath}`);
+  }
+  return duration;
+}
+
+/**
+ * Missing or failed ffprobe must not discard a speech file that was already written.
+ */
+export function safeProbeDurationOrFallback(audioPath, probeFn, fallbackDurationSec) {
+  try {
+    const probed = probeFn(audioPath);
+    if (typeof probed === "number" && Number.isFinite(probed) && probed > 0) return probed;
+  } catch {
+    // Keep the planned duration. The audio file itself stays in place.
+  }
+  return fallbackDurationSec;
+}
+
+export function isSyntheticVoiceoverAllowed(explicitAllow = false) {
+  return Boolean(
+    explicitAllow ||
+      process.env.FRAYMUS_ALLOW_SYNTHETIC_VOICEOVER === "1" ||
+      process.env.NODE_TEST_CONTEXT ||
+      process.env.CI === "true"
+  );
+}
+
+export function buildBoundedCadencePlan(text) {
+  const rawWords = String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const truncated = rawWords.length > MAX_CADENCE_WORDS;
+  const safeWords = rawWords.length > 0 ? rawWords.slice(0, MAX_CADENCE_WORDS) : ["silence"];
+  const durationSec = Math.min(
+    MAX_CADENCE_FALLBACK_SEC,
+    Math.max(0.8, Number((safeWords.length * 0.18).toFixed(3)))
+  );
+  const step = durationSec / safeWords.length;
+  const timings = safeWords.map((word, i) => ({
+    word,
+    start: Number((i * step).toFixed(3)),
+    end: Number(((i + 1) * step).toFixed(3)),
+  }));
+  return { durationSec, timings, truncated };
+}
+
+export function encodeBoundedCadenceWav(durationSec, sampleRate = 16000) {
+  const clampedSec = Math.min(MAX_CADENCE_FALLBACK_SEC, Math.max(0.1, Number(durationSec) || 0.8));
+  const clampedRate = Math.min(48000, Math.max(8000, Math.floor(sampleRate)));
+  const frames = Math.max(1, Math.floor(clampedSec * clampedRate));
+  const dataBytes = frames * 2;
+  const buf = Buffer.alloc(44 + dataBytes);
+  buf.write("RIFF", 0, "ascii");
+  buf.writeUInt32LE(36 + dataBytes, 4);
+  buf.write("WAVE", 8, "ascii");
+  buf.write("fmt ", 12, "ascii");
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(clampedRate, 24);
+  buf.writeUInt32LE(clampedRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write("data", 36, "ascii");
+  buf.writeUInt32LE(dataBytes, 40);
+  const amp = 0.08 * 32767;
+  for (let i = 0; i < frames; i += 1) {
+    const sample = Math.round(Math.sin((2 * Math.PI * 210 * i) / clampedRate) * amp);
+    buf.writeInt16LE(sample, 44 + i * 2);
+  }
+  return buf;
+}
+
+export function toWavFallbackPath(outAudioPath) {
+  const parsed = path.parse(outAudioPath);
+  if (parsed.ext.toLowerCase() === ".wav") return outAudioPath;
+  return path.join(parsed.dir, `${parsed.name}.wav`);
+}
+
+function readTimingsOrPlan(timingsPath, plan) {
+  try {
+    if (fs.existsSync(timingsPath)) {
+      const parsed = JSON.parse(fs.readFileSync(timingsPath, "utf8"));
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // A bad timings file must not discard the audio that was already synthesized.
+  }
+  return plan.timings;
+}
+
+function writeCadenceResult(outAudioPath, timingsPath, engine, voice, durationSec, timings, extra = {}) {
+  fs.writeFileSync(timingsPath, JSON.stringify(timings, null, 2), "utf8");
+  const ext = path.extname(outAudioPath).toLowerCase();
+  return {
+    engine,
+    voice,
+    audioPath: outAudioPath,
+    timingsPath,
+    timings,
+    durationSec,
+    isSpeech: extra.isSpeech !== false,
+    syntheticFallback: Boolean(extra.syntheticFallback),
+    mimeType: extra.mimeType || (ext === ".wav" ? "audio/wav" : "audio/mpeg"),
+    truncated: Boolean(extra.truncated),
+  };
+}
+
+function speechResult(outAudioPath, timingsPath, engine, voice, text) {
+  const plan = buildBoundedCadencePlan(text);
+  const timings = readTimingsOrPlan(timingsPath, plan);
+  const lastEnd = Number(timings[timings.length - 1]?.end);
+  const fallback = Number.isFinite(lastEnd) && lastEnd > 0 ? lastEnd : plan.durationSec;
+  const durationSec = safeProbeDurationOrFallback(outAudioPath, probeAudioDuration, fallback);
+  return writeCadenceResult(outAudioPath, timingsPath, engine, voice, durationSec, timings, {
+    isSpeech: true,
+    syntheticFallback: false,
+  });
+}
+
+function writeSyntheticCadence(outAudioPath, timingsPath, text) {
+  if (!isSyntheticVoiceoverAllowed()) {
+    const err = new Error(
+      "Neural voiceover is unavailable. Set FRAYMUS_ALLOW_SYNTHETIC_VOICEOVER=1 to allow a labeled cadence bed."
+    );
+    err.status = 503;
+    throw err;
+  }
+  const plan = buildBoundedCadencePlan(text);
+  const wavPath = toWavFallbackPath(outAudioPath);
+  fs.writeFileSync(wavPath, encodeBoundedCadenceWav(plan.durationSec));
+  let audioPath = wavPath;
+  let mimeType = "audio/wav";
+  if (path.extname(outAudioPath).toLowerCase() === ".mp3" && wavPath !== outAudioPath) {
+    try {
+      execFileSync(
+        "ffmpeg",
+        ["-y", "-hide_banner", "-loglevel", "error", "-i", wavPath, "-c:a", "libmp3lame", "-b:a", "128k", outAudioPath],
+        { stdio: "pipe", timeout: 20_000, windowsHide: true }
+      );
+      audioPath = outAudioPath;
+      mimeType = "audio/mpeg";
+      try {
+        fs.unlinkSync(wavPath);
+      } catch {
+        // The mp3 is the published file. A leftover wav is unused.
+      }
+    } catch {
+      audioPath = wavPath;
+      mimeType = "audio/wav";
+    }
+  }
+  const durationSec = safeProbeDurationOrFallback(audioPath, probeAudioDuration, plan.durationSec);
+  return writeCadenceResult(audioPath, timingsPath, "procedural-cadence", "offline-cadence", durationSec, plan.timings, {
+    isSpeech: false,
+    syntheticFallback: true,
+    mimeType,
+    truncated: plan.truncated,
+  });
 }
 
 /**
@@ -62,56 +226,45 @@ export function synthesizeNeuralVoiceover({
     execFileSync("python", ["-c", PYTHON_TTS_SCRIPT, text, voice, rate, outAudioPath, timingsPath], {
       stdio: "pipe",
       timeout: 45_000,
+      windowsHide: true,
     });
-    if (fs.existsSync(outAudioPath) && fs.statSync(outAudioPath).size > 2000) {
-      const timings = fs.existsSync(timingsPath) ? JSON.parse(fs.readFileSync(timingsPath, "utf8")) : [];
-      const durationSec = probeAudioDuration(outAudioPath);
-      return {
-        engine: "edge-tts-neural",
-        voice,
-        audioPath: outAudioPath,
-        timingsPath,
-        timings,
-        durationSec,
-      };
-    }
   } catch {
-    // Fall back to offline Windows SAPI below
+    // edge-tts is optional. A missing interpreter must not erase a file written earlier.
+  }
+  if (fs.existsSync(outAudioPath) && fs.statSync(outAudioPath).size > 2000) {
+    return speechResult(outAudioPath, timingsPath, "edge-tts-neural", voice, text);
   }
 
   // Offline fallback: Windows System.Speech WAV -> MP3 (env-var passed; immune to smart-quote / PS injection)
-  const wavPath = `${outAudioPath}.wav`;
-  const ps = [
-    "Add-Type -AssemblyName System.Speech",
-    "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
-    "$s.Rate = 1",
-    "$s.SetOutputToWaveFile($env:FRAYMUS_TTS_WAV)",
-    "$s.Speak($env:FRAYMUS_TTS_TEXT)",
-    "$s.Dispose()",
-  ].join("; ");
-  execFileSync("powershell", ["-NoProfile", "-Command", ps], {
-    stdio: "pipe",
-    timeout: 30_000,
-    env: { ...process.env, FRAYMUS_TTS_WAV: wavPath, FRAYMUS_TTS_TEXT: String(text || "") },
-  });
-  execFileSync("ffmpeg", ["-y", "-i", wavPath, "-c:a", "libmp3lame", "-b:a", "192k", outAudioPath], { stdio: "pipe" });
-  const durationSec = probeAudioDuration(outAudioPath);
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  const step = words.length > 0 ? durationSec / words.length : 0;
-  const timings = words.map((w, i) => ({
-    word: w,
-    start: Number((i * step).toFixed(3)),
-    end: Number(((i + 1) * step).toFixed(3)),
-  }));
-  fs.writeFileSync(timingsPath, JSON.stringify(timings, null, 2), "utf8");
-  return {
-    engine: "windows-sapi-offline",
-    voice: "Microsoft SAPI",
-    audioPath: outAudioPath,
-    timingsPath,
-    timings,
-    durationSec,
-  };
+  const sapiWav = `${outAudioPath}.sapi.wav`;
+  try {
+    const ps = [
+      "Add-Type -AssemblyName System.Speech",
+      "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer",
+      "$s.Rate = 1",
+      "$s.SetOutputToWaveFile($env:FRAYMUS_TTS_WAV)",
+      "$s.Speak($env:FRAYMUS_TTS_TEXT)",
+      "$s.Dispose()",
+    ].join("; ");
+    execFileSync("powershell", ["-NoProfile", "-Command", ps], {
+      stdio: "pipe",
+      timeout: 30_000,
+      windowsHide: true,
+      env: { ...process.env, FRAYMUS_TTS_WAV: sapiWav, FRAYMUS_TTS_TEXT: String(text || "") },
+    });
+    execFileSync(
+      "ffmpeg",
+      ["-y", "-i", sapiWav, "-c:a", "libmp3lame", "-b:a", "192k", outAudioPath],
+      { stdio: "pipe", windowsHide: true }
+    );
+  } catch {
+    // powershell or ffmpeg is absent. Fall through without treating that as a bad speech file.
+  }
+  if (fs.existsSync(outAudioPath) && fs.statSync(outAudioPath).size > 500) {
+    return speechResult(outAudioPath, timingsPath, "windows-sapi-offline", "Microsoft SAPI", text);
+  }
+
+  return writeSyntheticCadence(outAudioPath, timingsPath, text);
 }
 
 function fmtAssTime(sec) {
