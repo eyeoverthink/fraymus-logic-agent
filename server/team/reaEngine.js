@@ -229,8 +229,22 @@ export function detectArtifactFormat(buf, label = "") {
   if (buf.length >= 4 && buf.subarray(0, 4).toString("ascii") === "%PDF") {
     return { format: "pdf", family: "document", confidence: "observed" };
   }
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { format: "png", family: "media", confidence: "observed" };
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return { format: "jpeg", family: "media", confidence: "observed" };
+  }
+  if (buf.length >= 12 && buf.subarray(0, 4).toString("ascii") === "RIFF") {
+    const riffKind = buf.subarray(8, 12).toString("ascii");
+    if (riffKind === "WAVE") return { format: "wav", family: "media", confidence: "observed" };
+    if (riffKind === "WEBP") return { format: "webp", family: "media", confidence: "observed" };
+  }
+  if (buf.length >= 12 && buf.subarray(4, 8).toString("ascii") === "ftyp") {
+    return { format: "mp4", family: "media", confidence: "observed" };
+  }
 
-  // Heuristic text / JavaScript / JSON detection
+  // Heuristic text / JavaScript / polyglot source detection
   const sample = buf.subarray(0, Math.min(buf.length, 4096));
   let nonText = 0;
   for (let i = 0; i < sample.length; i++) {
@@ -241,8 +255,16 @@ export function detectArtifactFormat(buf, label = "") {
     if ([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"].includes(ext)) {
       return { format: "javascript", family: "javascript", confidence: "observed" };
     }
+    if (ext === ".py") return { format: "python", family: "source", confidence: "observed" };
+    if (ext === ".java") return { format: "java", family: "source", confidence: "observed" };
+    if (ext === ".ps1") return { format: "powershell", family: "source", confidence: "observed" };
+    if (ext === ".sh") return { format: "shell", family: "source", confidence: "observed" };
+    if (ext === ".mender") return { format: "mender-scene", family: "source", confidence: "observed" };
+    if ([".go", ".rs", ".c", ".cpp", ".h"].includes(ext)) {
+      return { format: ext.slice(1), family: "source", confidence: "observed" };
+    }
     if (ext === ".json") return { format: "json", family: "text", confidence: "observed" };
-    if ([".md", ".txt", ".yml", ".yaml", ".toml", ".html", ".css", ".env"].includes(ext)) {
+    if ([".md", ".txt", ".yml", ".yaml", ".toml", ".html", ".css", ".env", ".xml", ".ini", ".cfg", ".conf"].includes(ext)) {
       return { format: ext.slice(1), family: "text", confidence: "observed" };
     }
     return { format: "utf8-text", family: "text", confidence: "derived" };
@@ -499,9 +521,15 @@ const STRING_SCRUB_PATTERNS = [
   { id: "STRIPE", regex: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g },
   { id: "SLACK", regex: /\bxox[baprs]-[A-Za-z0-9-]{12,}\b/g },
   { id: "GOOGLE_API", regex: /\bAIza[0-9A-Za-z_-]{35}\b/g },
-  { id: "PRIVATE_KEY", regex: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/g },
+  {
+    id: "PRIVATE_KEY",
+    regex: /-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----(?:[\s\S]*?-----END (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----|[^\r\n"'`]*)/g,
+  },
   { id: "BEARER", regex: /\bBearer\s+[A-Za-z0-9._-]{16,}\b/gi },
-  { id: "BASIC_AUTH", regex: /\bBasic\s+[A-Za-z0-9+/=]{12,}\b/gi },
+  {
+    id: "BASIC_AUTH",
+    regex: /(?:[Aa]uthorization\s*:\s*)?\b[Bb]asic\s+(?=[A-Za-z0-9+/=]{12,}(?:$|[\s"'`,;)]))(?![a-z]{12,}(?:$|[\s"'`,;)]))(?=[A-Za-z0-9+/=]*(?:[A-Z][a-z]|[a-z][A-Z]|[0-9+/=]))[A-Za-z0-9+/]{10,}={0,2}(?=$|[\s"'`,;)])/g,
+  },
   { id: "JWT", regex: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g },
   { id: "URL_CRED", regex: /\b[a-z][a-z0-9+.-]*:\/\/[^/\s@]+@/gi },
 ];
@@ -596,6 +624,7 @@ function extractPrintableStrings(buf, minLen = 6, maxCount = MAX_STRINGS) {
   const seen = new Set();
   let start = -1;
   let redactedCount = 0;
+  let inPrivateKeyPem = false;
   const limit = Math.min(buf.length, 2 * 1024 * 1024);
 
   for (let i = 0; i <= limit; i++) {
@@ -608,7 +637,32 @@ function extractPrintableStrings(buf, minLen = 6, maxCount = MAX_STRINGS) {
       if (len >= minLen) {
         const rawStr = buf.subarray(start, Math.min(i, start + 180)).toString("ascii").trim();
         if (rawStr.length >= minLen) {
-          const { value: scrubbed, redacted } = scrubExtractedString(rawStr);
+          let scrubbed;
+          let redacted;
+          if (/-----BEGIN (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/.test(rawStr)) {
+            inPrivateKeyPem = !/-----END (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/.test(rawStr);
+            const res = scrubExtractedString(rawStr);
+            scrubbed = res.value;
+            redacted = true;
+          } else if (inPrivateKeyPem) {
+            if (/-----END (?:RSA |EC |OPENSSH |ED25519 )?PRIVATE KEY-----/.test(rawStr)) {
+              inPrivateKeyPem = false;
+              scrubbed = "[REDACTED_SECRET:PRIVATE_KEY_END]";
+              redacted = true;
+            } else if (/^[A-Za-z0-9+/=]{12,}$/.test(rawStr)) {
+              scrubbed = "[REDACTED_SECRET:PRIVATE_KEY_BODY]";
+              redacted = true;
+            } else {
+              inPrivateKeyPem = false;
+              const res = scrubExtractedString(rawStr);
+              scrubbed = res.value;
+              redacted = res.redacted;
+            }
+          } else {
+            const res = scrubExtractedString(rawStr);
+            scrubbed = res.value;
+            redacted = res.redacted;
+          }
           if (redacted) redactedCount++;
           if (!seen.has(scrubbed)) {
             seen.add(scrubbed);
@@ -900,7 +954,7 @@ function collectFilesRecursive(dirPath, baseDir, { extensions = null } = {}) {
   const files = [];
   let truncated = false;
   const walk = (currDir) => {
-    const entries = fs.readdirSync(currDir, { withFileTypes: true });
+    const entries = fs.readdirSync(currDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
     for (const ent of entries) {
       if (ent.name === "node_modules" || ent.name === ".git") continue;
       const full = path.join(currDir, ent.name);
@@ -1105,8 +1159,20 @@ const EXPOSURE_RULES = [
   {
     id: "EXP-CRED-BASIC-AUTH",
     severity: "high",
-    regex: /\bBasic\s+[A-Za-z0-9+/=]{12,}\b/i,
+    regex: /(?:[Aa]uthorization\s*:\s*)?\b[Bb]asic\s+(?=[A-Za-z0-9+/=]{12,}(?:$|[\s"'`,;)]))(?![a-z]{12,}(?:$|[\s"'`,;)]))(?=[A-Za-z0-9+/=]*(?:[A-Z][a-z]|[a-z][A-Z]|[0-9+/=]))[A-Za-z0-9+/]{10,}={0,2}(?=$|[\s"'`,;)])/,
     remediation: "Remove hardcoded HTTP Basic authentication credentials and inject via server-side Vault.",
+  },
+  {
+    id: "EXP-CRED-BEARER",
+    severity: "high",
+    regex: /\bBearer\s+[A-Za-z0-9._-]{16,}\b/i,
+    remediation: "Remove hardcoded Bearer tokens from shipped artifacts and rotate the token.",
+  },
+  {
+    id: "EXP-CRED-JWT",
+    severity: "high",
+    regex: /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/,
+    remediation: "Remove hardcoded JWT tokens from shipped files and issue short-lived tokens dynamically.",
   },
   {
     id: "EXP-CRED-URL-OR-DB",
@@ -1184,7 +1250,11 @@ export function auditReleaseExposureCore({
 
   if (target.isDirectory && target.fullPath) {
     const collected = collectFilesRecursive(target.fullPath, target.fullPath, {
-      extensions: new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".json", ".html", ".env", ".yml", ".yaml", ".toml", ".md"]),
+      extensions: new Set([
+        ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx",
+        ".py", ".java", ".ps1", ".sh", ".mender", ".go", ".rs",
+        ".json", ".html", ".env", ".yml", ".yaml", ".toml", ".xml", ".ini", ".cfg", ".conf", ".md",
+      ]),
     });
     dirCapReached = collected.truncated;
     for (const f of collected.files) {

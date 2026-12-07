@@ -51,8 +51,8 @@ export function buildOwnerPassport(db, origin = "http://127.0.0.1:3002") {
     intake_funnel_url: `${origin}/intake`,
     showcase_url: `${origin}/showcase`,
     license: "Apache-2.0 · 100% Owner-Operated · Zero Cloud Lock-In",
-    version: "10.1.0",
-    edition: "Sovereign Agency OS · v10.1.0 (Dan Kieft 46-Move Cinema Craft Library, Multi-Angle B/C-Cam Editor, Acting Realism, 6-Piece Band & 36-Tool MCP)",
+    version: "10.1.1",
+    edition: "Sovereign Agency OS · v10.1.1 (Adversarial Hardening, Dan Kieft 46-Move Cinema Craft Library, 6-Piece Band & 36-Tool MCP)",
     studio_count: 41,
   };
 }

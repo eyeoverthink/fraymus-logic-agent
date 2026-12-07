@@ -22,7 +22,7 @@ async function main() {
       console.log(JSON.stringify(roster, null, 2));
       return;
     }
-    console.log("FRAYMUS — The Band (v10.1.0)");
+    console.log("FRAYMUS — The Band (v10.1.1)");
     console.log("Talk to your tools like bandmates — and reassign any member's job with `fray-band assign <member> <skill>`:\n");
     for (const m of roster.members) {
       console.log(`  * ${m.stage_name}  [skill: ${m.skill_id} · ${m.cli} / ${m.mcp_server}]${m.customized ? " (CUSTOM)" : ""}`);

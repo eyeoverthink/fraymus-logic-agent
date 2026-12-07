@@ -206,10 +206,14 @@ export function resolveSkillId(skillOrRole = "", roster = DEFAULT_BAND_ROSTER) {
   return "";
 }
 
-export function resolveBandMember(query = "", roster = DEFAULT_BAND_ROSTER) {
+export function resolveBandMember(
+  query = "",
+  roster = DEFAULT_BAND_ROSTER,
+  { fallbackToProducer = false } = {}
+) {
   const q = String(query || "").trim().toLowerCase();
   const producer = roster.find((m) => m.id === "producer") || roster[roster.length - 1];
-  if (!q) return producer;
+  if (!q) return fallbackToProducer ? producer : null;
   for (const m of roster) {
     if (m.id === q || m.stage_name.toLowerCase() === q) return m;
   }
@@ -223,7 +227,7 @@ export function resolveBandMember(query = "", roster = DEFAULT_BAND_ROSTER) {
       return m;
     }
   }
-  return producer;
+  return fallbackToProducer ? producer : null;
 }
 
 export function getBandRosterCore({ workspaceDir = "" } = {}) {
@@ -325,7 +329,15 @@ export function assignBandRoleCore({
  */
 export async function tellBandMemberCore({ workspaceDir, member = "", request = "", args = {} } = {}) {
   const roster = loadEffectiveBandRoster(workspaceDir);
-  const chosen = resolveBandMember(member || request, roster);
+  const explicitMember = String(member || "").trim();
+  const chosen = explicitMember
+    ? resolveBandMember(explicitMember, roster, { fallbackToProducer: false })
+    : resolveBandMember(request, roster, { fallbackToProducer: true });
+  if (!chosen) {
+    throw new Error(
+      `Unknown Band member "${explicitMember}". Available members: ${roster.map((m) => m.id).join(", ")}`
+    );
+  }
   const skillId = chosen.skill_id;
   const reqLower = String(request || "").toLowerCase();
 
@@ -497,8 +509,21 @@ export async function tellBandMemberCore({ workspaceDir, member = "", request = 
     return { ok: true, member: chosen.id, skill_id: skillId, stage_name: chosen.stage_name, action: "list_library", result };
   }
 
-  // bandleader_jam: run a full Band Jam!
-  return await runBandJamCore({ workspaceDir, ...args });
+  // bandleader_jam: run a full Band Jam (allow-listed fields ONLY — never spread caller args over workspaceDir!)
+  return await runBandJamCore({
+    workspaceDir,
+    title: args.title,
+    bpm: args.bpm,
+    bars: args.bars,
+    outputDir: args.outputDir || args.output_dir || "band_jam",
+    source: args.source || "test_tone",
+    syntheticScreenshot:
+      args.syntheticScreenshot !== undefined
+        ? Boolean(args.syntheticScreenshot)
+        : args.synthetic_screenshot !== false,
+    baseLayerPath: args.baseLayerPath || args.base_layer_path || "",
+    gridPosition: args.gridPosition ?? args.grid_position ?? 4,
+  });
 }
 
 /**

@@ -784,7 +784,20 @@ export async function handleMediaRoutes(req, res, { db, mediaDir, teamOrchestrat
       teamOrchestrator?.workspaceDir ||
       process.env.FRAYMUS_WORKSPACE_DIR ||
       path.join(path.dirname(mediaDir), "team-workspace");
-    const out = await runBandJamCore({ workspaceDir, ...(body || {}) });
+    const out = await runBandJamCore({
+      workspaceDir,
+      title: body?.title,
+      bpm: body?.bpm,
+      bars: body?.bars,
+      outputDir: body?.outputDir || body?.output_dir || "band_jam",
+      source: body?.source || "test_tone",
+      syntheticScreenshot:
+        body?.syntheticScreenshot !== undefined
+          ? Boolean(body.syntheticScreenshot)
+          : body?.synthetic_screenshot !== false,
+      baseLayerPath: body?.baseLayerPath || body?.base_layer_path || "",
+      gridPosition: body?.gridPosition ?? body?.grid_position ?? 4,
+    });
     sendJson(res, 200, out);
     return true;
   }

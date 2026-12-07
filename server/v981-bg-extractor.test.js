@@ -167,7 +167,7 @@ test("v9.8.1 In-Folder Background Extractor MCP: Builtin Cutout + Clean Plate, B
         .split(/\r?\n/)
         .filter(Boolean)
         .map((l) => JSON.parse(l));
-      assert.equal(lines[0].result.serverInfo.version, "10.1.0");
+      assert.equal(lines[0].result.serverInfo.version, "10.1.1");
       assert.equal(lines[1].result.tools.length, 36);
       assert.equal(lines[2].result.isError, undefined);
       assert.equal(lines[2].result.structuredContent.ok, true);

@@ -108,11 +108,34 @@ export function computeBoardShaChain(slots = []) {
 function buildOtioForBoard(board, stitchedRelPath) {
   const fps = board.fps || 24;
   const activeSlots = board.slots.filter((s) => s.status !== "cut");
+  const buildClipItems = (kind) =>
+    activeSlots.map((s) => ({
+      OTIO_SCHEMA: "Clip.1",
+      name: `Slot ${s.slot} (${kind === "Audio" ? "A1" : s.media_type} · ${s.clip_sha_short})`,
+      media_reference: {
+        OTIO_SCHEMA: "ExternalReference.1",
+        target_url: s.clip_rel_path,
+      },
+      source_range: {
+        OTIO_SCHEMA: "TimeRange.1",
+        start_time: { OTIO_SCHEMA: "RationalTime.1", value: 0, rate: fps },
+        duration: {
+          OTIO_SCHEMA: "RationalTime.1",
+          value: Math.max(1, Math.round((s.duration_sec || 1) * fps)),
+          rate: fps,
+        },
+      },
+      metadata: {
+        slot: s.slot,
+        clip_sha256: s.clip_sha256,
+        chain_hash: s.chain_hash,
+      },
+    }));
   return {
     OTIO_SCHEMA: "Timeline.1",
     name: `ASCII Storyboard ${board.board_id} (SHA ${board.chain_root.slice(0, 12)})`,
     metadata: {
-      fraymus_version: "10.0.0",
+      fraymus_version: "10.1.1",
       board_id: board.board_id,
       chain_root: board.chain_root,
       stitched_output: stitchedRelPath,
@@ -125,28 +148,13 @@ function buildOtioForBoard(board, stitchedRelPath) {
           OTIO_SCHEMA: "Track.1",
           name: "V1 · ASCII 9-Square Storyboard",
           kind: "Video",
-          children: activeSlots.map((s) => ({
-            OTIO_SCHEMA: "Clip.1",
-            name: `Slot ${s.slot} (${s.media_type} · ${s.clip_sha_short})`,
-            media_reference: {
-              OTIO_SCHEMA: "ExternalReference.1",
-              target_url: s.clip_rel_path,
-            },
-            source_range: {
-              OTIO_SCHEMA: "TimeRange.1",
-              start_time: { OTIO_SCHEMA: "RationalTime.1", value: 0, rate: fps },
-              duration: {
-                OTIO_SCHEMA: "RationalTime.1",
-                value: Math.max(1, Math.round((s.duration_sec || 1) * fps)),
-                rate: fps,
-              },
-            },
-            metadata: {
-              slot: s.slot,
-              clip_sha256: s.clip_sha256,
-              chain_hash: s.chain_hash,
-            },
-          })),
+          children: buildClipItems("Video"),
+        },
+        {
+          OTIO_SCHEMA: "Track.1",
+          name: "A1 · ASCII 9-Square Audio",
+          kind: "Audio",
+          children: buildClipItems("Audio"),
         },
       ],
     },
@@ -190,7 +198,7 @@ async function normalizeMediaToMezzanine({
     outTmpPath,
   ];
 
-  const vfScale = `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=#0b0f19,setsar=1`;
+  const vfScale = `scale=${width}:${height}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=#0b0f19,setsar=1`;
 
   if (mediaType === "image") {
     const dur = Math.max(0.5, Math.min(30, Number(durationSec) || 2.0));
@@ -422,7 +430,36 @@ export async function editAsciiGridSlotCore({
     if (cleanSha) {
       const matchKey = Object.keys(index.clips).find((k) => k.startsWith(cleanSha) || index.clips[k].clip_sha256.startsWith(cleanSha));
       if (!matchKey) throw new Error(`Reusable clip SHA not found in library: ${cleanSha}`);
-      const clip = index.clips[matchKey];
+      let clip = index.clips[matchKey];
+      const resolvedReusable = resolveWorkspacePath(workspaceDir, clip.clip_rel_path);
+      if (!fs.existsSync(resolvedReusable.fullPath)) {
+        throw new Error(`Reusable clip file missing on disk: ${clip.clip_rel_path}`);
+      }
+      // Conform cross-board clips if dimensions differ from target board so -f concat never crashes
+      if ((clip.width && clip.width !== board.width) || (clip.height && clip.height !== board.height)) {
+        const tmpPath = path.join(lib.clipsDir, `.tmp_conform_${board.board_id}_s${slotNum}_${process.pid}.mp4`);
+        await normalizeMediaToMezzanine({
+          srcFullPath: resolvedReusable.fullPath,
+          mediaType: "video",
+          outTmpPath: tmpPath,
+          width: board.width,
+          height: board.height,
+          fps: board.fps,
+          durationSec: clip.duration_sec || targetSlot.duration_sec || 2.0,
+        });
+        const probeConf = await ffprobeVideoAsync(tmpPath);
+        clip = bankClipIntoLibrary({
+          root: lib.root,
+          clipsDir: lib.clipsDir,
+          index,
+          tmpClipPath: tmpPath,
+          mediaType: clip.media_type,
+          sourceName: clip.source_name,
+          width: board.width,
+          height: board.height,
+          durationSec: Number(probeConf?.format?.duration) || clip.duration_sec || 2.0,
+        });
+      }
       targetSlot.status = "inserted";
       targetSlot.media_type = clip.media_type;
       targetSlot.source_name = clip.source_name;
@@ -520,11 +557,11 @@ export async function stitchAsciiBoardCore({
 
   const concatPath = path.join(lib.boardsDir, `.concat_${board.board_id}_${process.pid}.txt`);
   const lines = active.map((s) => {
-    const absClip = path.resolve(lib.root, s.clip_rel_path);
-    if (!fs.existsSync(absClip)) {
+    const resolvedClip = resolveWorkspacePath(workspaceDir, s.clip_rel_path);
+    if (!fs.existsSync(resolvedClip.fullPath)) {
       throw new Error(`Missing banked clip for slot ${s.slot}: ${s.clip_rel_path}`);
     }
-    return `file '${absClip.replace(/\\/g, "/").replace(/'/g, "'\\''")}'`;
+    return `file '${resolvedClip.fullPath.replace(/\\/g, "/").replace(/'/g, "'\\''")}'`;
   });
   fs.writeFileSync(concatPath, lines.join("\n"), "utf8");
 
@@ -533,6 +570,7 @@ export async function stitchAsciiBoardCore({
       [
         "-y", "-v", "error",
         "-f", "concat", "-safe", "0", "-i", concatPath,
+        "-vf", "scale=out_color_matrix=bt709:out_range=tv",
         "-c:v", "libx264",
         "-preset", "veryfast",
         "-crf", "19",
@@ -602,7 +640,13 @@ export function verifyAsciiBoardChainCore({ workspaceDir, boardId, libDir = "asc
 
   for (const s of board.slots) {
     if (s.status === "cut") continue;
-    const absClip = path.resolve(lib.root, s.clip_rel_path);
+    let absClip;
+    try {
+      absClip = resolveWorkspacePath(workspaceDir, s.clip_rel_path).fullPath;
+    } catch {
+      diskMismatches.push({ slot: s.slot, reason: "clip_path_outside_workspace" });
+      continue;
+    }
     if (!fs.existsSync(absClip)) {
       diskMismatches.push({ slot: s.slot, reason: "clip_file_missing" });
       continue;

@@ -235,7 +235,8 @@ export function linearToDbfs(norm) {
 }
 
 export function renderAsciiVuMeter(dbfs, width = 16) {
-  const clamped = Math.max(-60, Math.min(0, Number(dbfs) || -60));
+  const parsed = Number(dbfs);
+  const clamped = Math.max(-60, Math.min(0, Number.isFinite(parsed) ? parsed : -60));
   const filled = Math.round(((clamped + 60) / 60) * width);
   const bar = "#".repeat(Math.max(0, Math.min(width, filled))) + "-".repeat(Math.max(0, width - filled));
   return `[${bar} ${clamped.toFixed(1)} dB]`;
@@ -266,7 +267,11 @@ export async function processStereoPcmWithWasm(stereoPcmBuf, { gain = 1.0 } = {}
     const inByteLen = chunkFrames * 4;
     memBytes.set(stereoPcmBuf.subarray(inByteOff, inByteOff + inByteLen), WASM_IN_PTR);
 
-    const resolvedGain = gain === undefined || gain === null || Number.isNaN(Number(gain)) ? 1.0 : Number(gain);
+    const numericGain = Number(gain);
+    const resolvedGain =
+      gain === undefined || gain === null || !Number.isFinite(numericGain)
+        ? 1.0
+        : Math.max(0, Math.min(16, numericGain));
     dsp.splitAndMeter(WASM_IN_PTR, WASM_OUT_L_PTR, WASM_OUT_R_PTR, chunkFrames, resolvedGain);
 
     const outByteOff = frameOffset * 2;

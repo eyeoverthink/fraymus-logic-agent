@@ -424,7 +424,7 @@ test("v9 MCP & A2A [R3-#1, #4, #6]: Schema Validation (-32602 / isError), Exact 
   assert.equal(stdioOut[0], "{");
   const lines = stdioOut.trim().split(/\r?\n/).map((l) => JSON.parse(l));
   assert.equal(lines[0].result.protocolVersion, "2025-11-25");
-  assert.equal(lines[0].result.serverInfo.version, "10.1.0");
+  assert.equal(lines[0].result.serverInfo.version, "10.1.1");
   assert.equal(lines[1].result.tools.length, 36);
   assert.equal(lines[2].result.structuredContent.sealed_count, 1);
   assert.equal(lines[3].error.code, -32602);
