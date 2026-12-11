@@ -8,6 +8,8 @@
 import {
   MEMBRANE_NOTE,
   SealSession,
+  StreamSealGuard,
+  tailHoldLength,
   detect,
   scanInjection,
   stripHidden,
@@ -91,7 +93,7 @@ export function screenAndSealText(text, { enabled = true, session: existingSessi
   };
 }
 
-export { MEMBRANE_NOTE };
+export { MEMBRANE_NOTE, StreamSealGuard, tailHoldLength, detect as detectSensitiveSpans };
 
 const PROMPT_EXTRACTION_PATTERNS = [
   {

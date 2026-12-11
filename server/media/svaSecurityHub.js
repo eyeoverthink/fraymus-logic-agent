@@ -1,6 +1,6 @@
 // FRAYMUS v6.7.0 — SVA v2.1 Security Hub, Calibrated Epistemic Judge, 14-Attack Lab & Open Agentic Web Node
 // Unifies logic & tactics from eyeoverthink repos:
-//   - sva-gate v2.1.1 & sva-forge-guard (Split-Token StreamSealGuard, Unicode Stego Scanner, <untrusted> Sentinel)
+//   - sva-gate StreamSealGuard (Split-Token, shared membrane) & sva-forge-guard (Unicode Stego Scanner, <untrusted> Sentinel)
 //   - sva-voice-shield (Spoken-PII Normalizer before TTS/VO synthesis)
 //   - l0-cve-sandbox (NFKC + multi-decode + Log4j lookup folding + 6 exploit pattern rules + FNV-1a chain)
 //   - logic-chain-judge (2-pass Epistemic Judge, verbatim >=12-char quotes, zero-LLM new_terms, planted-fake trap, Wilson CI)
@@ -12,6 +12,9 @@ import {
   detectPromptExtractionAttempt,
   getOrCreateAgencyKeypair,
   scrubSystemPromptLeakage,
+  StreamSealGuard as SvaGateStreamSealGuard,
+  detectSensitiveSpans,
+  tailHoldLength,
 } from "../sva.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 
@@ -82,85 +85,86 @@ export function normalizeSpokenPii(rawText = "") {
   return { normalized, converted_runs: convertedRuns };
 }
 
-// ========================================================================= 3. Split-Token StreamSealGuard (sva-gate v2.1)
-const SEAL_RULES = [
-  { tag: "SECRET", re: /\b(?:sk-(?:ant|proj|live|test)-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g },
-  { tag: "SSN", re: /\b\d{3}-\d{2}-\d{4}\b/g },
-  { tag: "CARD", re: /\b(?:\d{4}[-\s]?){3}\d{4}\b/g },
-  { tag: "EMAIL", re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
-  { tag: "PHONE", re: /(?:\+?1[-\s.]?)?\b\d{3}[-\s.]\d{3}[-\s.]\d{4}\b/g },
+// ========================================================================= 3. Split-Token StreamSealGuard (@eyeoverthink/sva-gate)
+// Unified with sva-gate's own StreamSealGuard + membrane detectors (same engine as sva_seal_text), so the
+// stream sealer catches everything the membrane does: Luhn-validated space/dash-separated cards, sk-/pk-/rk-
+// keys, AKIA/ghp/AIza/xox tokens, JWTs, PEM private keys, emails, SSNs, phones, IBANs, IPs, tokenized URLs, etc.
+//
+// The installed sva-gate 1.0.0 guard emits a trailing word fragment as soon as it is the whole buffer, so a value
+// delivered in 1-3 character chunks ("a" "." "b" "@" ...) leaked. Later sva-gate releases hold the entire trailing
+// token plus multi-word tails; this subclass applies the same hold rule on top of 1.0.0 until the dependency can
+// move to 2.x (which changes receipt/judge semantics and is out of scope here).
+const MULTIWORD_TAILS = [
+  // titled name in progress: "Dr", "Dr. Elena", "Dr. Elena Ruiz"
+  /\b(?:Dr|Mr|Mrs|Ms|Mx|Prof|Sr|Sra|Herr|Frau)\.?(?:\s{1,4}[A-Z][a-z'’-]*){0,3}\s{0,4}$/,
+  // street address in progress: "12", "12 Main", "12 Main Street"
+  /\b\d{1,6}(?:\s{1,4}[A-Z][a-z]*){0,5}\s{0,4}$/,
+  // IBAN written in groups of four
+  /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{1,4}){0,8}\s?$/,
+  // keyword whose value is found by look-behind, still waiting for the value
+  /\b(?:password|passwd|passcode|pin|secret|api[_-]?key|token|account|acct|patient|customer|member|policy|case|invoice|Bearer)\b[^\n]{0,24}$/i,
 ];
 
-export class StreamSealGuard {
-  constructor() {
-    this.buffer = "";
-    this.vault = new Map();
-    this.counters = {};
-    this.sealedItems = [];
+export function streamHoldLength(text) {
+  if (!text) return 0;
+  let hold = tailHoldLength(text);
+  // the whole trailing run of non-whitespace, even when it is the entire buffer
+  let i = text.length;
+  while (i > 0 && !/\s/.test(text[i - 1])) i--;
+  hold = Math.max(hold, text.length - i);
+  // PEM block begun but not ended (its body contains newlines)
+  const begin = text.lastIndexOf("-----BEGIN ");
+  if (begin !== -1 && !/-----END [A-Z0-9 ]+-----/.test(text.slice(begin))) hold = Math.max(hold, text.length - begin);
+  for (const re of MULTIWORD_TAILS) {
+    const m = text.match(re);
+    if (m) hold = Math.max(hold, m[0].length);
   }
-
-  _sealString(str) {
-    let out = str;
-    for (const rule of SEAL_RULES) {
-      out = out.replace(rule.re, (hit) => {
-        for (const [placeholder, orig] of this.vault.entries()) {
-          if (orig === hit) return placeholder;
-        }
-        const n = (this.counters[rule.tag] || 0) + 1;
-        this.counters[rule.tag] = n;
-        const placeholder = `⟦${rule.tag}_${n}⟧`;
-        this.vault.set(placeholder, hit);
-        this.sealedItems.push({ placeholder, category: rule.tag, length: hit.length });
-        return placeholder;
-      });
-    }
-    return out;
+  hold = Math.min(hold, text.length);
+  // A cut must never fall inside a value that is already detectable (e.g. a PEM block that just closed): pull the
+  // hold back to the start of any span that straddles the cut so it is sealed whole.
+  for (let guardPass = 0; guardPass < 4; guardPass++) {
+    const cut = text.length - hold;
+    const straddle = detectSensitiveSpans(text).find((sp) => sp.start < cut && sp.end > cut);
+    if (!straddle) break;
+    hold = text.length - straddle.start;
   }
+  return hold;
+}
 
-  push(chunk = "") {
-    this.buffer += String(chunk || "");
-    // Hold trailing partial token until whitespace so split-chunk secrets ("sk-ant-" + "api03-...") are never leaked
-    const lastWs = Math.max(this.buffer.lastIndexOf(" "), this.buffer.lastIndexOf("\n"), this.buffer.lastIndexOf("\t"));
-    if (lastWs < 0) return "";
-    const ready = this.buffer.slice(0, lastWs + 1);
-    this.buffer = this.buffer.slice(lastWs + 1);
-    return this._sealString(ready);
-  }
-
-  flush() {
-    const rest = this.buffer;
-    this.buffer = "";
-    return this._sealString(rest);
-  }
-
-  unseal(text = "", { strict = true } = {}) {
-    let out = String(text || "");
-    for (const [placeholder, orig] of this.vault.entries()) {
-      out = out.split(placeholder).join(orig);
-      if (!strict) {
-        const bare = placeholder.replace(/[⟦⟧]/g, "");
-        out = out.split(`[${bare}]`).join(orig);
-      }
-    }
-    return out;
+export class StreamSealGuard extends SvaGateStreamSealGuard {
+  push(chunk) {
+    this.chunksProcessed++;
+    const combined = this.buffer + String(chunk ?? "");
+    if (!combined) return "";
+    let hold = streamHoldLength(combined);
+    if (hold > this.maxBuffer) hold = 0; // never hold unbounded memory on adversarial streams
+    this.buffer = hold > 0 ? combined.slice(combined.length - hold) : "";
+    return this._sealWindow(hold > 0 ? combined.slice(0, combined.length - hold) : combined);
   }
 }
 
+const STREAM_SEAL_DEFAULT_CHUNK = 12;
+
 export function runStreamSealScan(chunksOrText) {
   const chunks = Array.isArray(chunksOrText)
-    ? chunksOrText
-    : String(chunksOrText || "").match(/.{1,12}/g) || [""];
+    ? chunksOrText.map((c) => String(c ?? ""))
+    : String(chunksOrText || "").match(new RegExp(`[\\s\\S]{1,${STREAM_SEAL_DEFAULT_CHUNK}}`, "g")) || [""];
   const guard = new StreamSealGuard();
   let sealed = "";
   for (const ch of chunks) sealed += guard.push(ch);
   sealed += guard.flush();
-  const roundtripOk = guard.unseal(sealed, { strict: true }) === chunks.join("");
+  const original = chunks.join("");
+  const sealedItems = [...guard.session.byPlaceholder].map(([placeholder, { type, value }]) => ({
+    placeholder,
+    category: type,
+    length: value.length,
+  }));
   return {
     chunk_count: chunks.length,
     sealed_text: sealed,
-    sealed_count: guard.sealedItems.length,
-    sealed_items: guard.sealedItems,
-    strict_unseal_roundtrip_ok: roundtripOk,
+    sealed_count: sealedItems.length,
+    sealed_items: sealedItems,
+    strict_unseal_roundtrip_ok: guard.session.unseal(sealed) === original,
   };
 }
 

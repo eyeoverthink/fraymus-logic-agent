@@ -63,7 +63,8 @@ export const TOOLS = [
   {
     name: "sva_seal_stream",
     title: "SVA Streaming PII & Secret Sealer",
-    description: "Split-token streaming PII & API-key redaction with strict round-trip unseal verification.",
+    description:
+      "Split-token streaming PII & API-key redaction (same detectors as sva-gate sva_seal_text) with strict round-trip unseal verification.",
     annotations: {
       title: "SVA Streaming PII & Secret Sealer",
       readOnlyHint: true,
@@ -82,8 +83,14 @@ export const TOOLS = [
     outputSchema: {
       type: "object",
       properties: {
+        chunk_count: { type: "number", description: "Number of stream chunks processed (12-char chunks when a single string is given)." },
         sealed_text: { type: "string", description: "Redacted text with deterministic placeholders." },
-        sealed_count: { type: "number", description: "Number of redacted secrets/PII tokens." },
+        sealed_count: { type: "number", description: "Number of distinct redacted secrets/PII values (one placeholder each)." },
+        sealed_items: {
+          type: "array",
+          description: "One entry per distinct sealed value: placeholder, sva-gate category (SECRET, CARD, EMAIL, SSN, ...) and length.",
+          items: { type: "object" },
+        },
         strict_unseal_roundtrip_ok: { type: "boolean", description: "Whether strict unseal round-trip matches original." },
       },
     },
