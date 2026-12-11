@@ -180,7 +180,9 @@ export const TOOLS = [
     description: "Calibrated 2-pass Epistemic Judge verifying verbatim quotes, invented new_terms, planted-fake trap & Wilson CI.",
     annotations: {
       title: "Calibrated 2-Pass Epistemic Judge",
-      readOnlyHint: true,
+      // Not read-only: the first call on a fresh db persists the agency Ed25519
+      // keypair (SQLite settings) used to sign the provenance glyph.
+      readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false,
@@ -197,8 +199,18 @@ export const TOOLS = [
     outputSchema: {
       type: "object",
       properties: {
+        schema: { type: "string" },
         verdict: { type: "string" },
-        wilson_ci: { type: "object" },
+        epistemic_label: { type: "string" },
+        passed_checks: { type: "number" },
+        total_checks: { type: "number" },
+        wilson_ci_95: { type: "object" },
+        quote_checks: { type: "array", items: { type: "object" } },
+        invented_terms: { type: "array", items: { type: "string" } },
+        planted_fake_trap: { type: "object" },
+        fx_id: { type: "string" },
+        glyph_stamp: { type: "string" },
+        audited_at: { type: "string" },
       },
     },
   },
@@ -1226,7 +1238,6 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
       return { ...v, sealed: runStreamSealScan(v.normalized) };
     }
     if (name === "sva_scan_l0_exploits") return scanL0Exploits(args.text || "");
-    if (name === "sva_epistemic_judge") return runEpistemicJudgeAudit(null, args);
     if (name === "sva_run_14_attacks") return runAll14AdversarialAttacks({ replayProtection: args.replayProtection !== false });
     if (name === "fraymus_export_otio") return exportTimelineOtioCore(args || {});
 
@@ -1278,6 +1289,13 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
 
     // DB-backed FRAYMUS tools
     const db = resolveDb();
+
+    if (name === "sva_epistemic_judge") {
+      // The judge stamps an Ed25519-signed GlyphSmith provenance receipt with the
+      // persistent agency keypair stored in SQLite settings, so it needs the real
+      // db (same as POST /api/media/security-hub/judge), never null.
+      return runEpistemicJudgeAudit(db, args || {});
+    }
 
     if (name === "fraymus_check_rights_clearance") {
       return auditRightsClearanceCore(db, args || {});
