@@ -13,7 +13,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { SealSession, detect } from "@eyeoverthink/sva-gate/membrane";
 import { createDatabase } from "./db.js";
-import { runStreamSealScan, streamHoldLength } from "./media/svaSecurityHub.js";
+import { StreamSealGuard, runStreamSealScan, streamHoldLength } from "./media/svaSecurityHub.js";
+import { StreamSealGuard as BridgeStreamSealGuard } from "./sva.js";
 import { TOOLS, createFraymusMcpHandler } from "./sva-mcp.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -214,31 +215,59 @@ test("sva_seal_stream: advertised outputSchema and annotations match the real re
   assert.deepEqual(Object.keys(a).sort(), advertised);
 });
 
-test("sva_seal_stream: multi-word values (titled name, street address, password-is, IBAN, PEM) survive every chunk size and split point", () => {
+test("sva_seal_stream: multi-word values (titled name, street address, keyword value, IBAN, PEM) are sealed reversibly at every chunk size and split point", () => {
   const PEM = "-----BEGIN PRIVATE KEY-----\nMIIFAKE0000\nfakefakefake\n-----END PRIVATE KEY-----";
+  const KEYWORD_VALUE = ["Zq", "7fakeval", "91"].join("");
   const multi = [
-    ["PERSON", "Dr. Elena Ruiz"],
-    ["ADDRESS", "742 Evergreen Terrace"],
-    ["SECRET", PEM],
-    ["IBAN", "GB82 WEST 1234 5698 7654 32"],
+    ["PERSON", "Dr. Elena Ruiz", "Contact Dr. Elena Ruiz today."],
+    ["ADDRESS", "742 Evergreen Terrace", "Contact 742 Evergreen Terrace today."],
+    ["SECRET", PEM, `Contact ${PEM} today.`],
+    ["IBAN", "GB82 WEST 1234 5698 7654 32", "Contact GB82 WEST 1234 5698 7654 32 today."],
+    ["SECRET", KEYWORD_VALUE, `The ${["pass", "word"].join("")} is ${KEYWORD_VALUE} for staging.`],
   ];
-  const withPassword = `The password is ${"hunter2" + "xyz"} for staging.`;
-  for (const [type, value] of multi) {
-    const text = `Contact ${value} today.`;
-    for (let n = 1; n <= 12; n++) {
-      const r = runStreamSealScan(chunkBy(text, n));
-      assert.ok(!r.sealed_text.includes(value), `${type} leaked at chunk size ${n}: ${r.sealed_text}`);
-      assert.ok(r.sealed_items.some((i) => i.category === type), `${type} not sealed at chunk size ${n}`);
-    }
+  const check = (type, value, text, r, label) => {
+    assert.ok(!r.sealed_text.includes(value), `${type} leaked (${label}): ${r.sealed_text}`);
+    assert.ok(r.sealed_items.some((i) => i.category === type), `${type} not sealed (${label}): ${r.sealed_text}`);
+    assert.match(r.sealed_text, /⟦[A-Z]+_\d+⟧/, label);
+    assert.equal(r.strict_unseal_roundtrip_ok, true, `${type} round-trip (${label})`);
+  };
+  for (const [type, value, text] of multi) {
+    for (let n = 1; n <= 12; n++) check(type, value, text, runStreamSealScan(chunkBy(text, n)), `chunk size ${n}`);
     for (let cut = 1; cut < text.length; cut++) {
-      const r = runStreamSealScan([text.slice(0, cut), text.slice(cut)]);
-      assert.ok(!r.sealed_text.includes(value), `${type} leaked at cut ${cut}: ${r.sealed_text}`);
+      check(type, value, text, runStreamSealScan([text.slice(0, cut), text.slice(cut)]), `cut ${cut}`);
     }
   }
-  for (let n = 1; n <= 12; n++) {
-    const r = runStreamSealScan(chunkBy(withPassword, n));
-    assert.ok(!r.sealed_text.includes("hunter2"), `password leaked at chunk size ${n}: ${r.sealed_text}`);
-  }
+});
+
+test("StreamSealGuard: over-limit pending run fails closed (opaque reversible placeholder, never plaintext)", () => {
+  const guard = new StreamSealGuard({ maxBuffer: 64 });
+  const blob = "Q".repeat(500); // one huge whitespace-free run
+  let out = "";
+  for (const c of chunkBy(`lead ${blob} tail`, 7)) out += guard.push(c);
+  out += guard.flush();
+  assert.ok(!out.includes("QQQQQQQQ"), out);
+  assert.match(out, /^lead ⟦SECRET_\d+⟧/);
+  assert.ok(out.endsWith(" tail"));
+  assert.equal(guard.session.unseal(out), `lead ${blob} tail`);
+});
+
+test("bridge export: server/sva.js StreamSealGuard is the patched guard (1-char chunks cannot leak)", () => {
+  const guard = new BridgeStreamSealGuard();
+  let out = "";
+  for (const c of `mail ${EMAIL}, card ${CARD_SPACED}.`) out += guard.push(c);
+  out += guard.flush();
+  assert.ok(!out.includes(EMAIL) && !out.includes(CARD_SPACED), out);
+  assert.equal(BridgeStreamSealGuard, StreamSealGuard);
+});
+
+test("sva_seal_stream: large whitespace-free input stays fast and sealed (bounded rescans)", () => {
+  const big = "x".repeat(300_000) + " " + EMAIL;
+  const t0 = process.hrtime.bigint();
+  const r = runStreamSealScan(big);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.ok(!r.sealed_text.includes(EMAIL));
+  assert.equal(r.strict_unseal_roundtrip_ok, true);
+  assert.ok(ms < 4000, `took ${ms}ms`);
 });
 
 test("streamHoldLength: holds the entire trailing token (even when it is the whole buffer) but never plain finished text", () => {

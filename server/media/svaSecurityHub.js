@@ -12,9 +12,8 @@ import {
   detectPromptExtractionAttempt,
   getOrCreateAgencyKeypair,
   scrubSystemPromptLeakage,
-  StreamSealGuard as SvaGateStreamSealGuard,
-  detectSensitiveSpans,
-  tailHoldLength,
+  StreamSealGuard,
+  streamHoldLength,
 } from "../sva.js";
 import { stampProvenanceGlyph } from "./glyphsmith.js";
 
@@ -90,58 +89,8 @@ export function normalizeSpokenPii(rawText = "") {
 // stream sealer catches everything the membrane does: Luhn-validated space/dash-separated cards, sk-/pk-/rk-
 // keys, AKIA/ghp/AIza/xox tokens, JWTs, PEM private keys, emails, SSNs, phones, IBANs, IPs, tokenized URLs, etc.
 //
-// The installed sva-gate 1.0.0 guard emits a trailing word fragment as soon as it is the whole buffer, so a value
-// delivered in 1-3 character chunks ("a" "." "b" "@" ...) leaked. Later sva-gate releases hold the entire trailing
-// token plus multi-word tails; this subclass applies the same hold rule on top of 1.0.0 until the dependency can
-// move to 2.x (which changes receipt/judge semantics and is out of scope here).
-const MULTIWORD_TAILS = [
-  // titled name in progress: "Dr", "Dr. Elena", "Dr. Elena Ruiz"
-  /\b(?:Dr|Mr|Mrs|Ms|Mx|Prof|Sr|Sra|Herr|Frau)\.?(?:\s{1,4}[A-Z][a-z'’-]*){0,3}\s{0,4}$/,
-  // street address in progress: "12", "12 Main", "12 Main Street"
-  /\b\d{1,6}(?:\s{1,4}[A-Z][a-z]*){0,5}\s{0,4}$/,
-  // IBAN written in groups of four
-  /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{1,4}){0,8}\s?$/,
-  // keyword whose value is found by look-behind, still waiting for the value
-  /\b(?:password|passwd|passcode|pin|secret|api[_-]?key|token|account|acct|patient|customer|member|policy|case|invoice|Bearer)\b[^\n]{0,24}$/i,
-];
-
-export function streamHoldLength(text) {
-  if (!text) return 0;
-  let hold = tailHoldLength(text);
-  // the whole trailing run of non-whitespace, even when it is the entire buffer
-  let i = text.length;
-  while (i > 0 && !/\s/.test(text[i - 1])) i--;
-  hold = Math.max(hold, text.length - i);
-  // PEM block begun but not ended (its body contains newlines)
-  const begin = text.lastIndexOf("-----BEGIN ");
-  if (begin !== -1 && !/-----END [A-Z0-9 ]+-----/.test(text.slice(begin))) hold = Math.max(hold, text.length - begin);
-  for (const re of MULTIWORD_TAILS) {
-    const m = text.match(re);
-    if (m) hold = Math.max(hold, m[0].length);
-  }
-  hold = Math.min(hold, text.length);
-  // A cut must never fall inside a value that is already detectable (e.g. a PEM block that just closed): pull the
-  // hold back to the start of any span that straddles the cut so it is sealed whole.
-  for (let guardPass = 0; guardPass < 4; guardPass++) {
-    const cut = text.length - hold;
-    const straddle = detectSensitiveSpans(text).find((sp) => sp.start < cut && sp.end > cut);
-    if (!straddle) break;
-    hold = text.length - straddle.start;
-  }
-  return hold;
-}
-
-export class StreamSealGuard extends SvaGateStreamSealGuard {
-  push(chunk) {
-    this.chunksProcessed++;
-    const combined = this.buffer + String(chunk ?? "");
-    if (!combined) return "";
-    let hold = streamHoldLength(combined);
-    if (hold > this.maxBuffer) hold = 0; // never hold unbounded memory on adversarial streams
-    this.buffer = hold > 0 ? combined.slice(combined.length - hold) : "";
-    return this._sealWindow(hold > 0 ? combined.slice(0, combined.length - hold) : combined);
-  }
-}
+// The patched guard (whole-token hold, multi-word tails, fail-closed overflow) lives in server/sva.js.
+export { StreamSealGuard, streamHoldLength };
 
 const STREAM_SEAL_DEFAULT_CHUNK = 12;
 
