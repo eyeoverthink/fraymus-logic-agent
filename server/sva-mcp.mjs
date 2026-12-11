@@ -1226,7 +1226,6 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
       return { ...v, sealed: runStreamSealScan(v.normalized) };
     }
     if (name === "sva_scan_l0_exploits") return scanL0Exploits(args.text || "");
-    if (name === "sva_epistemic_judge") return runEpistemicJudgeAudit(null, args);
     if (name === "sva_run_14_attacks") return runAll14AdversarialAttacks({ replayProtection: args.replayProtection !== false });
     if (name === "fraymus_export_otio") return exportTimelineOtioCore(args || {});
 
@@ -1278,6 +1277,13 @@ export function createFraymusMcpHandler({ getDb, mediaDir, getTeamOrchestrator }
 
     // DB-backed FRAYMUS tools
     const db = resolveDb();
+
+    if (name === "sva_epistemic_judge") {
+      // The judge stamps an Ed25519-signed GlyphSmith provenance receipt with the
+      // persistent agency keypair stored in SQLite settings, so it needs the real
+      // db (same as POST /api/media/security-hub/judge), never null.
+      return runEpistemicJudgeAudit(db, args || {});
+    }
 
     if (name === "fraymus_check_rights_clearance") {
       return auditRightsClearanceCore(db, args || {});
