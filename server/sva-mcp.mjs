@@ -180,7 +180,9 @@ export const TOOLS = [
     description: "Calibrated 2-pass Epistemic Judge verifying verbatim quotes, invented new_terms, planted-fake trap & Wilson CI.",
     annotations: {
       title: "Calibrated 2-Pass Epistemic Judge",
-      readOnlyHint: true,
+      // Not read-only: the first call on a fresh db persists the agency Ed25519
+      // keypair (SQLite settings) used to sign the provenance glyph.
+      readOnlyHint: false,
       destructiveHint: false,
       idempotentHint: true,
       openWorldHint: false,
@@ -197,8 +199,18 @@ export const TOOLS = [
     outputSchema: {
       type: "object",
       properties: {
+        schema: { type: "string" },
         verdict: { type: "string" },
-        wilson_ci: { type: "object" },
+        epistemic_label: { type: "string" },
+        passed_checks: { type: "number" },
+        total_checks: { type: "number" },
+        wilson_ci_95: { type: "object" },
+        quote_checks: { type: "array", items: { type: "object" } },
+        invented_terms: { type: "array", items: { type: "string" } },
+        planted_fake_trap: { type: "object" },
+        fx_id: { type: "string" },
+        glyph_stamp: { type: "string" },
+        audited_at: { type: "string" },
       },
     },
   },

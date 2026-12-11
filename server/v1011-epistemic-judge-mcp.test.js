@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { createDatabase } from "./db.js";
 import { verifyProvenanceGlyph } from "./media/glyphsmith.js";
 import { getOrCreateAgencyKeypair } from "./sva.js";
-import { createFraymusMcpHandler } from "./sva-mcp.mjs";
+import { createFraymusMcpHandler, TOOLS } from "./sva-mcp.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, "..");
@@ -117,6 +117,26 @@ test("sva_epistemic_judge: stdio MCP server tools/call succeeds with structuredC
     assert.equal(flagged.structuredContent.verdict, "FLAGGED_NEW_TERMS");
     assert.equal(flagged.structuredContent.fx_id, ok.structuredContent.fx_id);
   } finally {
+    cleanup(dir);
+  }
+});
+
+test("sva_epistemic_judge: advertised outputSchema and annotations match the real response", async () => {
+  const tool = TOOLS.find((t) => t.name === "sva_epistemic_judge");
+  assert.ok(tool);
+  // First call on a fresh db persists the agency keypair, so the tool must not claim read-only.
+  assert.equal(tool.annotations.readOnlyHint, false);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fraymus-judge-schema-"));
+  const db = createDatabase(path.join(dir, "fraymus.db"));
+  try {
+    const mcp = createFraymusMcpHandler({ getDb: () => db, mediaDir: path.join(dir, "media") });
+    const out = await mcp.callTool("sva_epistemic_judge", { source_text: SOURCE, draft_text: GROUNDED_DRAFT });
+    const advertised = Object.keys(tool.outputSchema.properties);
+    for (const key of advertised) assert.ok(key in out, `advertised field ${key} missing from response`);
+    for (const key of Object.keys(out)) assert.ok(advertised.includes(key), `response field ${key} not advertised`);
+    assert.equal(typeof out.wilson_ci_95.low, "number");
+  } finally {
+    db.raw.close();
     cleanup(dir);
   }
 });
