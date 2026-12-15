@@ -25,6 +25,15 @@
 > - **Prompt & Token Cache Doctor + Live Cache Meter (`server/media/promptCacheDoctor.js`, `server/media/tokenCacheDoctor.js`, `GEMINI.md`, `.agents/rules/*.md`, `IntelligenceLoopPanel`):** Audits and cleans prefix-cache-busting timestamps, volatile TODOs, domain bloat & contradictory rules (`after_issues = 0`), enforces static `GEMINI.md` + lazy `.agents/rules/*.md` + `.agents/skills/gemini-md-doctor/SKILL.md`, exposes `/api/system/cache-meter` & `/api/media/cache-meter/*`, and serves **23-tool MCP** (`server/sva-mcp.mjs`).
 > - **Round 7 Part A Security & Async Closures:** Stripped `client_token`/`signed_client_url` from public MCP/backup lists, added expiring/revocable Premiere tokens, `AbortSignal` queue cleanup + async FFprobe/LUFS across all 5 async hotspots, and hard deadline sockets on `postSafePinnedJsonWebhook()`.
 
+<!-- status-2026-12-14:start -->
+## Current status (Dec 14, 2026)
+
+- **What it is:** A standalone FRAYMUS / Chandra Logic Chain agentic engine with local SQLite, weighted JEV consensus, provider-agnostic AI and SVA-Gate verification.
+- **Live / maintained:** Actively maintained; runs locally, no hosted site.
+- **Just merged:** #3, globals 15 to 17.
+- **Open PRs pending:** #4 (plugin-react 6), #5 (eslint 10), #6 (vite 8) and #7 (eslint-plugin-react-hooks 7). They fail on peer-dependency conflicts and have to land together as one change.
+<!-- status-2026-12-14:end -->
+
 **FRAYMUS** is a local-first, single-operator sovereign AI workstation, logic-chain execution engine, multi-studio media/3D/merch production factory, cryptographic governance lab, and client-delivery portal built on **zero-framework Node.js 22.5+ (`node:http`, `node:sqlite`, `node:crypto`)** and **React 19 + Vite 6**.
 
 It is designed so one creator or independent studio can ideate, reason, audit, synthesize, render, master, subtitle, dub, package, sign, and publicly showcase finished work straight from their own hardware — with **$0.00 mandatory cloud subscriptions**, **deterministic offline fallbacks** when local GPU/LLM services are offline, and **offline-verifiable SHA-256 + Ed25519 + RFC 6962 Merkle provenance** on every artifact.
