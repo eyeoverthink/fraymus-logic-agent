@@ -17,6 +17,9 @@ export default [
     rules: {
       "react-hooks/rules-of-hooks": "error",
       "no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      // New in the ESLint 10 recommended set; the existing code predates them.
+      "no-useless-assignment": "off",
+      "preserve-caught-error": "off",
     },
   },
 ];
