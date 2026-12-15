@@ -1,3 +1,7 @@
+<!-- status-badge:start -->
+[![Status: Active](https://img.shields.io/badge/status-Active-brightgreen)](#current-status-dec-14-2026) [![ci.yml](https://github.com/eyeoverthink/fraymus-logic-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/eyeoverthink/fraymus-logic-agent/actions/workflows/ci.yml)
+<!-- status-badge:end -->
+
 # FRAYMUS Logic Agent (`v9.4.1` — Round 8 Hardened Team OS, Timezone Cron, Auto-Review & 26-Tool MCP)
 
 [![Release: v9.4.1](https://img.shields.io/badge/release-v9.4.1%20Round%208%20Hardened-7c3aed.svg)](https://github.com/eyeoverthink/fraymus-logic-agent/releases)
@@ -30,8 +34,8 @@
 
 - **What it is:** A standalone FRAYMUS / Chandra Logic Chain agentic engine with local SQLite, weighted JEV consensus, provider-agnostic AI and SVA-Gate verification.
 - **Live / maintained:** Actively maintained; runs locally, no hosted site.
-- **Just merged:** #3, globals 15 to 17.
-- **Open PRs pending:** #4 (plugin-react 6), #5 (eslint 10), #6 (vite 8) and #7 (eslint-plugin-react-hooks 7). They fail on peer-dependency conflicts and have to land together as one change.
+- **Just merged:** #3 (globals 17) and #12, one combined toolchain upgrade to vite 8, plugin-react 6, eslint 10, @eslint/js 10 and react-hooks 7 (lint, build and all 70 tests pass).
+- **Open PRs pending:** None. Dependabot #4 to #7 were closed as superseded by #12.
 <!-- status-2026-12-14:end -->
 
 **FRAYMUS** is a local-first, single-operator sovereign AI workstation, logic-chain execution engine, multi-studio media/3D/merch production factory, cryptographic governance lab, and client-delivery portal built on **zero-framework Node.js 22.5+ (`node:http`, `node:sqlite`, `node:crypto`)** and **React 19 + Vite 6**.
