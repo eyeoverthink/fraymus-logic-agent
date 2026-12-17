@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// FRAYMUS v10.1.0 — Zero-Dependency MCP Server (36 TDQS A-Grade Verification, Agency, Craft, Cinema, Cartoon, Converging Cinema, In-Folder Background Extractor, Cache, Team OS & REA Tools)
+// FRAYMUS v10.1.1 — Zero-Dependency MCP Server (36 TDQS A-Grade Verification, Agency, Craft, Cinema, Cartoon, Converging Cinema, In-Folder Background Extractor, Cache, Team OS & REA Tools)
 // Supports both Stdio JSON-RPC 2.0 (`node server/sva-mcp.mjs`) and Streamable HTTP (`POST /mcp`).
 
 import path from "node:path";
