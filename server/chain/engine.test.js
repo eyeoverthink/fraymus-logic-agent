@@ -35,6 +35,37 @@ test("software mode maps to code capability skills (non-empty prompt pack)", () 
   assert.ok(pack.includes("Test Harness Generation"));
 });
 
+test("consensus preserves genuine zero confidence (G50.6 defect)", () => {
+  const r = computeJevConsensus(
+    [
+      { reviewer: "A", verdict: "approve", confidence: 0.0, weight: 1.0 },
+      { reviewer: "B", verdict: "approve", confidence: 0.9, weight: 1.0 },
+    ],
+    0.8
+  );
+  assert.equal(r.jev_status, "disputed");
+  assert.ok(r.jev_score < 0.5, `score ${r.jev_score} should be ~0.45`);
+});
+
+test("consensus excludes invalid confidence rather than inflating it (G50.6 defect)", () => {
+  const r = computeJevConsensus(
+    [
+      { reviewer: "A", verdict: "approve", confidence: undefined, weight: 1.0 },
+      { reviewer: "B", verdict: "approve", confidence: 0.79, weight: 1.0 },
+    ],
+    0.8
+  );
+  assert.equal(r.jev_status, "disputed");
+});
+
+test("consensus compares at full precision before formatting (G50.6 defect)", () => {
+  const r = computeJevConsensus(
+    [{ reviewer: "A", verdict: "approve", confidence: 0.795, weight: 1.0 }],
+    0.8
+  );
+  assert.equal(r.jev_status, "disputed", "0.795 must not pass a 0.8 gate");
+});
+
 test("computeJevConsensus fails closed on empty votes and applies weights + vetoes", () => {
   assert.deepEqual(computeJevConsensus([]), { jev_score: 0, jev_status: "disputed" });
 
