@@ -62,6 +62,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install sva-shield package
+        run: npm ci --prefix packages/sva-shield
+
       - name: Lint
         run: npm run lint
 
@@ -72,3 +75,6 @@ jobs:
         env:
           FRAYMUS_ALLOW_SYNTHETIC_VOICEOVER: "1"
         run: npm test
+
+      - name: Run sva-shield package tests
+        run: npm test --prefix packages/sva-shield
