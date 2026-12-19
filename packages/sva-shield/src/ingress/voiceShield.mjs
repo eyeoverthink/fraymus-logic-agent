@@ -134,7 +134,6 @@ export function shieldVoiceTranscript({
     sanitizedTranscript,
     detectedEntities,
     phoneticMatches: norm.converted_runs,
-    normalized: working,
     converted_runs: norm.converted_runs,
     locale,
   };

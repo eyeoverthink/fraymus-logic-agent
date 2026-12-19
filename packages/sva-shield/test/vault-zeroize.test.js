@@ -38,3 +38,20 @@ test("SecretVaultRef never serializes plaintext and zeroizes use() buffers", () 
   });
   vault.destroy();
 });
+
+test("SecretVaultRef round-trips binary keys and waits for async use()", async () => {
+  const vault = new SecretVaultRef();
+  const secret = Uint8Array.from([0xff, 0x00, 0x10]);
+  vault.put("bin.key", secret);
+  vault.use("bin.key", (buf) => {
+    assert.deepEqual([...buf], [0xff, 0x00, 0x10]);
+  });
+  const copied = await vault.use("bin.key", async (buf) => {
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    return Buffer.from(buf);
+  });
+  assert.deepEqual([...copied], [0xff, 0x00, 0x10]);
+  vault.destroy();
+});

@@ -55,4 +55,8 @@ test("stateful stream API holds across chunks and flushes on isFinal", () => {
   const combined = a.emittedChunk + b.emittedChunk;
   assert.equal(combined.includes("sk-live-98a7b6c5d4e3f2a1908"), false);
   assert.equal(b.roundTripOk, true);
+  assert.equal(sealer.unseal("st_01", combined).includes("sk-live-98a7b6c5d4e3f2a1908"), true);
+  assert.throws(() => sealer.sealStream({ streamId: "st_01", chunk: "more", isFinal: false }), /closed/);
+  sealer.closeStream("st_01");
+  assert.throws(() => sealer.unseal("st_01", combined), /unknown or expired/i);
 });

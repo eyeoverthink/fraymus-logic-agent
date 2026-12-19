@@ -42,6 +42,20 @@ test("path jail escape is denied", () => {
   }
 });
 
+test("underscore-delimited mutations and exec require human review", () => {
+  for (const operation of ["workspace_write", "external_dispatch", "exec"]) {
+    for (const policyMode of ["allow_auto", "ask_first"]) {
+      const r = evaluateAutoReview({
+        operation,
+        targetPath: "engineering/note.md",
+        diffSummary: "",
+        policyMode,
+      });
+      assert.equal(r.decision, "REQUIRE_HUMAN_VETO", `${policyMode} ${operation}`);
+    }
+  }
+});
+
 test("allow_auto read is allowed", () => {
   const r = evaluateAutoReview({
     operation: "workspace_read",

@@ -266,6 +266,8 @@ function pinnedRequest(ssrf, { method = "GET", headers = {}, body = "", timeoutM
             pinnedIp: ssrf.pinnedIp,
           });
         });
+        res.on("error", (err) => done(reject, err));
+        res.on("aborted", () => done(reject, new Error("Response aborted")));
       },
     );
     req.on("timeout", () => req.destroy(new Error(`Request timed out after ${timeoutMs}ms`)));
@@ -275,17 +277,53 @@ function pinnedRequest(ssrf, { method = "GET", headers = {}, body = "", timeoutM
   });
 }
 
+const SENSITIVE_HEADER = /^(?:authorization|proxy-authorization|cookie|x-api-key)$/i;
+
+export function evaluateRedirectHop(currentUrl, location, opts = {}) {
+  let next;
+  let cur;
+  try {
+    next = new URL(location, currentUrl);
+    cur = new URL(currentUrl);
+  } catch {
+    return { blocked: true, reason: "Redirect Location is not a URL", code: "SSRF_BLOCKED" };
+  }
+  if (next.username || next.password) {
+    return { blocked: true, reason: "Redirect embeds credentials", code: "SSRF_BLOCKED" };
+  }
+  if (cur.protocol === "https:" && next.protocol !== "https:") {
+    return { blocked: true, reason: "Redirect downgrades HTTPS", code: "SSRF_BLOCKED" };
+  }
+  const headers = { ...(opts.headers || {}) };
+  let method = opts.method || "GET";
+  let body = opts.body ?? "";
+  if (cur.origin !== next.origin) {
+    for (const key of Object.keys(headers)) {
+      if (SENSITIVE_HEADER.test(key)) delete headers[key];
+    }
+    method = "GET";
+    body = "";
+  }
+  return { blocked: false, url: next.toString(), opts: { ...opts, headers, method, body } };
+}
+
 export async function fetchSafePinned(rawUrl, { maxRedirects = 3, lookup, ...opts } = {}) {
   let current = String(rawUrl || "");
+  let hopOpts = opts;
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
-    const ssrf = await resolveAndPinPublicIp(current, { lookup, allowLoopback: opts.allowLoopback });
+    const ssrf = await resolveAndPinPublicIp(current, { lookup, allowLoopback: hopOpts.allowLoopback });
     if (!ssrf.safe) return { blocked: true, ok: false, status: 403, reason: ssrf.reason, code: "SSRF_BLOCKED", body: "" };
-    const res = await pinnedRequest(ssrf, opts);
+    const res = await pinnedRequest(ssrf, hopOpts);
     if (res.redirect) {
       if (!res.location) {
         return { blocked: true, ok: false, status: res.status, reason: "Redirect missing Location", code: "SSRF_BLOCKED", body: "" };
       }
-      current = new URL(res.location, current).toString();
+      const nextHop = evaluateRedirectHop(current, res.location, hopOpts);
+      if (nextHop.blocked) {
+        return { blocked: true, ok: false, status: res.status, reason: nextHop.reason, code: "SSRF_BLOCKED", body: "" };
+      }
+      current = nextHop.url;
+      hopOpts = nextHop.opts;
       continue;
     }
     return res;

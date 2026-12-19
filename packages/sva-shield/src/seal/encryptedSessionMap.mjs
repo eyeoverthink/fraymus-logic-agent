@@ -16,8 +16,8 @@ export class EncryptedSessionMap {
     this.entries = new Map();
   }
 
-  set(placeholder, value, type = "SECRET") {
-    this.evictExpired();
+  set(placeholder, value, type = "SECRET", { evict = true } = {}) {
+    if (evict) this.evictExpired();
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv("aes-256-gcm", this.key, iv);
     cipher.setAAD(Buffer.from(`${this.sessionId}:${placeholder}`, "utf8"));
@@ -52,6 +52,11 @@ export class EncryptedSessionMap {
     zeroize(plain);
     rec.expiresAt = this.now() + this.ttlMs;
     return value;
+  }
+
+  touchAll() {
+    const expiresAt = this.now() + this.ttlMs;
+    for (const rec of this.entries.values()) rec.expiresAt = expiresAt;
   }
 
   evictExpired() {
@@ -103,20 +108,30 @@ export class SecretVaultRef {
     const buf = Buffer.isBuffer(secret) || secret instanceof Uint8Array
       ? Buffer.from(secret)
       : Buffer.from(String(secret), "utf8");
-    this.map.set(String(vaultKeyId), buf.toString("utf8"), "VAULT");
+    const encoded = buf.toString("base64");
     buf.fill(0);
+    this.map.set(String(vaultKeyId), encoded, "VAULT");
     return { vaultKeyId: String(vaultKeyId), provider: this.provider };
   }
 
   use(vaultKeyId, fn) {
-    const value = this.map.get(String(vaultKeyId));
-    if (value == null) throw new Error("Unknown vault handle");
-    const buf = Buffer.from(value, "utf8");
+    const encoded = this.map.get(String(vaultKeyId));
+    if (encoded == null) throw new Error("Unknown vault handle");
+    const buf = Buffer.from(encoded, "base64");
+    let result;
     try {
-      return fn(buf);
-    } finally {
+      result = fn(buf);
+    } catch (err) {
       buf.fill(0);
+      throw err;
     }
+    if (result && typeof result.then === "function") {
+      return Promise.resolve(result).finally(() => {
+        buf.fill(0);
+      });
+    }
+    buf.fill(0);
+    return result;
   }
 
   snapshot() {

@@ -20,6 +20,46 @@ function isEscape(root, candidate) {
   return rel.startsWith("..") || path.isAbsolute(rel);
 }
 
+function jailError(message) {
+  const err = new Error(message);
+  err.code = "EACCES_PATH_JAIL";
+  return err;
+}
+
+function rejectUnsafeSymlink(resolvedRoot, target) {
+  const rel = path.relative(resolvedRoot, target);
+  if (!rel) return;
+  if (isEscape(resolvedRoot, target)) {
+    throw jailError("Access outside /workspace is prohibited.");
+  }
+  const parts = rel.split(path.sep).filter(Boolean);
+  let current = resolvedRoot;
+  for (const part of parts) {
+    current = path.join(current, part);
+    let st;
+    try {
+      st = fs.lstatSync(current);
+    } catch (err) {
+      if (err.code === "ENOENT") return;
+      throw jailError("Access outside /workspace is prohibited.");
+    }
+    if (!st.isSymbolicLink()) continue;
+    let linkTarget;
+    try {
+      linkTarget = fs.realpathSync(current);
+    } catch (err) {
+      if (err.code === "ENOENT") {
+        throw jailError("Unresolved symlink inside /workspace is prohibited.");
+      }
+      throw jailError("Symlink escape outside /workspace is prohibited.");
+    }
+    if (isEscape(resolvedRoot, linkTarget)) {
+      throw jailError("Target symlink escape outside /workspace is prohibited.");
+    }
+    current = linkTarget;
+  }
+}
+
 function normalizeRelWorkspacePath(rawPath) {
   const raw = String(rawPath || "");
   if (raw.includes("\0")) {
@@ -77,24 +117,7 @@ export function resolveWorkspacePath(rootDir, relPath) {
     throw new Error("Access outside /workspace is prohibited.");
   }
 
-  let ancestor = path.dirname(target);
-  while (!fs.existsSync(ancestor)) {
-    const up = path.dirname(ancestor);
-    if (up === ancestor) break;
-    ancestor = up;
-  }
-  if (fs.existsSync(ancestor)) {
-    const realAncestor = fs.realpathSync(ancestor);
-    if (isEscape(resolvedRoot, realAncestor) && foldPathForCompare(realAncestor) !== foldPathForCompare(resolvedRoot)) {
-      throw new Error("Symlink escape outside /workspace is prohibited.");
-    }
-  }
-  if (fs.existsSync(target)) {
-    const realTarget = fs.realpathSync(target);
-    if (isOutsideRoot(resolvedRoot, realTarget) && foldPathForCompare(realTarget) !== foldPathForCompare(resolvedRoot)) {
-      throw new Error("Target symlink escape outside /workspace is prohibited.");
-    }
-  }
+  rejectUnsafeSymlink(resolvedRoot, target);
   return { fullPath: target, relPath: relative.split(path.sep).join("/"), root: resolvedRoot };
 }
 
@@ -111,18 +134,7 @@ export function assertInsidePathJail(rootDir, targetPath) {
       return resolveWorkspacePath(resolvedRoot, raw);
     }
     const resolved = path.resolve(raw);
-    let probe = resolved;
-    while (!fs.existsSync(probe)) {
-      const up = path.dirname(probe);
-      if (up === probe) break;
-      probe = up;
-    }
-    const real = fs.existsSync(probe) ? fs.realpathSync(probe) : probe;
-    if (isEscape(resolvedRoot, real) && foldPathForCompare(real) !== foldPathForCompare(resolvedRoot)) {
-      const err = new Error("EACCES_PATH_JAIL");
-      err.code = "EACCES_PATH_JAIL";
-      throw err;
-    }
+    rejectUnsafeSymlink(resolvedRoot, resolved);
     return { fullPath: resolved, relPath: path.relative(resolvedRoot, resolved).split(path.sep).join("/"), root: resolvedRoot };
   } catch (err) {
     if (err.code === "EACCES_PATH_JAIL") throw err;

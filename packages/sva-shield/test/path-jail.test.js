@@ -34,6 +34,31 @@ test("blocks traversal and absolute escapes", () => {
   }
 });
 
+test("rejects a dangling symlink that points outside the workspace", () => {
+  const root = makeRoot();
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "sva-out-"));
+  try {
+    const missing = path.join(outside, "not-created-yet.txt");
+    fs.symlinkSync(missing, path.join(root, "dangling"));
+    assert.throws(() => resolveWorkspacePath(root, "dangling"), /unresolved symlink/i);
+    assert.throws(() => assertInsidePathJail(root, path.join(root, "dangling")), /EACCES_PATH_JAIL|unresolved symlink/i);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("accepts a symlink whose target stays inside the workspace", () => {
+  const root = makeRoot();
+  try {
+    fs.symlinkSync(path.join(root, "engineering", "note.md"), path.join(root, "alias.md"));
+    const r = resolveWorkspacePath(root, "alias.md");
+    assert.equal(r.relPath, "alias.md");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("blocks nested symlink escape", () => {
   const root = makeRoot();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), "sva-out-"));

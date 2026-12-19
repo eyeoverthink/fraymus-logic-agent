@@ -34,7 +34,6 @@ export function shieldVoiceTranscript(input?: {
   sanitizedTranscript: string;
   detectedEntities: { type: string; span: [number, number] }[];
   phoneticMatches: number;
-  normalized: string;
   converted_runs: number;
   locale: string;
 };

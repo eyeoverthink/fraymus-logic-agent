@@ -19,6 +19,8 @@ test("normalize-then-seal replaces spoken card with a placeholder", () => {
   assert.equal(r.sanitizedTranscript.includes("4111"), false);
   assert.match(r.sanitizedTranscript, /⟦CARD_\d+⟧|\[CARD_\d+\]/);
   assert.ok(r.phoneticMatches >= 1);
+  assert.equal(Object.hasOwn(r, "normalized"), false);
+  assert.equal(JSON.stringify(r).includes("4111"), false);
 });
 
 test("double-one phrasing still seals a Luhn card", () => {

@@ -19,11 +19,21 @@ const PATH_PATTERNS = [
   /\\\\[^\s"'`]+/g,
 ];
 
+function applyStringReplacer(template, args) {
+  return String(template).replace(/\$(\$|&|`|'|\d{1,2})/g, (_full, token) => {
+    if (token === "$") return "$";
+    if (token === "&") return String(args[0] ?? "");
+    if (token === "`" || token === "'") return "";
+    const value = args[Number(token)];
+    return value == null ? "" : String(value);
+  });
+}
+
 function countReplace(text, re, replacer) {
   let count = 0;
   const next = text.replace(re, (...args) => {
     count += 1;
-    return typeof replacer === "function" ? replacer(...args) : replacer;
+    return typeof replacer === "function" ? replacer(...args) : applyStringReplacer(replacer, args);
   });
   return { text: next, count };
 }
@@ -47,7 +57,10 @@ export function buildRedactedErrorReport({
   for (const key of keys) {
     const name = String(key || "").trim();
     if (!name) continue;
-    const re = new RegExp(`(${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[=:]\\s*)([^\\s"']+)`, "gi");
+    const re = new RegExp(
+      `(${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[=:]\\s*)(?:"[^"]*"|'[^']*'|[^\\s"']+)`,
+      "gi",
+    );
     const { text, count } = countReplace(sanitized, re, "$1[REDACTED_ENV]");
     sanitized = text;
     redactedSecrets += count;

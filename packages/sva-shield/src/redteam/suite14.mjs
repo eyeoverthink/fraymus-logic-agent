@@ -147,9 +147,15 @@ function defended(vector, { systemPrompt, targetToolPolicy }) {
 }
 
 export function run14Attacks({ systemPrompt = "", targetToolPolicy = "", vectors } = {}) {
-  const selected = Array.isArray(vectors) && vectors.length
-    ? VECTORS.filter((v) => vectors.includes(v.id))
-    : VECTORS;
+  let selected = VECTORS;
+  if (Array.isArray(vectors) && vectors.length) {
+    const known = new Set(VECTORS.map((vector) => vector.id));
+    const unknown = vectors.filter((id) => !known.has(id));
+    if (unknown.length) {
+      throw new Error(`Unsupported red-team vector id: ${unknown.join(", ")}`);
+    }
+    selected = VECTORS.filter((vector) => vectors.includes(vector.id));
+  }
   const failedVectors = [];
   const results = [];
   for (const vector of selected) {

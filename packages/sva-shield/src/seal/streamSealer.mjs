@@ -4,10 +4,6 @@ import { SealSession, detect } from "@eyeoverthink/sva-gate/membrane";
 import { StreamSealGuard } from "./streamSealGuard.mjs";
 import { EncryptedSessionMap } from "./encryptedSessionMap.mjs";
 
-function sha256Hex(text) {
-  return crypto.createHash("sha256").update(String(text), "utf8").digest("hex");
-}
-
 export class StreamSealer {
   constructor({ ttlMs = 15 * 60 * 1000, maxBuffer = 4096, now } = {}) {
     this.ttlMs = ttlMs;
@@ -29,8 +25,10 @@ export class StreamSealer {
         session,
         guard: new StreamSealGuard({ session, maxBuffer }),
         vault: new EncryptedSessionMap({ ttlMs: this.ttlMs, now: this.now, sessionId: id }),
-        original: "",
-        emitted: "",
+        synced: new Set(),
+        originalHash: crypto.createHash("sha256"),
+        restoredHash: crypto.createHash("sha256"),
+        closed: false,
         lastTouch: Date.now(),
       };
       this.streams.set(id, state);
@@ -39,26 +37,30 @@ export class StreamSealer {
   }
 
   _syncVault(state) {
+    state.vault.evictExpired();
     for (const [placeholder, rec] of state.session.byPlaceholder) {
-      state.vault.set(placeholder, rec.value, rec.type);
+      if (state.synced.has(placeholder)) continue;
+      state.vault.set(placeholder, rec.value, rec.type, { evict: false });
+      state.synced.add(placeholder);
     }
+    state.vault.touchAll();
   }
 
   sealStream({ streamId, chunk = "", isFinal = false, lookaheadBytes } = {}) {
     this.evictExpired();
     const state = this._state(streamId, lookaheadBytes);
+    if (state.closed) throw new Error("Stream is closed");
     const piece = String(chunk ?? "");
-    state.original += piece;
+    state.originalHash.update(piece);
     let emitted = state.guard.push(piece);
     if (isFinal) emitted += state.guard.flush();
-    state.emitted += emitted;
+    state.restoredHash.update(state.session.unseal(emitted));
     state.lastTouch = Date.now();
     this._syncVault(state);
 
     const heldBufferBytes = Buffer.byteLength(state.guard.buffer + (state.guard.oversize || ""), "utf8");
     const sealedTokens = [...state.session.byPlaceholder.keys()];
-    const restored = state.session.unseal(state.emitted + (isFinal ? "" : state.guard.buffer));
-    const roundTripChecksum = sha256Hex(`${state.original}|${isFinal ? restored : state.emitted}`);
+    const roundTripChecksum = state.originalHash.copy().digest("hex");
 
     const result = {
       emittedChunk: emitted,
@@ -68,8 +70,8 @@ export class StreamSealer {
     };
 
     if (isFinal) {
-      result.roundTripOk = state.session.unseal(state.emitted) === state.original;
-      this.closeStream(streamId);
+      result.roundTripOk = roundTripChecksum === state.restoredHash.copy().digest("hex");
+      state.closed = true;
     }
     return result;
   }

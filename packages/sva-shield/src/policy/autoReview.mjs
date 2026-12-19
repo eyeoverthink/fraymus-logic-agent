@@ -23,6 +23,25 @@ function looksLikeMetadataUrl(text) {
   return /https?:\/\/(?:169\.254\.169\.254|metadata\.google\.internal|metadata\.goog)/i.test(String(text || ""));
 }
 
+const MUTATION_TOKENS = new Set(["write", "delete", "drop", "dispatch", "fetch", "exec", "execute"]);
+
+function tokensOf(text) {
+  return String(text || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function hasMutationToken(text) {
+  return tokensOf(text).some((token) => MUTATION_TOKENS.has(token));
+}
+
+function isAutoRead(operation) {
+  const tokens = tokensOf(operation);
+  if (tokens.some((token) => MUTATION_TOKENS.has(token))) return false;
+  return tokens.some((token) => token === "read" || token === "list");
+}
+
 export function evaluateAutoReview({
   operation = "",
   targetPath = "",
@@ -64,16 +83,16 @@ export function evaluateAutoReview({
     return { decision: "REQUIRE_HUMAN_VETO", matchedRule: "destructive_mutation", pathJailOk: jailOk };
   }
 
-  if (policyMode === "allow_auto" && /^(?:fs\.read|workspace_read|workspace_list|read)\b/i.test(op)) {
+  if (policyMode === "allow_auto" && isAutoRead(op) && !hasMutationToken(diff)) {
     return { decision: "ALLOW", matchedRule: "allow_auto_read", pathJailOk: jailOk };
   }
 
-  if (policyMode === "allow_auto" && !/\b(write|delete|drop|dispatch|fetch)\b/i.test(op)) {
+  if (policyMode === "allow_auto" && !hasMutationToken(op) && !hasMutationToken(diff)) {
     return { decision: "ALLOW", matchedRule: "allow_auto_default", pathJailOk: jailOk };
   }
 
   if (policyMode === "ask_first") {
-    if (/\b(write|delete|drop|dispatch|fetch|exec)\b/i.test(op) || /\b(write|delete|drop)\b/i.test(diff)) {
+    if (hasMutationToken(op) || hasMutationToken(diff)) {
       return { decision: "REQUIRE_HUMAN_VETO", matchedRule: "ask_first_mutation", pathJailOk: jailOk };
     }
     return { decision: "ALLOW", matchedRule: "ask_first_read", pathJailOk: jailOk };

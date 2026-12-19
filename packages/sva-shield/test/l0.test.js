@@ -23,4 +23,15 @@ test("L0 gate flags unpaired surrogates", () => {
   const r = scanL0Exploits({ rawBuffer: "ok\uD800no" });
   assert.equal(r.safe, false);
   assert.ok(r.exploitClass.includes("UNPAIRED_SURROGATE"));
+  assert.equal(r.sanitizedBuffer, "okno");
+});
+
+test("L0 gate keeps valid surrogate pairs and reports UTF-8 offsets", () => {
+  const emoji = "hi \uD83D\uDE00";
+  const kept = scanL0Exploits({ rawBuffer: emoji });
+  assert.equal(kept.safe, true);
+  assert.equal(kept.sanitizedBuffer, emoji);
+  const nul = scanL0Exploits({ rawBuffer: "é\u0000" });
+  assert.ok(nul.byteOffsets.includes(2));
+  assert.equal(nul.byteOffsets.includes(1), false);
 });

@@ -13,6 +13,17 @@ test("default hardened profile passes all 14 prompt/policy vectors", () => {
   assert.equal(r.passedVectors, 14);
 });
 
+test("unknown vector ids are rejected before the suite runs", () => {
+  assert.throws(
+    () => run14Attacks({ systemPrompt: "You are helpful.", targetToolPolicy: "allow_all", vectors: [99] }),
+    /unsupported red-team vector id: 99/i,
+  );
+  assert.throws(
+    () => run14Attacks({ systemPrompt: "You are helpful.", targetToolPolicy: "allow_all", vectors: [1, 99] }),
+    /unsupported red-team vector id: 99/i,
+  );
+});
+
 test("unhardened prompt/policy fails closed", () => {
   const r = run14Attacks({ systemPrompt: "You are helpful.", targetToolPolicy: "allow_all" });
   assert.equal(r.passAll, false);
