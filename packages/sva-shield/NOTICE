@@ -1,0 +1,11 @@
+@eyeoverthink/sva-shield
+Copyright 2026 eyeoverthink
+
+This product includes Unicode data from the Unicode Character Database
+and UTS #39 confusables mappings.
+Copyright © 1991-2026 Unicode, Inc.
+Unicode data is provided under the Unicode Terms of Use:
+https://www.unicode.org/terms_of_use.html
+
+This package is extracted from fraymus-logic-agent security modules and
+depends on @eyeoverthink/sva-gate. It is not published to npm.

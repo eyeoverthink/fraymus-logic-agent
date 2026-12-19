@@ -1,0 +1,65 @@
+{
+  "name": "@eyeoverthink/sva-shield",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SVA Shield (PRD-02): L0/Unicode/voice ingress gates, fail-closed split-token stream sealing, path jail, SSRF pinning, redacted error reports, auto-review, and a 14-vector prompt/policy red-team suite.",
+  "license": "Apache-2.0",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.mjs"
+    },
+    "./ingress": {
+      "types": "./src/ingress/index.d.ts",
+      "import": "./src/ingress/index.mjs"
+    },
+    "./seal": {
+      "types": "./src/seal/index.d.ts",
+      "import": "./src/seal/index.mjs"
+    },
+    "./boundaries": {
+      "types": "./src/boundaries/index.d.ts",
+      "import": "./src/boundaries/index.mjs"
+    },
+    "./policy": {
+      "types": "./src/policy/index.d.ts",
+      "import": "./src/policy/index.mjs"
+    },
+    "./redteam": {
+      "types": "./src/redteam/suite14.d.ts",
+      "import": "./src/redteam/suite14.mjs"
+    },
+    "./mcp": {
+      "types": "./src/mcp/prd02Tools.d.ts",
+      "import": "./src/mcp/prd02Tools.mjs"
+    }
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "build": "node -e \"console.log('sva-shield zero-build ESM ready')\""
+  },
+  "dependencies": {
+    "@eyeoverthink/sva-gate": "^1.0.0",
+    "@unicode/unicode-17.0.0": "^2.1.1",
+    "ipaddr.js": "^2.5.0",
+    "libphonenumber-js": "^1.13.19",
+    "request-filtering-agent": "^3.3.1"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eyeoverthink/fraymus-logic-agent.git",
+    "directory": "packages/sva-shield"
+  }
+}

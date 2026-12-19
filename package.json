@@ -29,6 +29,7 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "test": "node scripts/run-tests.mjs",
+    "test:sva-shield": "npm test --prefix packages/sva-shield",
     "proofs": "node scripts/generate-media-proofs.mjs"
   },
   "dependencies": {
